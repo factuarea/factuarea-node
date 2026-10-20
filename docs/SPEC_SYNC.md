@@ -105,6 +105,19 @@ two months without a spec update.
 No secret is required on the **receiver** (this repo): the workflow uses the
 built-in `GITHUB_TOKEN` to open the PR.
 
+## Wave note — 2026-10-20
+
+The pinned copy of this wave comes from the frozen contract of `backend/api.json`
+(851 operations over 687 paths, canonical digest
+`8b60f85a1ce019af80c1d577cff7cbea37ee09c1c5565f6a383c890631e8fbf1`), not from the
+document published at `$SPEC_URL`. The `schedule` stays paused. The emitter in the
+private repo (`push` of a `v*` tag) has been active since 2026-10-17, so a release
+tag sends `spec-updated` to this receiver; the risk is accepted. By decision of
+2026-10-20, no `spec-sync/update` pull request is merged until the ERP is deployed
+and the document published at `$SPEC_URL` has the same canonical digest as the
+pinned copy. The `schedule` is then reactivated by hand, replacing its pause note
+with that evidence.
+
 ## Auditing the sync state
 
 **When was the spec last checked?** The date of the most recent
