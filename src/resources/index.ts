@@ -52,6 +52,7 @@ import { SalesOrdersResource } from "./salesOrders.js";
 import { SeriesResource } from "./series.js";
 import { ShopifyResource } from "./shopify.js";
 import { StockAvailabilityResource } from "./stockAvailability.js";
+import { StockMovementsResource } from "./stockMovements.js";
 import { StockReservationsResource } from "./stockReservations.js";
 import { StockTransfersResource } from "./stockTransfers.js";
 import { StorefrontResource } from "./storefront.js";
@@ -71,6 +72,7 @@ import { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 import { TransportDocumentsResource } from "./transportDocuments.js";
 import { UsersResource } from "./users.js";
 import { VerifactuResource } from "./verifactu.js";
+import { WarehouseStockResource } from "./warehouseStock.js";
 import { WarehousesResource } from "./warehouses.js";
 import { WebhookEndpointsResource } from "./webhookEndpoints.js";
 import { WoocommerceResource } from "./woocommerce.js";
@@ -127,6 +129,7 @@ export { SalesOrdersResource } from "./salesOrders.js";
 export { SeriesResource } from "./series.js";
 export { ShopifyResource } from "./shopify.js";
 export { StockAvailabilityResource } from "./stockAvailability.js";
+export { StockMovementsResource } from "./stockMovements.js";
 export { StockReservationsResource } from "./stockReservations.js";
 export { StockTransfersResource } from "./stockTransfers.js";
 export { StorefrontResource } from "./storefront.js";
@@ -146,6 +149,7 @@ export { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 export { TransportDocumentsResource } from "./transportDocuments.js";
 export { UsersResource } from "./users.js";
 export { VerifactuResource } from "./verifactu.js";
+export { WarehouseStockResource } from "./warehouseStock.js";
 export { WarehousesResource } from "./warehouses.js";
 export { WebhookEndpointsResource } from "./webhookEndpoints.js";
 export { WoocommerceResource } from "./woocommerce.js";
@@ -203,6 +207,7 @@ export interface ResourceNamespaces {
   series: SeriesResource;
   shopify: ShopifyResource;
   stockAvailability: StockAvailabilityResource;
+  stockMovements: StockMovementsResource;
   stockReservations: StockReservationsResource;
   stockTransfers: StockTransfersResource;
   storefront: StorefrontResource;
@@ -222,6 +227,7 @@ export interface ResourceNamespaces {
   transportDocuments: TransportDocumentsResource;
   users: UsersResource;
   verifactu: VerifactuResource;
+  warehouseStock: WarehouseStockResource;
   warehouses: WarehousesResource;
   webhookEndpoints: WebhookEndpointsResource;
   woocommerce: WoocommerceResource;
@@ -281,6 +287,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     series: new SeriesResource(client),
     shopify: new ShopifyResource(client),
     stockAvailability: new StockAvailabilityResource(client),
+    stockMovements: new StockMovementsResource(client),
     stockReservations: new StockReservationsResource(client),
     stockTransfers: new StockTransfersResource(client),
     storefront: new StorefrontResource(client),
@@ -300,6 +307,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     transportDocuments: new TransportDocumentsResource(client),
     users: new UsersResource(client),
     verifactu: new VerifactuResource(client),
+    warehouseStock: new WarehouseStockResource(client),
     warehouses: new WarehousesResource(client),
     webhookEndpoints: new WebhookEndpointsResource(client),
     woocommerce: new WoocommerceResource(client),

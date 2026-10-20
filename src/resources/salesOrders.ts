@@ -35,6 +35,20 @@ export class SalesOrdersLinesResource extends BaseResource {
   }
 }
 
+export class SalesOrdersImportsResource extends BaseResource {
+  /** Download sales order import errors */
+  async errors(company: string, id: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/sales-orders/imports/{id}/errors.csv", { "company": company, "id": id });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
+  /** Retrieve a sales order import */
+  async show(company: string, id: string, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/sales-orders/imports/{id}", { "company": company, "id": id });
+    return this._get<unknown>(path, undefined, config);
+  }
+}
+
 export class SalesOrdersBuyerResource extends BaseResource {
   /** Update the buyer of a sales order */
   async update(company: string, salesOrder: string, body?: unknown, config?: RequestConfig): Promise<unknown> {
@@ -53,12 +67,14 @@ export class SalesOrdersShippingAddressResource extends BaseResource {
 
 export class SalesOrdersResource extends BaseResource {
   readonly lines: SalesOrdersLinesResource;
+  readonly imports: SalesOrdersImportsResource;
   readonly buyer: SalesOrdersBuyerResource;
   readonly shippingAddress: SalesOrdersShippingAddressResource;
 
   constructor(client: HttpClient) {
     super(client);
     this.lines = new SalesOrdersLinesResource(client);
+    this.imports = new SalesOrdersImportsResource(client);
     this.buyer = new SalesOrdersBuyerResource(client);
     this.shippingAddress = new SalesOrdersShippingAddressResource(client);
   }
@@ -141,6 +157,12 @@ export class SalesOrdersResource extends BaseResource {
     return this._send<unknown>("PATCH", path, body, config);
   }
 
+  /** Download the sales order import template */
+  async importTemplate(company: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/sales-orders/import/template", { "company": company });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
   /** Download sales order PDF */
   async pdf(company: string, salesOrder: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<BinaryResponse> {
     const path = this.buildPath("/companies/{company}/sales-orders/{sales_order}/pdf", { "company": company, "sales_order": salesOrder });
@@ -159,10 +181,22 @@ export class SalesOrdersResource extends BaseResource {
     return this._get<unknown>(path, undefined, config);
   }
 
+  /** Import sales orders */
+  async import(company: string, formData: FormData, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/sales-orders/import", { "company": company });
+    return this._sendForm<unknown>(path, formData, config);
+  }
+
   /** List sales order statuses */
   async statuses(company: string, config?: RequestConfig): Promise<unknown> {
     const path = this.buildPath("/companies/{company}/sales-orders/statuses", { "company": company });
     return this._get<unknown>(path, undefined, config);
+  }
+
+  /** Preview an import of sales orders */
+  async previewImport(company: string, formData: FormData, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/sales-orders/import/preview", { "company": company });
+    return this._sendForm<unknown>(path, formData, config);
   }
 
   /** Send a sales order */

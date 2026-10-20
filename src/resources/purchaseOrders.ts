@@ -35,6 +35,20 @@ export class PurchaseOrdersLinesResource extends BaseResource {
   }
 }
 
+export class PurchaseOrdersImportsResource extends BaseResource {
+  /** Download purchase order import errors */
+  async errors(company: string, id: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/purchase-orders/imports/{id}/errors.csv", { "company": company, "id": id });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
+  /** Retrieve a purchase order import */
+  async show(company: string, id: string, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/purchase-orders/imports/{id}", { "company": company, "id": id });
+    return this._get<unknown>(path, undefined, config);
+  }
+}
+
 export class PurchaseOrdersReceiptsResource extends BaseResource {
   /** List the goods receipts of a purchase order */
   async list(company: string, purchaseOrder: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
@@ -51,11 +65,13 @@ export class PurchaseOrdersReceiptsResource extends BaseResource {
 
 export class PurchaseOrdersResource extends BaseResource {
   readonly lines: PurchaseOrdersLinesResource;
+  readonly imports: PurchaseOrdersImportsResource;
   readonly receipts: PurchaseOrdersReceiptsResource;
 
   constructor(client: HttpClient) {
     super(client);
     this.lines = new PurchaseOrdersLinesResource(client);
+    this.imports = new PurchaseOrdersImportsResource(client);
     this.receipts = new PurchaseOrdersReceiptsResource(client);
   }
 
@@ -84,9 +100,9 @@ export class PurchaseOrdersResource extends BaseResource {
   }
 
   /** Close a purchase order */
-  async close(company: string, purchaseOrder: string, config?: RequestConfig): Promise<unknown> {
+  async close(company: string, purchaseOrder: string, body?: unknown, config?: RequestConfig): Promise<unknown> {
     const path = this.buildPath("/companies/{company}/purchase-orders/{purchase_order}/close", { "company": company, "purchase_order": purchaseOrder });
-    return this._send<unknown>("POST", path, undefined, config);
+    return this._send<unknown>("POST", path, body, config);
   }
 
   /** Confirm a purchase order */
@@ -125,6 +141,12 @@ export class PurchaseOrdersResource extends BaseResource {
     return this._send<unknown>("PATCH", path, body, config);
   }
 
+  /** Download the purchase order import template */
+  async importTemplate(company: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/purchase-orders/import/template", { "company": company });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
   /** Download purchase order PDF */
   async pdf(company: string, purchaseOrder: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<BinaryResponse> {
     const path = this.buildPath("/companies/{company}/purchase-orders/{purchase_order}/pdf", { "company": company, "purchase_order": purchaseOrder });
@@ -149,6 +171,12 @@ export class PurchaseOrdersResource extends BaseResource {
     return this._get<unknown>(path, undefined, config);
   }
 
+  /** Import purchase orders */
+  async import(company: string, formData: FormData, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/purchase-orders/import", { "company": company });
+    return this._sendForm<unknown>(path, formData, config);
+  }
+
   /** List purchase order statuses */
   async statuses(company: string, config?: RequestConfig): Promise<unknown> {
     const path = this.buildPath("/companies/{company}/purchase-orders/statuses", { "company": company });
@@ -159,6 +187,12 @@ export class PurchaseOrdersResource extends BaseResource {
   async markAsSent(company: string, purchaseOrder: string, config?: RequestConfig): Promise<unknown> {
     const path = this.buildPath("/companies/{company}/purchase-orders/{purchase_order}/mark-as-sent", { "company": company, "purchase_order": purchaseOrder });
     return this._send<unknown>("POST", path, undefined, config);
+  }
+
+  /** Preview an import of purchase orders */
+  async previewImport(company: string, formData: FormData, config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/purchase-orders/import/preview", { "company": company });
+    return this._sendForm<unknown>(path, formData, config);
   }
 
   /** Send a purchase order to its supplier */

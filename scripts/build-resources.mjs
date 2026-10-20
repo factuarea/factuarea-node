@@ -63,9 +63,18 @@ const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 /**
  * Operations whose `text/csv` response is returned as a `BinaryResponse`. Other
  * operations that list `text/csv` keep their existing return type, so adding one
- * here is an explicit decision per operation.
+ * here is an explicit decision per operation. The ERP imports (warehouses,
+ * warehouse stock, sales orders and purchase orders) enter because their error
+ * report and template downloads are files, and they are new operations, so no
+ * published type changes.
  */
-const BINARY_CSV_OPERATIONS = new Set(["public-api.v1.contacts.imports.errors"]);
+const BINARY_CSV_OPERATIONS = new Set([
+  "public-api.v1.contacts.imports.errors",
+  ...["warehouses", "warehouse_stock", "sales_orders", "purchase_orders"].flatMap((family) => [
+    `public-api.v1.${family}.imports.errors`,
+    `public-api.v1.${family}.import_template`,
+  ]),
+]);
 
 const LEGACY_CONFIG_SECOND = new Set(["public-api.v1.invoices.pdf_link", "public-api.v1.series.active"]);
 

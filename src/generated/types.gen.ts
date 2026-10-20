@@ -312,7 +312,7 @@ export type AcceptProformaRequest = {
 /**
  * AcceptPurchaseReorderSuggestionRequest
  *
- * Turn a reorder suggestion into purchase orders. `items[]` holds between 1 and 100 articles you accept to reorder; each entry names the article (`product_id`, plus `product_variant_id` when a specific variant is reordered), the `quantity` IN THE PURCHASE UNIT of the offer it is bought under, and optionally the `offer_id` of that offer — omitting it takes the preferred active offer of the article. The result is one purchase order in DRAFT per supplier, each with a line per accepted article, returned with its public id and its number, plus the articles left out with their reason. Read this before retrying: a suggestion is not a document and has no identity of its own, so accepting the same one twice creates a SECOND set of drafts instead of returning the first. Send an `Idempotency-Key` if you may retry — it is not mandatory here, but it is honoured when it travels. Articles, variants and offers of another company are rejected exactly like non-existent ones, and the orders always belong to the company of the path.
+ * Turn a reorder suggestion into purchase orders. `items[]` holds between 1 and 100 articles you accept to reorder; each entry names the article (`product_id`, plus `product_variant_id` when a specific variant is reordered), the `quantity` IN THE PURCHASE UNIT of the offer it is bought under, and optionally the `offer_id` of that offer — omitting it takes the preferred active offer of the article. The result is one purchase order in DRAFT per supplier, each with a line per accepted article, returned with its public id and its number, plus the articles left out with their reason. The drafts are born complete: with the default warehouse of your company when there is one, an expected date of today plus the longest lead time of their offers (none when no offer declares one) and, on each line, the VAT of the product or, without it, the purchases default of your company. Accepting the same suggestion twice does NOT create a second set of drafts for what is already ordered: an article that already has an OPEN order of its supplier is left out with `code` `already_on_order` and the `purchase_order_id`/`purchase_order_number` of the order covering it; a new set is only created once the previous order is received, billed or cancelled. You may still send an `Idempotency-Key` when you retry — it is not mandatory here, but it is honoured when it travels. Articles, variants and offers of another company are rejected exactly like non-existent ones, and the orders always belong to the company of the path.
  */
 export type AcceptPurchaseReorderSuggestionRequest = {
     /**
@@ -1039,6 +1039,10 @@ export type AccountPersonalizationTemplates = {
          * Whether the template is available for the account's current plan.
          */
         available: boolean;
+        /**
+         * Document types this template can print.
+         */
+        document_types: Array<'invoice' | 'quote' | 'delivery-note' | 'proforma' | 'purchase-invoice' | 'sales-order' | 'purchase-order'>;
     }>;
     /**
      * Accepted format for the `accent_color` of the PDF.
@@ -1411,7 +1415,7 @@ export type AddConnectReturnDomainV1Request = {
 /**
  * AddPurchaseOrderLineRequest
  *
- * Add ONE line to a purchase order that still accepts changes. The line is a COPY of the supplier offer as it stands when you add it: the supplier reference, the purchase unit, the factor that converts that unit to the base unit, the agreed cost, the minimum quantity and the lead time all come from the offer and are frozen on the line, so a later catalog change does not rewrite an order already placed and a later goods receipt converts with the agreed factor. Required: `product_id` and `quantity`. Optional: `product_variant_id`, `offer_id` (an ACTIVE offer; omitting it takes the preferred active offer of the product) and `warehouse_id` (an ACTIVE warehouse of your company; omitting it inherits the one on the order). `quantity` is in PURCHASE UNIT — the one the offer publishes, which need not be the base unit of the product — greater than zero, with at most four decimals and up to 9999999999.9999. What this body REJECTS naming the field instead of ignoring it: the unit cost (both spellings, `unit_cost` and `unit_price`) and the `tax_rate`, `retention_rate` and `surcharge_rate` percentages, which come from the chosen offer — to buy on other terms pick another offer, or send the lines with their amounts when you create the order, which is the only operation that accepts them; the `description`, which is composed from the product; the `received_quantity`, which is never writable on any route and moves on its own when a goods receipt is posted or cancelled; and the line `id`, which the order assigns and returns in the response. The line amount and the taxes derived from it have their own, narrower limit, checked against the agreed cost of the offer before the line is created. Every reference — product, variant, offer and warehouse — must belong to the company in the path: one from another company is rejected exactly like a non-existent one. An order that no longer accepts changes by its status rejects the creation of lines as a business-rule violation, not as a validation error.
+ * Add ONE line to a purchase order that still accepts changes. The line is a COPY of an ACTIVE offer of the ORDER'S SUPPLIER as it stands when you add it: the supplier reference, the purchase unit, the factor that converts that unit to the base unit, the agreed cost, the minimum quantity and the lead time all come from the offer and are frozen on the line, so a later catalog change does not rewrite an order already placed and a later goods receipt converts with the agreed factor. Required: `product_id` and `quantity`. Optional: `product_variant_id`, `offer_id` (an ACTIVE offer of the order's supplier for that product and variant; omitting it takes that supplier's preferred active offer, or its only active one — several and none preferred is rejected as ambiguous —, and an offer of another supplier is rejected exactly like a non-existent one) and `warehouse_id` (an ACTIVE warehouse of your company; omitting it inherits the one on the order). `quantity` is in PURCHASE UNIT — the one the offer publishes, which need not be the base unit of the product — greater than zero, with at most four decimals and up to 9999999999.9999. The line is born with the VAT of the product's own VAT tax and, when the product has none, with the default PURCHASE VAT of the company — with neither, the line is rejected with 422 `purchase_line_tax_required` —, with no withholding and no surcharge, and with a description composed from the product name, its variant and the supplier reference. What this body REJECTS naming the field instead of ignoring it: the unit cost (both spellings, `unit_cost` and `unit_price`), the `tax_rate`, `retention_rate` and `surcharge_rate` percentages and the `description` — to change any of them, edit the line afterwards with the partial update of the line, which accepts them, or send the lines with their amounts when you create the order —; the `received_quantity`, which is never writable on any route and moves on its own when a goods receipt is posted or cancelled; and the line `id`, which the order assigns and returns in the response. The line amount and the taxes derived from it have their own, narrower limit, checked against the agreed cost of the offer before the line is created. Every reference — product, variant, offer and warehouse — must belong to the company in the path: one from another company is rejected exactly like a non-existent one. An order that no longer accepts changes by its status rejects the creation of lines as a business-rule violation, not as a validation error.
  */
 export type AddPurchaseOrderLineRequest = {
     /**
@@ -1427,11 +1431,11 @@ export type AddPurchaseOrderLineRequest = {
      */
     product_variant_id?: string | null;
     /**
-     * Public ID of the ACTIVE supplier offer the terms are copied from. Omitting it takes the preferred active offer of the product.
+     * Public ID of an ACTIVE offer of the ORDER'S SUPPLIER the terms are copied from. Omitting it takes that supplier's preferred active offer of the product, or its only active one; an offer of another supplier is rejected exactly like a non-existent one.
      */
     offer_id?: string | null;
     /**
-     * Not accepted: the description is composed from the product being ordered.
+     * Not accepted here: the description is composed from the product name, its variant and the supplier reference. Edit the line afterwards to change it.
      */
     description?: string;
     /**
@@ -1443,23 +1447,23 @@ export type AddPurchaseOrderLineRequest = {
      */
     warehouse_id?: string | null;
     /**
-     * Not accepted: the unit cost is copied from the supplier offer. Pick another offer, or send the lines with their cost when you create the order.
+     * Not accepted: the unit cost is copied from the supplier offer. Edit the line afterwards with `unit_price`, or send the lines with their cost when you create the order.
      */
     unit_cost?: string;
     /**
-     * Not accepted: the unit cost is copied from the supplier offer. Pick another offer, or send the lines with their cost when you create the order.
+     * Not accepted: the unit cost is copied from the supplier offer. Edit the line afterwards with `unit_price`, or send the lines with their cost when you create the order.
      */
     unit_price?: string;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * Not accepted: the line is born with the VAT of the product's own VAT tax and, when the product has none, with the default purchase VAT of the company. Edit the line afterwards to change it.
      */
     tax_rate?: string;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * Not accepted: the line is born with no withholding. Edit the line afterwards to set it.
      */
     retention_rate?: string;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * Not accepted: the line is born with no equivalence surcharge. Edit the line afterwards to set it.
      */
     surcharge_rate?: string;
     /**
@@ -1526,6 +1530,45 @@ export type AddSalesOrderLineRequest = {
      * Public ID of the ACTIVE warehouse of your company this line ships from. Omitting it inherits the warehouse of the order.
      */
     warehouse_id?: string | null;
+    /**
+     * Public ID of the catalog variant of the line, as the order publishes it in `lines[].variant_id`. Requires `product_id`; a variant of another product is rejected, and one of another company like a missing one.
+     */
+    variant_id?: string | null;
+    /**
+     * Public ID of the catalog presentation of the line, as published in `lines[].presentation_id`. Requires `product_id`.
+     */
+    presentation_id?: string | null;
+    /**
+     * Public ID of the catalog configuration (combination) of the line, as published in `lines[].configuration_id`. Requires `product_id`.
+     */
+    configuration_id?: string | null;
+    /**
+     * Canonical signature of the configuration, as published in `lines[].configuration_signature`.
+     */
+    configuration_signature?: string | null;
+    /**
+     * Chosen option values, each with `group_uuid` and `value_uuid`. The informative keys the order publishes for each option (`group_name`, `value_name`, `price_adjustment`, `applied`) are accepted and change nothing, so a line read can be sent back as is. Requires `product_id`.
+     */
+    options?: Array<{
+        group_uuid?: string | null;
+        value_uuid?: string | null;
+    }> | null;
+    /**
+     * Public ID of the price list the line is priced with, as published in `lines[].price_list_id`.
+     */
+    price_list_id?: string | null;
+    /**
+     * Where the unit price comes from, as published in `lines[].price_source`. With a catalog or price-list source the price is resolved again from the catalog; without a source, the unit price you send wins.
+     */
+    price_source?: string | null;
+    /**
+     * Pieces of a variable-weight line sold by count, with at most four decimals. Informational: stock and amounts follow `quantity`, never the pieces.
+     */
+    counted_quantity?: number | null;
+    /**
+     * Real quantity in the base unit of a variable-measure presentation (for example the weighed kilos), with at most four decimals.
+     */
+    confirmed_base_quantity?: number | null;
 };
 
 /**
@@ -1598,6 +1641,19 @@ export type AddShipmentPackageRequest = {
      * Free text about the package, for whoever handles it. It is not printed on the label and does not reach the carrier.
      */
     notes?: string | null;
+    /**
+     * What goes in THIS package, as a split of the prepared goods of the delivery note: a list of up to 500 entries, each one a picking line and the units of it packed here. Optional: omitting it creates the package with no declared contents, which is still valid. It requires an open picking list (otherwise 422 `business_rule_violation` with `param` `contents` and subcode `package_content_requires_picking_list`), and the units of a line summed over all the packages cannot exceed what is prepared of it (422 `business_rule_violation`, subcode `package_content_exceeds_prepared`). `null` is rejected with 422.
+     */
+    contents?: Array<{
+        /**
+         * Public ID of a line of the picking list of THIS delivery note, as the picking list returns it. Each line may appear only once per package: add its units together in a single entry. A line of another delivery note, of another company or one that does not exist is rejected with the same business-rule violation in all three cases, so the rejection never tells you whether it exists.
+         */
+        picking_line_id: string;
+        /**
+         * Units of that line that travel in this package: greater than zero, with at most four decimals and up to 9999999999.9999. Added up across every package of the delivery note, a line can never exceed the quantity already prepared for it in the picking list — a line not marked yet has nothing to distribute.
+         */
+        quantity: number;
+    }>;
 };
 
 /**
@@ -1725,7 +1781,7 @@ export type AeatAccessRecord = {
 /**
  * AgendaItem
  *
- * An item of the combined agenda: a due task, a document due date or expiry, a recurring run, a tax deadline, an absence or a holiday.
+ * An item of the combined agenda: a due task, a document due date or expiry, a recurring run, a tax deadline, an absence, a holiday, or the expected delivery of a sales order or receipt of a purchase order.
  */
 export type AgendaItem = {
     /**
@@ -1739,7 +1795,7 @@ export type AgendaItem = {
     /**
      * Layer of the item.
      */
-    type: 'tasks' | 'invoice_due' | 'purchase_invoice_due' | 'quote_expiry' | 'proforma_expiry' | 'recurring_invoice_run' | 'fiscal_deadline' | 'absence' | 'holiday';
+    type: 'tasks' | 'invoice_due' | 'purchase_invoice_due' | 'quote_expiry' | 'proforma_expiry' | 'recurring_invoice_run' | 'fiscal_deadline' | 'absence' | 'holiday' | 'sales_order_delivery' | 'purchase_order_receipt';
     title: string;
     starts_on: string;
     ends_on: string;
@@ -1815,7 +1871,7 @@ export type AgendaList = {
     /**
      * Layers actually served: the requested ones that the API key can read (scope and module).
      */
-    sources: Array<'tasks' | 'invoice_due' | 'purchase_invoice_due' | 'quote_expiry' | 'proforma_expiry' | 'recurring_invoice_run' | 'fiscal_deadline' | 'absence' | 'holiday'>;
+    sources: Array<'tasks' | 'invoice_due' | 'purchase_invoice_due' | 'quote_expiry' | 'proforma_expiry' | 'recurring_invoice_run' | 'fiscal_deadline' | 'absence' | 'holiday' | 'sales_order_delivery' | 'purchase_order_receipt'>;
 };
 
 /**
@@ -2562,6 +2618,10 @@ export type AutomationCatalog = {
              * What the parameter is for, already translated.
              */
             description: string;
+            /**
+             * Kind of company record an identifier parameter points to, so a client can offer a picker of that record instead of a free-text identifier. Present only on parameters that reference one of these records, as the last key of the descriptor; absent (never `null`) on every other parameter. It does not replace the ownership check: a value that does not belong to your company is still rejected when the rule is saved.
+             */
+            entity_type?: 'warehouse' | 'supplier' | 'store' | 'price_list';
         }>;
         /**
          * Whether this action can be used in a rule whose `scope` is `cartera`. Actions that notify you —or that touch no record at all— can; actions whose subject would be a record of another tax ID cannot, because a portfolio rule never operates on behalf of another tax ID. Creating a portfolio rule with an action marked `false` is rejected with `automation_portfolio_scope_forbids_action`.
@@ -3373,11 +3433,11 @@ export type BulkCreateInvoicesV1Request = {
 /**
  * BulkCreatePurchaseOrdersRequest
  *
- * Create purchase orders in bulk. `purchase_orders[]` holds up to 100 payloads, each with the same shape as the single-create body. Row-level problems — a malformed payload, a supplier, product, variant, offer or warehouse that is unknown or of another company, or a `supplier_order_reference` already taken — are reported per row under `failures[]` with the position of the payload that failed, instead of failing the whole batch. That reference is unique per COMPANY, so two rows of the SAME batch that repeat it collide with each other too, and the second one is rejected rather than updating the order the first one created. No order of the batch consumes monthly plan quota: buying has no monthly allowance.
+ * Create purchase orders in bulk. `purchase_orders[]` holds up to 100 payloads, each with the same shape and the same rules as the single-create body: the offer of each line is one of the order's supplier, and a line without `tax_rate` takes the VAT of the product or, when it has none, the default purchase VAT of the company. Row-level problems — a malformed payload, a supplier, product, variant, offer or warehouse that is unknown or of another company, or a `supplier_order_reference` already taken — are reported per row under `failures[]` with the position of the payload that failed, instead of failing the whole batch. That reference is unique per COMPANY, so two rows of the SAME batch that repeat it collide with each other too, and the second one is rejected rather than updating the order the first one created. No order of the batch consumes monthly plan quota: buying has no monthly allowance.
  */
 export type BulkCreatePurchaseOrdersRequest = {
     /**
-     * Purchase orders to create in this call: between 1 and 100 payloads, each with the same shape as the single-create body. Row-level problems are reported per row, with the position of the payload that failed, instead of failing the whole batch.
+     * Purchase orders to create in this call: between 1 and 100 payloads, each with the same shape and the same rules as the single-create body — the offer of each line is one of the order's supplier, and a line without `tax_rate` takes the VAT of the product or, when it has none, the default purchase VAT of the company. Row-level problems, a line whose VAT can be derived from neither source included, are reported per row, with the position of the payload that failed, instead of failing the whole batch.
      */
     purchase_orders: Array<{
         [key: string]: unknown;
@@ -4459,6 +4519,35 @@ export type Carrier = {
      * Whether the carrier is in operation. A withdrawn carrier keeps serving the shipments that already point at it —that is why `POST /carriers/find-by-code` resolves it too— but assigning it to a shipment is rejected as a business rule violation.
      */
     is_active: boolean;
+    /**
+     * Spanish tax identifier (NIF, CIF or NIE) of the carrier, validated and normalised on write. It is OPTIONAL and this key is ABSENT, not `null`, when the carrier has none. A transport control document (DeCA) proposed from a delivery note takes it as the effective carrier, and without it that draft stays incomplete.
+     */
+    tax_id?: string;
+    /**
+     * Postal address of the carrier. The whole OBJECT is ABSENT, not `null`, when none of its fields is recorded. The line goes together with the city.
+     */
+    address?: {
+        /**
+         * Street and number, or `null`.
+         */
+        line: string | null;
+        /**
+         * Postal code, or `null`.
+         */
+        postal_code: string | null;
+        /**
+         * City, or `null`.
+         */
+        city: string | null;
+        /**
+         * Province, or `null`.
+         */
+        province: string | null;
+        /**
+         * Country as an ISO 3166-1 alpha-2 code in upper case, or `null`.
+         */
+        country: string | null;
+    };
 };
 
 /**
@@ -4848,6 +4937,18 @@ export type CloseMonthlyTimeRecordRequest = {
 };
 
 /**
+ * ClosePurchaseOrderRequest
+ *
+ * Close a purchase order that has received goods. The body carries ONE optional property, `reason`. A purchase order RECEIVED in full closes with an empty body: the close is idempotent, `reason` is ignored and the order publishes no short close. A PARTIALLY received order is closed SHORT — what is still pending is given up — and only with a written `reason`: without it, or with a blank one, the close is rejected with 422 `business_rule_violation`, subcode `purchase_order_short_close_reason_required` and `param` `reason`, and the order keeps its status. Closing short creates no new status: the order becomes `received`, the pending quantity of every line drops to zero, no later goods receipt is admitted and the order publishes `short_closed: true` and `short_close` with the reason and the moment of the close. It is IRREVERSIBLE: no published operation reopens the order, closing it again does not change the original reason, and its posted goods receipts can no longer be cancelled. When the order already has at least one linked purchase invoice, all of them are matched and together they cover everything received of every article, the same close also moves the order to `billed`; otherwise it stays `received` until the rest is invoiced. An order with no posted goods receipt cannot be closed: cancel it instead.
+ */
+export type ClosePurchaseOrderRequest = {
+    /**
+     * Why the quantity still pending will not arrive, up to 500 characters; surrounding whitespace is trimmed. Required to close a PARTIALLY received order — missing or blank answers 422 `business_rule_violation` with subcode `purchase_order_short_close_reason_required` and `param` `reason` — and ignored on an order already received in full. The order publishes it as `short_close.reason`.
+     */
+    reason?: string | null;
+};
+
+/**
  * Company
  *
  * A company (tax ID) of your account, registered and operated through the `/v1/accounts/{account}/companies` endpoints. `readiness` (whether it can issue right now, with the same contract as `GET /v1/accounts/{account}/companies/{company}/issuing-readiness`) is present only when the list is requested with `include=readiness`; otherwise the key is absent.
@@ -5179,6 +5280,86 @@ export type CompanyStats = {
 };
 
 /**
+ * CompanyStockMovement
+ *
+ * One row of the append-only stock ledger of the WHOLE company, from the most recent movement to the oldest: the same row as the ledger of a product, plus the item it belongs to. Lets an integration audit and reconcile inventory across the catalog without walking it product by product.
+ */
+export type CompanyStockMovement = {
+    object: 'stock_movement';
+    id: string;
+    /**
+     * Signed change in BASE units, decimal string with scale 4. Positive = stock in, negative = stock out. Never zero.
+     */
+    delta: string;
+    /**
+     * Balance right after this movement was applied, decimal string with scale 4. Derived from the COMPLETE ledger, so it does not change when `direction` hides the interleaved rows.
+     */
+    stock_after: string;
+    /**
+     * Why the movement happened. Closed catalog of nineteen reasons: `invoice_sent`, `invoice_annulled`, `invoice_unsent`, `corrective_created`, `delivery_note_delivered`, `delivery_note_cancelled`, `purchase_invoice_registered`, `purchase_invoice_reverted`, `manual_adjustment`, `initial`, `base_unit_replacement_out`, `base_unit_replacement_in`, `goods_receipt_posted`, `goods_receipt_reverted`, `stock_transfer_dispatched`, `stock_transfer_received`, `return_received`, `return_reverted` and `stock_transfer_cancelled`. `base_unit_replacement_out`/`_in` are the pair a base unit replacement writes: `_out` empties the old product (in its unit) and `_in` fills the new one (in its unit). A stock transfer writes `stock_transfer_dispatched` at the origin when it is dispatched, `stock_transfer_received` at the destination on every reception (partial ones included), and `stock_transfer_cancelled` at the origin when a dispatched transfer is cancelled: it gives back what was dispatched and never received.
+     */
+    reason: string;
+    /**
+     * Kind of document that caused the movement. `manual` for an adjustment with no source document; `base_unit_replacement` for the transfer of a base unit replacement; `goods_receipt`, `stock_transfer` and `return_order` for the goods receipts, stock transfers and returns of the physical inventory.
+     */
+    source_type: 'invoice' | 'delivery_note' | 'purchase_invoice' | 'manual' | 'base_unit_replacement' | 'goods_receipt' | 'stock_transfer' | 'return_order';
+    /**
+     * Id of the source document, `null` for a manual adjustment or when the document is no longer reachable. For `base_unit_replacement` it is the id of the OTHER product of the replacement: the new one on the `_out` row and the old one on the `_in` row.
+     */
+    source_id: string | null;
+    /**
+     * Human-readable number of the source document. For `base_unit_replacement`, the name of the other product.
+     */
+    source_label: string | null;
+    /**
+     * Name of the user who caused the movement. `null` means the system did.
+     */
+    performed_by: string | null;
+    occurred_at: string;
+    /**
+     * UN/ECE code of the unit `delta` and `stock_after` are measured in. Always present.
+     */
+    base_unit_code: string;
+    /**
+     * Commercial magnitude the delta came from, decimal string with scale 4. All-or-nothing with `commercial_unit_code` and `conversion_factor`.
+     */
+    commercial_quantity: string | null;
+    /**
+     * UN/ECE code of the commercial unit. All-or-nothing with `commercial_quantity` and `conversion_factor`.
+     */
+    commercial_unit_code: string | null;
+    /**
+     * Base units per commercial unit, decimal string with scale 6. All-or-nothing with the other two. Informational: it is NOT applied again here.
+     */
+    conversion_factor: string | null;
+    /**
+     * Managing variant the balance belongs to, `null` when it is the base product.
+     */
+    variant_id: string | null;
+    variant_name: string | null;
+    /**
+     * Warehouse the movement was booked to, `null` for a movement recorded before the physical axis existed. It is NOT replaced by the company default warehouse: attributing it would invent a fact about the past.
+     */
+    warehouse_id: string | null;
+    /**
+     * Name of that warehouse as the master has it, `null` in the same case. Travels next to the id so rows served from different warehouses are readable without resolving ids one by one.
+     */
+    warehouse_name: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the catalog item the movement belongs to.
+     */
+    product_id: string;
+    /**
+     * Current name of that item, so the row is readable without resolving the item.
+     */
+    product_name: string;
+    /**
+     * Current reference (SKU) of that item, or `null` when it has none.
+     */
+    product_sku: string | null;
+};
+
+/**
  * ConfigureAbsencePolicyCarryoverRequest
  */
 export type ConfigureAbsencePolicyCarryoverRequest = {
@@ -5395,9 +5576,9 @@ export type ConnectedAccount = {
      */
     invoice_note: string | null;
     /**
-     * How the account was linked to Stripe: `account_links` (Stripe Connect onboarding) or `stripe_app` (Stripe App). Read-only.
+     * How the account was linked to Stripe: `account_links` (Stripe Connect onboarding), `stripe_app` (Stripe App) or `platform` (the own Stripe account of the company that issues the Factuarea invoices; it has no stored credential and does not accept `subscription_autoinvoicing_enabled`). Read-only.
      */
-    connection_method: 'account_links' | 'stripe_app';
+    connection_method: 'account_links' | 'stripe_app' | 'platform';
     /**
      * Authorization state of the link with Stripe: `authorized`, `reauthorization_required` (the account must be linked again) or `revoked`. Read-only.
      */
@@ -5410,6 +5591,18 @@ export type ConnectedAccount = {
      * When the account was connected (ISO 8601), or `null` if unknown.
      */
     connected_at: string | null;
+    /**
+     * Whether the Stripe fees of this account are recorded as a monthly purchase expense. Defaults to `false`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
+     */
+    fee_expenses_enabled: boolean;
+    /**
+     * Tax treatment of the fee expense: `reverse_charge_eu` (intra-community purchase at 21 %, self-assessed) or `exempt` (0 %, exemption cause E1). `null` until it is configured.
+     */
+    fee_expenses_tax_treatment: 'reverse_charge_eu' | 'exempt' | null;
+    /**
+     * First month recorded as a fee expense, as `YYYY-MM`, or `null` until it is configured.
+     */
+    fee_expenses_since: string | null;
 };
 
 /**
@@ -5547,11 +5740,15 @@ export type ConvertProformaToSalesOrderV1Request = {
 };
 
 /**
- * ConvertPurchaseScanRequest
+ * ConvertPurchaseScanV1Request
  */
-export type ConvertPurchaseScanRequest = {
+export type ConvertPurchaseScanV1Request = {
     expected_version: number;
     allow_create_supplier?: boolean;
+    /**
+     * Purchase order to link to the created expense. Requires the `purchase_orders:write` scope.
+     */
+    purchase_order_id?: string | null;
 };
 
 /**
@@ -5718,7 +5915,7 @@ export type CreateAccountWebhookV1Request = {
     /**
      * Event types to subscribe to, at least one: the company events of the public catalog and the `account.*` events (`AccountEventType`). Duplicates are collapsed.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed'>;
     /**
      * Whose tax IDs the endpoint hears about: `own` (the tax IDs of your account), `managed` (the accounts your account manages) or `all`. Defaults to `all`.
      */
@@ -5833,6 +6030,9 @@ export type CreateBusinessContactV1Request = {
     notes?: string | null;
     metadata?: Metadata;
     accumulate_347?: boolean;
+    /**
+     * Third-party integration key from your ERP/CRM, up to 100 characters and unique per company: creating with one that already exists updates that contact. The prefix `channel-holder:` (in any letter case) is reserved for the generic buyer contacts of the sales channels: a value starting with it is rejected with 422 `validation_failed` (`param` `external_id`).
+     */
     external_id?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -5957,6 +6157,35 @@ export type CreateCarrierRequest = {
          * Phone number of that person.
          */
         phone?: string | null;
+    };
+    /**
+     * Spanish tax identifier of the carrier — NIF, NIE or CIF — with its correct control character. Optional: a carrier without it is created, edited and assigned to shipments exactly as before, and it is only demanded when a transport document naming this carrier is issued. It is stored upper-cased and without spaces, hyphens or dots, so `b12345674` and `B-1234567-4` are the same value. An identifier that is not a valid NIF, NIE or CIF is rejected with 422 naming this field, and an empty string is rejected too: leave the key out instead. Only Spanish identifiers are accepted here; for a foreign carrier, leave it empty and complete its identification on the transport document.
+     */
+    tax_id?: string | null;
+    /**
+     * Postal address of the carrier, with the keys `line`, `postal_code`, `city`, `province` and `country` (ISO 3166-1 alpha-2, for example `ES`), published back under the same keys. Optional. The street line and the city travel together: one without the other is rejected with 422 naming the missing one, because half an address cannot locate anybody. It is what a transport document proposed from a shipment of this carrier takes as the address of the carrier.
+     */
+    address?: {
+        /**
+         * Street line. Must travel together with `address.city`
+         */
+        line?: string | null;
+        /**
+         * Postal code
+         */
+        postal_code?: string | null;
+        /**
+         * City. Must travel together with `address.line`
+         */
+        city?: string | null;
+        /**
+         * Province
+         */
+        province?: string | null;
+        /**
+         * Country as an ISO 3166-1 alpha-2 code, for example `ES`
+         */
+        country?: string | null;
     };
 };
 
@@ -6392,7 +6621,7 @@ export type CreateProductPresentationRequest = {
 /**
  * CreateProductRequest
  *
- * Create a product in your catalog. Required: `name` and `price`. Optional: `sku` (unique per company), `description`, `tags`, `stock` (initial quantity), `low_stock_threshold`, `manage_stock`, `currency` (`EUR` only — any other code returns 422), `tax_rate_id`, `is_active`, `metadata` and `external_id`. Stock changes after creation are made through `PATCH /v1/companies/{company}/products/{product}/stock`, not through this endpoint.
+ * Create a product in your catalog. Required: `name` and `price`. Optional: `sku` (unique per company), `description`, `tags`, `stock` (initial quantity), `low_stock_threshold`, `manage_stock`, `default_warehouse_id` (the product's own default warehouse), `currency` (`EUR` only — any other code returns 422), `tax_rate_id`, `is_active`, `metadata` and `external_id`. An initial `stock` leaves its opening movement in the stock ledger, booked to the resolved warehouse: the `default_warehouse_id` you send or, without it, the default warehouse of your company. Stock changes after creation are made through `PATCH /v1/companies/{company}/products/{product}/stock`, not through this endpoint.
  */
 export type CreateProductRequest = {
     name: string;
@@ -6412,6 +6641,10 @@ export type CreateProductRequest = {
     item_kind?: 'product' | 'service';
     base_unit?: 'C62' | 'KGM' | 'GRM' | 'LTR' | 'MLT' | 'MTR' | 'MTK' | 'HUR' | 'DAY';
     gross_weight_kg?: number | null;
+    /**
+     * Public ID (UUID v7) of an ACTIVE warehouse of your company that becomes the product's own default warehouse: the initial `stock`, the adjustments without a warehouse and the document movements without one are booked there. A warehouse that is archived or not of your company is rejected with 422 on this field. Omitted or empty, the product has no own default and those movements fall back to the default warehouse of your company.
+     */
+    default_warehouse_id?: string | null;
     /**
      * Whether this product takes part in document-driven stock movements: with `true`, issuing or receiving a document that includes it moves its stock automatically and the movement is recorded in the stock ledger. It only takes effect if your company also has stock management enabled; absent or `null` means `false`.
      */
@@ -6721,7 +6954,7 @@ export type CreatePurchaseInvoiceRequest = {
 /**
  * CreatePurchaseOrderRequest
  *
- * Create a purchase order with its supplier and its lines. It is born in draft AND ALREADY NUMBERED: unlike a sales order, a purchase order is stamped with its number when it is created and not when it is confirmed, so a draft already carries one; it is unique per company and not dense, because a purchase order is not a fiscal document. Required: `supplier_id` and `lines[]`, with at least one line — an order with no lines is not a document. Optional: `supplier_order_reference`, `warehouse_id` (an ACTIVE warehouse the goods are expected at), `expected_date` and `notes`. `supplier_order_reference` is the reference the supplier uses for this order in its own system, and it is THE UNIQUENESS KEY OF THE CREATION, scoped to YOUR COMPANY: sending one that is already taken is rejected with a conflict naming `supplier_reference` and creates NO second order. It is never an upsert — the existing order is not updated and nothing of it is overwritten —, so after a conflict you read that order instead of resending the body. Two orders with no reference coexist without colliding, and the same reference in two different companies is two independent orders. Neither the order date nor a numbering series is accepted from the body: the date is the moment the order is registered, and a purchase order is not numbered by series. Each line names a catalog product of your company and the `quantity` IN THE PURCHASE UNIT of the supplier offer it is bought under, and may carry the variant, the offer, a description, the unit cost and the tax, withholding and surcharge percentages; omitting the offer takes the preferred active one of that product, and omitting the cost takes the cost of that offer. Every reference — supplier, warehouse, product, variant and offer — must belong to the company in the path: one from another company is rejected exactly like a non-existent one.
+ * Create a purchase order with its supplier and its lines. It is born in draft AND ALREADY NUMBERED: unlike a sales order, a purchase order is stamped with its number when it is created and not when it is confirmed, so a draft already carries one; it is unique per company and not dense, because a purchase order is not a fiscal document. Required: `supplier_id` and `lines[]`, with at least one line — an order with no lines is not a document. Optional: `supplier_order_reference`, `warehouse_id` (an ACTIVE warehouse the goods are expected at), `expected_date` and `notes`. `supplier_order_reference` is the reference the supplier uses for this order in its own system, and it is THE UNIQUENESS KEY OF THE CREATION, scoped to YOUR COMPANY: sending one that is already taken is rejected with a conflict naming `supplier_reference` and creates NO second order. It is never an upsert — the existing order is not updated and nothing of it is overwritten —, so after a conflict you read that order instead of resending the body. Two orders with no reference coexist without colliding, and the same reference in two different companies is two independent orders. Neither the order date nor a numbering series is accepted from the body: the date is the moment the order is registered, and a purchase order is not numbered by series. Each line names a catalog product of your company and the `quantity` IN THE PURCHASE UNIT of the supplier offer it is bought under, and may carry the variant, the offer, a description, the unit cost and the tax, withholding and surcharge percentages. The offer is always one of the ORDER'S SUPPLIER: omitting it takes that supplier's preferred active offer of the product, or its only active one — several active ones and none preferred is rejected as ambiguous, counting only that supplier's offers —, and an `offer_id` of another supplier is rejected exactly like a non-existent one. Omitting the cost takes the cost of that offer. Omitting `tax_rate` takes the VAT of the product's own VAT tax and, when the product has none, the default PURCHASE VAT of the company; a `tax_rate` of 0 is kept as sent, as an exempt line, and a line whose VAT can be derived from neither source is rejected with 422 `purchase_line_tax_required`. Omitting the description composes it from the product name, its variant and the supplier reference, never from an internal identifier. Every reference — supplier, warehouse, product, variant and offer — must belong to the company in the path: one from another company is rejected exactly like a non-existent one.
  */
 export type CreatePurchaseOrderRequest = {
     /**
@@ -6757,11 +6990,11 @@ export type CreatePurchaseOrderRequest = {
          */
         product_variant_id?: string | null;
         /**
-         * Public ID of the ACTIVE supplier offer the terms of the line are copied from: purchase unit, factor that converts it to the base unit, agreed cost, minimum quantity and lead time. Omitting it takes the preferred active offer of the product.
+         * Public ID of an ACTIVE offer of the ORDER'S SUPPLIER the terms of the line are copied from: purchase unit, factor that converts it to the base unit, agreed cost, minimum quantity and lead time. Omitting it takes that supplier's preferred active offer of the product, or its only active one; an offer of another supplier is rejected exactly like a non-existent one.
          */
         offer_id?: string | null;
         /**
-         * Concept of the line, up to 255 characters. Omitting it composes it from the product being ordered.
+         * Concept of the line, up to 255 characters. Omitting it composes it from the product name, its variant and the supplier reference.
          */
         description?: string | null;
         /**
@@ -6773,7 +7006,7 @@ export type CreatePurchaseOrderRequest = {
          */
         unit_price?: number | null;
         /**
-         * VAT percentage of the line, between 0 and 100 with at most two decimals. Omitting it takes the one that applies to the product.
+         * VAT percentage of the line, between 0 and 100 with at most two decimals. Omitting it takes the VAT of the product's own VAT tax and, when the product has none, the default purchase VAT of the company; with neither, the line is rejected with 422 `purchase_line_tax_required`. A 0 sent is kept as an exempt line.
          */
         tax_rate?: number | null;
         /**
@@ -7756,7 +7989,7 @@ export type CreateTaskV1Request = {
         /**
          * Type of the entity.
          */
-        type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee';
+        type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
         /**
          * UUID of the entity.
          */
@@ -7809,7 +8042,7 @@ export type CreateTaxRequest = {
 /**
  * CreateTransportDocumentRequest
  *
- * Create a transport control document (DeCA) in `draft`. Only `company_role` (`shipper` or `carrier`) is required: a draft admits incomplete data and the minimum data is enforced when issuing. Your own party is filled with your company data; the other one comes from `contact_id` or from the fields you send. `delivery_note_ids` (1 to 50 of your delivery notes, without repetition) pre-fills one shipment per delivery note. Every reference is a UUID of your company (`*_id`); `shipments[].loading_place_id` is not accepted in the public API. A shipment that omits `origin` gets your default loading place or, without one, your registered address (role `shipper`) or the address of the shipper contact (role `carrier`); an explicit `origin: null` leaves the shipment without origin. `shipments[].id` is optional: an identifier already in use, in this or any other company, returns 422 on `shipments.N.id`. Every UUID is normalised to lower case before validating.
+ * Create a transport control document (DeCA) in `draft`. Only `company_role` (`shipper` or `carrier`) is required: a draft admits incomplete data and the minimum data is enforced when issuing. Your own party is filled with your company data; the other one comes from `contact_id` or from the fields you send. `delivery_note_ids` and `stock_transfer_ids` (together 1 to 50 of your delivery notes and stock transfers, without repetition) pre-fill one shipment per delivery note or stock transfer; a stock transfer needs the `warehouses` module and the `warehouses:read` scope (403 `feature_not_available_in_plan` without the module, 422 on the field for a stock transfer that is not yours or does not exist). `shipments[].stock_transfer_id` states an explicit shipment from a stock transfer and excludes `shipments[].delivery_note_id` in the same shipment (422 on `shipments.N.stock_transfer_id`). Proposing only creates a draft and the response lists non-blocking `warnings`. Every reference is a UUID of your company (`*_id`); A shipment states its origin with `origin` (an address) or with `shipments[].origin_warehouse_id` (UUID of a Spanish, active, non-transit warehouse of your company; any other returns 422 on `shipments.N.origin_warehouse_id`). `shipments[].loading_place_id` is still not accepted (422). A shipment that omits both gets your default origin, which is your default warehouse when it is eligible and, without one, your registered address (role `shipper`) or the address of the shipper contact (role `carrier`); an explicit `origin: null` leaves the shipment without origin. `shipments[].id` is optional: an identifier already in use, in this or any other company, returns 422 on `shipments.N.id`. Every UUID is normalised to lower case before validating.
  */
 export type CreateTransportDocumentRequest = {
     company_role: 'shipper' | 'carrier';
@@ -7827,7 +8060,8 @@ export type CreateTransportDocumentRequest = {
         transport_date?: string | null;
         observations?: string | null;
         delivery_note_id?: string | null;
-        loading_place_id?: string;
+        stock_transfer_id?: string | null;
+        origin_warehouse_id?: string | null;
         goods?: Array<{
             description: string;
             additional_description?: string | null;
@@ -7887,6 +8121,7 @@ export type CreateTransportDocumentRequest = {
         } | null;
     };
     delivery_note_ids?: Array<string>;
+    stock_transfer_ids?: Array<string>;
 };
 
 /**
@@ -7979,7 +8214,7 @@ export type CreateWarehouseRequest = {
  */
 export type CreateWebhookEndpointRequest = {
     url: string;
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -8500,6 +8735,36 @@ export type DeliveryNote = {
      * UUID v7 of the invoice this delivery note was converted into.
      */
     converted_to_id: string | null;
+    /**
+     * Sales order this delivery note serves, as `{id, number}`, or `null` for a delivery note entered by hand or when the reference does not resolve in the company. The internal key is never published.
+     */
+    sales_order: {
+        /**
+         * Opaque identifier (UUID v7) of the sales order.
+         */
+        id: string;
+        /**
+         * Number of the sales order, or `null` while it is a draft.
+         */
+        number: string | null;
+    } | null;
+    /**
+     * Warehouse the goods of this delivery note leave from, as `{id, name}`, or `null` when the delivery note does not pin one or the reference does not resolve in the company.
+     */
+    warehouse: {
+        /**
+         * Opaque identifier (UUID v7) of the warehouse.
+         */
+        id: string;
+        /**
+         * Name of the warehouse.
+         */
+        name: string | null;
+    } | null;
+    /**
+     * Who the goods are actually delivered to when the customer of the delivery note is the generic buyer of a sales channel (the web shop or a connected store): the buyer of the sales order it serves. Read-only and always present: it is filled when a sales order is converted into a delivery note, and no create or update accepts it. `null` on a delivery note with a real customer. It is not the person who signs the delivery (`received_by`).
+     */
+    consignee_name: string | null;
     created_at: string | null;
     updated_at: string | null;
 };
@@ -8703,7 +8968,7 @@ export type DeliveryNoteShipment = {
      */
     carrier_company: string | null;
     /**
-     * Tracking number of the shipment, or `null`. It is READ here but NOT written by the partial update of the shipment: it has a single write path, the update of the delivery note itself, so that there is one place where the number of a document changes.
+     * Tracking number of the shipment, or `null`. The partial update of the shipment writes it (up to 100 characters; `null` removes it): it is accepted on a draft, delivered or invoiced delivery note and rejected with 422 only when the note is cancelled or the shipment has no carrier. The tracking URL is derived from it on every read.
      */
     tracking_number: string | null;
     /**
@@ -8731,9 +8996,13 @@ export type DeliveryNoteShipment = {
          */
         total: number;
         /**
-         * Total weight of the shipment in kilograms, as a decimal string with two decimal places. It is the SUM of the weight of the packages, computed by the domain on every read and NOT read from any stored column: a stored total and a computed sum diverge at the first edit of a package. A package with no weight adds nothing, and a shipment with no packages publishes `"0.00"`.
+         * Total weight of the shipment in kilograms, as a decimal string with two decimal places. It is the SUM of the weight of the packages, computed by the domain on every read and NOT read from any stored column. It is `null` when the shipment has no packages or when ANY package has no weight: an unweighed package does not weigh zero, and a partial sum is never published as the total.
          */
-        total_weight_kg: string;
+        total_weight_kg: string | null;
+        /**
+         * Number of packages with no weight. With one or more, `total_weight_kg` is `null`.
+         */
+        packages_without_weight: number;
     };
 };
 
@@ -9441,6 +9710,182 @@ export type EndedManagedAccount = {
 };
 
 /**
+ * ErpImport
+ *
+ * An import of warehouses, warehouse stock, sales orders or purchase orders. `outcomes` lists at most 500 rows (`outcomes_truncated`); `skip_reasons` counts the skipped rows by reason. Documents over the monthly sales-order limit of the plan fail per row with `sales_orders_monthly_limit_exceeded` (reason `plan_limit_reached`).
+ */
+export type ErpImport = {
+    id: string;
+    object: 'erp_import';
+    entity_type: 'warehouses' | 'warehouse_stock' | 'sales_orders' | 'purchase_orders';
+    status: 'queued' | 'running' | 'completed' | 'partial' | 'failed';
+    source_filename: string;
+    total_rows: number;
+    added_count: number;
+    updated_count: number;
+    skipped_count: number;
+    failed_count: number;
+    warnings_count: number;
+    unprocessed_count: number;
+    /**
+     * `nothing_changed` means the import finished without creating anything; do not present it as a success. Null while queued or running.
+     */
+    outcome_kind: 'changes_applied' | 'nothing_changed' | 'partial' | 'failed' | null;
+    /**
+     * Skipped rows grouped by reason.
+     */
+    skip_reasons: {
+        [key: string]: number;
+    };
+    first_diagnostics: Array<{
+        code: string;
+        field: string | null;
+        /**
+         * Only on the monthly sales-order limit rejection, always empty.
+         */
+        param?: string;
+        severity: 'error' | 'warning';
+        message: string;
+        count: number;
+        first_row: number;
+        received_value?: string | null;
+        params?: {
+            [key: string]: unknown;
+        };
+    }>;
+    outcomes: Array<{
+        row_number: number;
+        result: 'applied' | 'skipped' | 'failed';
+        /**
+         * What was done or intended with the row: `create`, `skip` or `fail`.
+         */
+        action: string;
+        reason: 'already_exists' | 'duplicate_in_file' | 'merged_into_group' | 'header_row_in_data' | 'example_row' | 'no_changes' | 'merge_review_required' | 'identity_conflict' | 'validation_failed' | 'document_rows_invalid' | 'group_header_conflict' | 'concurrent_identity_taken' | 'update_not_allowed' | 'not_found_for_update' | 'plan_limit_reached' | null;
+        group_key: string | null;
+        target_uuid: string | null;
+        /**
+         * Errors and warnings of the row.
+         */
+        errors: Array<{
+            row: number;
+            field: string | null;
+            /**
+             * Only on the monthly sales-order limit rejection (`sales_orders_monthly_limit_exceeded`), always empty: it is not about a field of the file.
+             */
+            param?: string;
+            code: string;
+            message: string;
+            /**
+             * Only present on warnings; errors omit it.
+             */
+            severity?: 'warning';
+            params?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Received cell value, truncated to 120 characters.
+             */
+            received_value?: string;
+            column?: string;
+        }>;
+    }>;
+    outcomes_truncated: boolean;
+    /**
+     * Path of the CSV error report under the same company axis; null when there is none.
+     */
+    error_report_url: string | null;
+    failure_reason: string | null;
+    created_at: string;
+    started_at: string | null;
+    finished_at: string | null;
+};
+
+/**
+ * ErpImportPreview
+ *
+ * Preview of an ERP import (warehouses, warehouse stock, sales orders or purchase orders): exactly what the execution would do with the same file and mapping, without writing anything. `items` are the documents that would be created or skipped; failed rows are in `errors`, non-blocking notices in `warnings`.
+ */
+export type ErpImportPreview = {
+    total_rows: number;
+    /**
+     * Documents the execution would create.
+     */
+    added_count: number;
+    skipped_count: number;
+    failed_count: number;
+    items: Array<{
+        /**
+         * First row of the document in the file.
+         */
+        row: number | null;
+        rows: Array<number>;
+        /**
+         * Grouping key of the document in the file (its number or code).
+         */
+        key: string | null;
+        action: 'create' | 'skip';
+        /**
+         * Why the document is skipped; null when it would be created.
+         */
+        reason: 'already_exists' | 'duplicate_in_file' | 'merged_into_group' | 'header_row_in_data' | 'example_row' | 'no_changes' | 'merge_review_required' | 'identity_conflict' | 'validation_failed' | 'document_rows_invalid' | 'group_header_conflict' | 'concurrent_identity_taken' | 'update_not_allowed' | 'not_found_for_update' | 'plan_limit_reached' | null;
+        /**
+         * Existing record the skipped document matches, when there is one.
+         */
+        target_id: string | null;
+        /**
+         * Header fields read from the file, by target field.
+         */
+        header: {
+            [key: string]: unknown;
+        };
+        /**
+         * Lines read from the file, by target field. Always empty for warehouse stock.
+         */
+        lines: Array<{
+            [key: string]: unknown;
+        }>;
+        contact_will_be_created: boolean;
+        series_will_be_created: boolean;
+    }>;
+    /**
+     * Rows that would fail, with the field, the code and the message.
+     */
+    errors: Array<{
+        /**
+         * Original row number of the file (the header is row 1).
+         */
+        row: number;
+        /**
+         * Field of the row the message refers to; empty when it is not about one field (for example `sales_orders_monthly_limit_exceeded`).
+         */
+        param: string;
+        code: string;
+        /**
+         * Message in Spanish.
+         */
+        message: string;
+    }>;
+    /**
+     * Non-blocking notices; their rows are still imported. Their number is the `warnings_count` of the execution.
+     */
+    warnings: Array<{
+        /**
+         * Original row number of the file (the header is row 1).
+         */
+        row: number;
+        /**
+         * Field of the row the message refers to; empty when it is not about one field (for example `sales_orders_monthly_limit_exceeded`).
+         */
+        param: string;
+        code: string;
+        /**
+         * Message in Spanish.
+         */
+        message: string;
+    }>;
+};
+
+/**
  * Error
  */
 export type Error = {
@@ -9967,6 +10412,8 @@ export type EventData = ({
 } & EventDataPurchaseOrderBilled) | ({
     type: 'purchase_order.cancelled';
 } & EventDataPurchaseOrderCancelled) | ({
+    type: 'purchase_order.overdue';
+} & EventDataPurchaseOrderOverdue) | ({
     type: 'goods_receipt.created';
 } & EventDataGoodsReceiptCreated) | ({
     type: 'goods_receipt.posted';
@@ -11339,6 +11786,17 @@ export type EventDataPurchaseOrderConfirmed = {
 export type EventDataPurchaseOrderCreated = {
     type: 'purchase_order.created';
     object: PurchaseOrder;
+};
+
+/**
+ * EventDataPurchaseOrderOverdue
+ *
+ * Payload (`data`) emitted with the `purchase_order.overdue` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataPurchaseOrderOverdue = {
+    type: 'purchase_order.overdue';
+    object: PurchaseOrder;
+    days_overdue: number;
 };
 
 /**
@@ -12974,6 +13432,22 @@ export type GoodsReceiptLine = {
      * The same quantity in the BASE unit of the item, converted with the factor FROZEN on the order line, with the same four-decimal scale. It is the figure that moves the warehouse ledger.
      */
     received_base_quantity: string;
+    /**
+     * Quantity that arrived and was NOT accepted, in the PURCHASE unit, as a decimal string with FOUR decimal places; `0.0000` when nothing was rejected. Rejected goods never enter the stock, never count as received and never reduce what is still pending on the order line.
+     */
+    rejected_quantity: string;
+    /**
+     * The rejected quantity in the BASE unit, converted with the factor FROZEN on the order line, with the same four-decimal scale; `0.0000` when nothing was rejected.
+     */
+    rejected_base_quantity: string;
+    /**
+     * Why the goods were rejected, from a closed catalogue: `damaged`, `wrong_item`, `expired` or `other`; `null` when nothing was rejected.
+     */
+    rejection_reason: 'damaged' | 'wrong_item' | 'expired' | 'other' | null;
+    /**
+     * Free-text note explaining the rejection (up to 500 characters; required when the reason is `other`), or `null` when there is none.
+     */
+    rejection_note: string | null;
 };
 
 /**
@@ -13132,9 +13606,80 @@ export type ImportProjectTasksV1Request = {
 };
 
 /**
+ * ImportPurchaseOrdersV1Request
+ */
+export type ImportPurchaseOrdersV1Request = {
+    /**
+     * CSV, XLSX, XLS, ODS or TXT file with the purchase orders to import (up to 10 MB).
+     */
+    file: Blob | File;
+    /**
+     * Map of file column header to target field. It must include at least `document_number`, `supplier_tax_id`, `line_sku` and `line_quantity`.
+     */
+    mapping: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * ImportSalesOrdersV1Request
+ */
+export type ImportSalesOrdersV1Request = {
+    /**
+     * CSV, XLSX, XLS, ODS or TXT file with the sales orders to import (up to 10 MB).
+     */
+    file: Blob | File;
+    /**
+     * Map of file column header to target field. It must include at least `document_number`, `date`, `buyer_name`, `line_description`, `line_quantity` and `line_price`.
+     */
+    mapping: {
+        [key: string]: string;
+    };
+    /**
+     * When true, series codes that do not exist yet are created automatically (named `Importada {code}`).
+     */
+    auto_create_series?: boolean;
+};
+
+/**
+ * ImportWarehouseStockV1Request
+ */
+export type ImportWarehouseStockV1Request = {
+    /**
+     * CSV, XLSX, XLS, ODS or TXT file with the initial stock per warehouse to import (up to 10 MB).
+     */
+    file: Blob | File;
+    /**
+     * Map of file column header to target field. It must include `warehouse_code` and `quantity`, plus `product_sku` or `product_external_id`.
+     */
+    mapping: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * ImportWarehousesV1Request
+ *
+ * Multipart body of the warehouse import preview and execution: the spreadsheet and the mapping of its
+ * columns to the warehouse fields.
+ */
+export type ImportWarehousesV1Request = {
+    /**
+     * CSV, XLSX, XLS, ODS or TXT file with the warehouses to import (up to 10 MB).
+     */
+    file: Blob | File;
+    /**
+     * Map of file column header to warehouse field. It must include at least `code`, `name`, `address_line1`, `city` and `postal_code`.
+     */
+    mapping: {
+        [key: string]: string;
+    };
+};
+
+/**
  * IntegrationEvent
  *
- * One event a payment gateway sent to Factuarea, with the outcome it produced and, when it produced none, the typed reason why. Read-only and scoped to your own company. The raw content of the event is NEVER exposed: it carries personal data of your end customers and payment details, is stored encrypted only for parked events so they can be reprocessed, and is purged 30 days after being parked.
+ * One event a payment gateway or a connected store sent to Factuarea, with the outcome it produced and, when it produced none, the typed reason why. A store event also carries its store, the visible number of the remote order and the document it produced. Read-only and scoped to your own company. The raw content of the event is NEVER exposed: it carries personal data of your end customers and payment details, is stored encrypted only for parked events so they can be reprocessed, and is purged 30 days after being parked.
  */
 export type IntegrationEvent = {
     /**
@@ -13146,9 +13691,9 @@ export type IntegrationEvent = {
      */
     object: 'integration_event';
     /**
-     * Gateway or integration the event came from. Closed set, so it is safe to switch on it.
+     * Gateway, integration or store platform the event came from. Closed set, so it is safe to switch on it.
      */
-    provider: 'stripe' | 'gocardless' | 'monei' | 'slack' | 'teams' | 'a3' | 'norma43' | 'norma19' | 'ubl';
+    provider: 'stripe' | 'gocardless' | 'monei' | 'slack' | 'teams' | 'a3' | 'norma43' | 'norma19' | 'ubl' | 'woocommerce' | 'shopify' | 'prestashop';
     /**
      * Event type as reported by the provider, matched EXACTLY when you filter by it. Free-form text, NOT a closed enum: the field deliberately mixes the raw provider type (`charge.refunded`, `invoice.paid`) with the internal semantic value some older branches recorded (`autoinvoice.*`). Do not model it as a fixed catalogue — for a filterable, closed axis use `discard_reason`.
      */
@@ -13193,6 +13738,40 @@ export type IntegrationEvent = {
      * Next step for this specific discard reason, in Spanish and in the imperative. Present ONLY in the detail and in the 202 of the replay — the listing omits it, because repeating the same sentence across 100 elements is noise. `null` when the reason is merely informative: if there is nothing to do, the contract does not invent an instruction. The sentence tells reproducible reasons ("… y reprocesa el evento") apart from the ones that are not ("… emítela a mano"), so it never points you at a call that would answer 422. When a reason admits BOTH ways out, they are worded as mutually exclusive and the sentence spells out the consequence of doing both: replay idempotency keys on the charge and only recognises invoices issued through that same automatic path, so an invoice created by hand does not stop it — doing both leaves two invoices for one charge, each numbered in its series and filed with VeriFactu.
      */
     recommended_action?: string | null;
+    /**
+     * Store the event came from, as `{id, name}`, or `null` when the event is not from a store or the store was disconnected.
+     */
+    store: {
+        /**
+         * Opaque identifier (UUID v7) of the store.
+         */
+        id: string;
+        /**
+         * Name of the store.
+         */
+        name: string;
+    } | null;
+    /**
+     * Visible number of the order in the store, or `null` when the event is not about a store order. It is kept after the store is disconnected.
+     */
+    external_order_number: string | null;
+    /**
+     * Sales order or invoice the store event produced, resolved on read, or `null` when it produced none or the event is not from a store.
+     */
+    result_document: {
+        /**
+         * Type of the document the event produced.
+         */
+        type: 'sales_order' | 'invoice';
+        /**
+         * Opaque identifier (UUID v7) of the document.
+         */
+        id: string;
+        /**
+         * Number of the document, or `null` while it has none.
+         */
+        number: string | null;
+    } | null;
 };
 
 /**
@@ -13430,6 +14009,19 @@ export type Invoice = {
      * UUID v7 of the connected store whose order produced this invoice, or `null` when it was not created from a store order. A store order is not a resource of its own on this API, so `channel` and `source_store_id` are the traceability from the order to the invoice.
      */
     source_store_id: string | null;
+    /**
+     * Sales order this invoice comes from, as `{id, number}`, or `null` when it does not come from one. Informational: it is not part of the VERI*FACTU fingerprint nor of the record sent to the tax agency.
+     */
+    sales_order: {
+        /**
+         * Opaque identifier (UUID v7) of the sales order.
+         */
+        id: string;
+        /**
+         * Number of the sales order, or `null` while it is a draft.
+         */
+        number: string | null;
+    } | null;
     /**
      * Where the invoice comes from: `native` (issued in Factuarea) or `historical_import` (a historical invoice registered by import: literal number from the file, no series counter and no VeriFactu record).
      */
@@ -14136,7 +14728,7 @@ export type IssuingReadiness = {
 /**
  * LinkPurchaseInvoiceToPurchaseOrderRequest
  *
- * Link this purchase invoice to a purchase order and evaluate the three-way match right away. The body carries ONE property, `purchase_order_id`: the public identifier of the order to match against, which has to belong to the same company as the invoice — one from another company answers not found, exactly like one that does not exist. Only an order that has already received goods can be matched, and an invoice that is linked already is rejected as a business-rule violation instead of being relinked. The response carries the resulting match, including the per-line deviation detail, so the outcome needs no second call.
+ * Link this purchase invoice to a purchase order and evaluate the three-way match right away. The body carries ONE property, `purchase_order_id`: the public identifier of the order to match against, which has to belong to the same company as the invoice — one from another company answers not found, exactly like one that does not exist. Only an order that has already received goods can be matched, and an invoice that is linked already is rejected as a business-rule violation instead of being relinked. An order can be invoiced in SEVERAL invoices: each one is compared, per catalog article, with what was received MINUS what the other MATCHED invoices of the same order already invoiced — its invoiceable quantity —, never with itself. Invoicing LESS than that is not a deviation: the rest stays invoiceable for a later invoice. Invoicing MORE is, so an invoice that repeats what another one already invoiced comes out with a quantity deviation. Invoices that are pending, in a deviation not yet accepted, rejected or cancelled do not count as invoiced. The order moves to billed only once it is `received` — in full, or closed short — and the invoice that has just matched leaves nothing received left to invoice. The response carries the resulting match — per line the description, the product and variant names, what was ordered, received, already invoiced by the other invoices, still invoiceable and invoiced by this one, plus the deviation detail; and the invoice lines left out of the match because they name no catalog product, in `excluded_lines` —, so the outcome needs no second call.
  */
 export type LinkPurchaseInvoiceToPurchaseOrderRequest = {
     /**
@@ -14150,11 +14742,11 @@ export type LinkPurchaseInvoiceToPurchaseOrderRequest = {
  */
 export type LinkTaskToEntityV1Request = {
     /**
-     * Entity type: `invoice`, `quote`, `proforma`, `delivery_note`, `purchase_invoice`, `recurring_invoice`, `contact`, `product` or `employee`.
+     * Entity type: `invoice`, `quote`, `proforma`, `delivery_note`, `purchase_invoice`, `recurring_invoice`, `contact`, `product`, `employee`, `sales_order`, `purchase_order`, `return_order`, `goods_receipt` or `stock_transfer`.
      */
-    entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee';
+    entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
     /**
-     * Public identifier (UUID v7) of the company entity.
+     * Public identifier of the company entity. Any UUID version is accepted: a sales order from a connected store carries a deterministic UUID v5.
      */
     entity_id: string;
 };
@@ -15364,7 +15956,7 @@ export type Metadata = {
 /**
  * ModifyTransportDocumentRequest
  *
- * Modify an issued transport document. Required: `reason` (3-500 characters) and `data_origin` (`company` or `carrier_reported`). Send only the data that changes (vehicle, special authorization, dates, observations or the whole `shipments` list); the parties cannot change. Inside `shipments`, `id` only identifies a shipment of this document (any other returns 422 on `shipments.N.id`).
+ * Modify an issued transport document. Required: `reason` (3-500 characters) and `data_origin` (`company` or `carrier_reported`). Send only the data that changes (vehicle, special authorization, dates, observations or the whole `shipments` list); the parties cannot change. `shipments[].stock_transfer_id` sets the stock transfer source of a shipment and excludes `shipments[].delivery_note_id` in the same shipment (422 on `shipments.N.stock_transfer_id`); a shipment sent with its `id` and without that key keeps its stored source. Inside `shipments`, `id` only identifies a shipment of this document (any other returns 422 on `shipments.N.id`). A shipment states its origin with `origin` or with `shipments[].origin_warehouse_id` (UUID of a Spanish, active, non-transit warehouse of your company; any other returns 422 on `shipments.N.origin_warehouse_id`); `shipments[].loading_place_id` is still not accepted (422) and a shipment that omits both gets your default origin (your default warehouse when it is eligible, otherwise your registered address).
  */
 export type ModifyTransportDocumentRequest = {
     reason: string;
@@ -15384,7 +15976,8 @@ export type ModifyTransportDocumentRequest = {
         transport_date?: string | null;
         observations?: string | null;
         delivery_note_id?: string | null;
-        loading_place_id?: string;
+        stock_transfer_id?: string | null;
+        origin_warehouse_id?: string | null;
         goods?: Array<{
             description: string;
             additional_description?: string | null;
@@ -16180,12 +16773,37 @@ export type PickingListLine = {
      * Whether the picked quantity already covers the quantity to pick. It is DERIVED and never stored.
      */
     is_fully_picked: boolean;
+    /**
+     * SKU of the CURRENT catalog item of the line, read live, or `null` when the line has no item, the item no longer resolves in the company or it has no SKU. The copied `description` remains the documentary truth.
+     */
+    sku: string | null;
+    /**
+     * Name of the current catalog item, or `null` when it does not resolve. It is what the picker finds on the shelf; the copied `description` remains the documentary truth.
+     */
+    catalog_name: string | null;
+    /**
+     * Location of the LAST stock movement of the item in the warehouse of the delivery note, as a hint of where to pick it from, or `null` when the delivery note has no warehouse or the item never moved with a location.
+     */
+    location: {
+        /**
+         * Code of the location.
+         */
+        code: string;
+        /**
+         * Name of the location.
+         */
+        name: string;
+    } | null;
+    /**
+     * Picked quantity not yet distributed into any package, `max(picked - distributed, 0)`, as a decimal string with four decimal places. It says what is still to box.
+     */
+    unassigned_quantity: string | null;
 };
 
 /**
  * PickingQueueItem
  *
- * One element of the WORK QUEUE of the warehouse: a delivery note with its picking open, seen from the shop floor. It is a deliberately THIN projection of the picking list — it carries no lines, no counts and no staleness indicator — because the queue is the screen that paints the most rows and resolving all that per row would be one query per line. Whoever picks one opens its picking list.
+ * One element of the WORK QUEUE of the warehouse: a delivery note with its picking open or, with `list_state=not_started` or `list_state=all`, one still pending to start (physical status `pending`, no picking list open and not cancelled), seen from the shop floor; both groups share this shape. It is a deliberately THIN projection of the picking list — it carries no lines, no counts and no staleness indicator — because the queue is the screen that paints the most rows and resolving all that per row would be one query per line. Whoever picks one opens its picking list.
  */
 export type PickingQueueItem = {
     /**
@@ -16499,6 +17117,14 @@ export type Product = {
      * Gross transport weight in kg per BASE unit (decimal string, up to 4 decimals, greater than 0), packaging included; `null` when unknown. Rejected with 422 `gross_weight_not_allowed` for services and for products whose base unit is a mass unit (`KGM`, `GRM`), where the weight is the quantity itself. A variant weight replaces it for that variant; a fixed presentation may declare its own weight per commercial unit.
      */
     gross_weight_kg?: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the PREFERRED warehouse of the product, or `null` when it has none. It is the product step of the warehouse resolution chain (document line, then document, then this preference, then the default warehouse of the company), and an archived preference stops counting so the chain goes on with the next step. It can be set, changed or cleared when the product is created or updated; leaving the field out does not touch it.
+     */
+    default_warehouse_id: string | null;
+    /**
+     * Name of that warehouse, or `null` when there is none.
+     */
+    default_warehouse_name: string | null;
     /**
      * Whether the product participates in document-driven stock movements (invoices, delivery notes). Requires the company `stock_management` module to be enabled. Defaults to `false`.
      */
@@ -17003,6 +17629,19 @@ export type Proforma = {
      * Indicates whether the shareable public link is currently active.
      */
     link_is_active: boolean;
+    /**
+     * Sales order this proforma was converted into, as `{id, number}`, or `null` when it was not converted into one. A proforma converted into a sales order is in the `converted` status.
+     */
+    sales_order: {
+        /**
+         * Opaque identifier (UUID v7) of the sales order.
+         */
+        id: string;
+        /**
+         * Number of the sales order, or `null` while it is a draft.
+         */
+        number: string | null;
+    } | null;
     created_at: string;
     updated_at: string;
 };
@@ -17753,7 +18392,7 @@ export type PurchaseInvoice = {
     due_on: string | null;
     subtotal: string;
     /**
-     * VAT BORNE (IVA soportado) of this expense, WITHOUT surcharge and WITHOUT withholding. Careful: on the sales-side documents (invoice, delivery note, quote, proforma) the SAME field name carries the NET aggregate `total_vat + total_surcharge − total_retention` instead. Header invariant here: `total === subtotal + taxes_total + total_surcharge − total_retention`. Read `total_vat` for a VAT figure whose meaning does not depend on the document family.
+     * VAT BORNE (IVA soportado) of this expense, WITHOUT surcharge and WITHOUT withholding. Careful: on the sales-side documents (invoice, delivery note, quote, proforma) the SAME field name carries the NET aggregate `total_vat + total_surcharge − total_retention` instead. Header invariant here (except for self-assessed `operation_class` `intracomunitaria` and `isp`, see `total`): `total === subtotal + taxes_total + total_surcharge − total_retention`. Read `total_vat` for a VAT figure whose meaning does not depend on the document family.
      */
     taxes_total: string;
     /**
@@ -17769,7 +18408,7 @@ export type PurchaseInvoice = {
      */
     total_surcharge: string;
     /**
-     * Total of the expense. Two equivalent ways to reconstruct it from the published amounts, and only these two: the EXPLICIT one, identical in the five document families - `total = subtotal + total_vat + total_surcharge - total_retention` - or the one specific to this family, where `taxes_total` is the VAT alone - `total = subtotal + taxes_total + total_surcharge - total_retention`. Note that the aggregate shortcut of the sales-side families (`subtotal + taxes_total`) does NOT apply here: the same field name carries a different meaning on each side.
+     * Total of the expense. Two equivalent ways to reconstruct it from the published amounts, and only these two: the EXPLICIT one, identical in the five document families - `total = subtotal + total_vat + total_surcharge - total_retention` - or the one specific to this family, where `taxes_total` is the VAT alone - `total = subtotal + taxes_total + total_surcharge - total_retention`. Note that the aggregate shortcut of the sales-side families (`subtotal + taxes_total`) does NOT apply here: the same field name carries a different meaning on each side. Exception: when `operation_class` is `intracomunitaria` or `isp` the VAT is self-assessed (the supplier does not charge it), so it is NOT part of the total: `total = subtotal - total_retention + total_surcharge`, and `total_vat` / `taxes_total` still publish the self-assessed VAT amount.
      */
     total: string;
     currency: string;
@@ -18039,7 +18678,7 @@ export type PurchaseInvoiceMatch = {
      */
     object: 'purchase_invoice_match';
     /**
-     * Match status of the invoice: `not_applicable` when it is not linked to any order, `pending` while it has not been evaluated, `matched` when everything adds up, `deviation` when it does not, and `rejected` when the deviation was rejected. Accepting a deviation resolves it to `matched`, and that leaves the ORDER invoiced — a terminal status no operation of this API reopens.
+     * Match status of the invoice: `not_applicable` when it is not linked to any order, `pending` while it has not been evaluated, `matched` when everything adds up, `deviation` when it does not, and `rejected` when the deviation was rejected. Accepting a deviation resolves it to `matched`; the ORDER moves to billed — a terminal status no operation of this API reopens — only once it is `received` (in full, or closed short) and nothing received is left to invoice.
      */
     match_status: 'not_applicable' | 'pending' | 'matched' | 'deviation' | 'rejected';
     /**
@@ -18062,6 +18701,14 @@ export type PurchaseInvoiceMatch = {
      * How many lines of the invoice were left OUT of the match because they carry no catalog identity (shipping, a free-text concept). They are not deviations and they are not invented a counterpart: they are declared here so that a total that does not add up has a visible explanation instead of a silent one.
      */
     excluded_line_count: number;
+    /**
+     * Description of each invoice line left OUT of the match because it names no catalog product (shipping, a free-text concept), in the order of the invoice. `excluded_line_count` is its length.
+     */
+    excluded_lines: Array<string>;
+    /**
+     * Who, when and why the deviation was accepted or the match rejected, read from the activity of the invoice; `null` while nobody has decided, when a later evaluation of the match is more recent than the last decision, or when the invoice is not linked.
+     */
+    resolution: PurchaseInvoiceMatchResolution | null;
 };
 
 /**
@@ -18071,7 +18718,7 @@ export type PurchaseInvoiceMatch = {
  */
 export type PurchaseInvoiceMatchDeviation = {
     /**
-     * Typed reason. Four compare a line against its counterpart on the order (`price_*` against the agreed cost per base unit, `quantity_*` against what was actually received); the other two exist because a line may have NO counterpart, which is a deviation just as real: `line_not_ordered` (the invoice brings an item the order does not contain) and `line_not_invoiced` (the order has a received line the invoice does not cover).
+     * Typed reason. `price_*` compare against the agreed cost per base unit and `quantity_above` against what is still invoiceable (received minus what the other matched invoices already invoiced); `line_not_ordered` means the invoice brings an item the order does not contain. Invoicing LESS than what is invoiceable is not a deviation — the rest stays invoiceable for another invoice —, so `quantity_below` and `line_not_invoiced` are no longer produced and stay in the closed set only for matches settled before.
      */
     reason: 'price_above' | 'price_below' | 'quantity_above' | 'quantity_below' | 'line_not_ordered' | 'line_not_invoiced';
     /**
@@ -18103,6 +18750,18 @@ export type PurchaseInvoiceMatchLine = {
      */
     product_variant_id: string | null;
     /**
+     * Description of the line: the one of the order line, or the one of the invoice line when the article was only invoiced.
+     */
+    description: string | null;
+    /**
+     * Current name of the catalog article, or `null` when it no longer exists.
+     */
+    product_name: string | null;
+    /**
+     * Current name of the variant, or `null` when the line names none.
+     */
+    variant_name: string | null;
+    /**
      * Code of the BASE unit every quantity of this entry is expressed in.
      */
     base_unit_code: string;
@@ -18111,9 +18770,17 @@ export type PurchaseInvoiceMatchLine = {
      */
     ordered_base_quantity: string;
     /**
-     * Quantity received in POSTED goods receipts, in base units, with the same scale. It is what the invoiced quantity is compared against: what is invoiced is what arrived, and comparing against what was ordered would flag every legitimate partial delivery.
+     * Quantity received in POSTED goods receipts, in base units, with the same scale. The invoiced quantity is compared against what is still invoiceable (`invoiceable_base_quantity`), never against what was ordered, which would flag every legitimate partial delivery.
      */
     received_base_quantity: string;
+    /**
+     * Quantity of this article already invoiced by the OTHER matched invoices of the same order, in base units with four decimal places. Invoices that are pending, in a deviation not yet accepted, rejected or cancelled do not count.
+     */
+    already_invoiced_base_quantity: string;
+    /**
+     * What this invoice may still invoice: received minus what the other matched invoices already invoiced, never below zero, in base units with four decimal places. The quantity of this invoice is compared against it.
+     */
+    invoiceable_base_quantity: string;
     /**
      * Quantity the supplier is invoicing, in base units, with the same scale.
      */
@@ -18130,6 +18797,48 @@ export type PurchaseInvoiceMatchLine = {
      * Typed reasons why this line does not add up, each with its figures. Empty when the line matches within tolerance.
      */
     deviations: Array<PurchaseInvoiceMatchDeviation>;
+};
+
+/**
+ * PurchaseInvoiceMatchResolution
+ *
+ * The current decision on the deviation of a three-way match.
+ */
+export type PurchaseInvoiceMatchResolution = {
+    /**
+     * Whether the deviation was accepted or the match rejected.
+     */
+    decision: 'accepted' | 'rejected';
+    /**
+     * The written reason of whoever decided.
+     */
+    reason: string;
+    /**
+     * When the decision was taken (ISO 8601).
+     */
+    resolved_at: string;
+    /**
+     * The person who decided, or `null` when an API key decided or the decision predates the recording of its author.
+     */
+    resolved_by: {
+        /**
+         * Public identifier (UUID v7) of that person.
+         */
+        id: string | null;
+        /**
+         * Name of that person.
+         */
+        name: string | null;
+    } | null;
+    /**
+     * The API key of the public API or the agent channel that decided, by its name, or `null` when a person decided.
+     */
+    resolved_by_api_key: {
+        /**
+         * Name of the API key.
+         */
+        name: string;
+    } | null;
 };
 
 /**
@@ -18326,9 +19035,26 @@ export type PurchaseOrder = {
      */
     total: string;
     /**
-     * Whether every line has already received the whole quantity that was ordered. It is DERIVED from the posted goods receipts: no operation writes it.
+     * Whether every line has already received the whole quantity that was ordered. It is DERIVED from the posted goods receipts: no operation writes it. It is also `true` once the order is closed short.
      */
     fully_received: boolean;
+    /**
+     * Whether the order was closed SHORT: closed with a written reason while something was still pending, which is given up. Its status is `received` like any order received in full; this flag and `short_close` are what tell the two apart. `false` on every order that was not closed that way.
+     */
+    short_closed: boolean;
+    /**
+     * The short close of the order — the written reason and the moment it was closed — or `null` when the order was not closed short. It is set once and never changes: closing again keeps the original reason.
+     */
+    short_close: {
+        /**
+         * Why what was still pending will not arrive, as written by whoever closed the order (up to 500 characters).
+         */
+        reason: string;
+        /**
+         * When the order was closed short (ISO 8601).
+         */
+        closed_at: string;
+    } | null;
     /**
      * Lines of the order, each with the quantity in its PURCHASE unit, the conversion factor to the base unit, the received and pending quantities derived from the posted receipts, and the ledger of the receipts that consumed it.
      */
@@ -18390,7 +19116,19 @@ export type PurchaseOrderLine = {
      */
     product_variant_id: string | null;
     /**
-     * Concept of the line, frozen when the line was added.
+     * Current name of the catalog item, or `null` when it can no longer be resolved. It is read from the catalog every time and is NOT frozen like `description`.
+     */
+    product_name: string | null;
+    /**
+     * Current reference (SKU) of the catalog item, or `null` when it has none or cannot be resolved.
+     */
+    product_sku: string | null;
+    /**
+     * Current name of the variant, or `null` when the line names none or it cannot be resolved.
+     */
+    variant_name: string | null;
+    /**
+     * Concept of the line, stored on the line when it was added. It can be edited while the order is a draft; a later change of the catalog item does not move it.
      */
     description: string;
     /**
@@ -18418,7 +19156,7 @@ export type PurchaseOrderLine = {
      */
     received_quantity: string;
     /**
-     * Quantity still to receive, DERIVED as `quantity - received_quantity` with a floor of zero, in the PURCHASE unit. It is the figure a new receipt is checked against: no receipt may exceed it.
+     * Quantity still to receive, DERIVED as `quantity - received_quantity` with a floor of zero, in the PURCHASE unit. It is the figure a new receipt is checked against: no receipt may exceed it. It drops to zero once the order is closed short.
      */
     pending_quantity: string;
     /**
@@ -18426,11 +19164,11 @@ export type PurchaseOrderLine = {
      */
     received_base_quantity: string;
     /**
-     * The pending quantity expressed in the BASE unit, with the same four-decimal scale.
+     * The pending quantity expressed in the BASE unit, with the same four-decimal scale. It drops to zero once the order is closed short.
      */
     pending_base_quantity: string;
     /**
-     * Cost agreed for ONE purchase unit, as a decimal string with FOUR decimal places — not two. Its column is `decimal(14,4)` and it is the figure margins are computed from, so it is published with the scale it is stored in; truncating it to two decimals would change the published cost. It is copied from the supplier offer when the line is added.
+     * Cost agreed for ONE purchase unit, as a decimal string with FOUR decimal places — not two. Its column is `decimal(14,4)` and it is the figure margins are computed from, so it is published with the scale it is stored in; truncating it to two decimals would change the published cost. It is copied from the supplier offer when the line is added and, while the order is a draft, it can be edited (sent as `unit_price`).
      */
     unit_cost: string;
     /**
@@ -18473,6 +19211,14 @@ export type PurchaseOrderLine = {
      * Ledger of the POSTED goods receipts that took quantity away from this line. The accumulated figures above are a number; this is the list of receipts behind them, so `received 7 of 10` stops being a figure without an author. It is populated by the line sub-resource (`GET .../purchase-orders/{purchase_order}/lines`), which is the operation that exists to answer that question, and arrives EMPTY on the order detail: resolving it costs one extra query per order and only the operation that needs it pays for it.
      */
     receipts: Array<PurchaseOrderLineReceipt>;
+    /**
+     * Quantity REJECTED in posted goods receipts, accumulated, in the PURCHASE unit, as a decimal string with FOUR decimal places; `0.0000` when nothing was rejected. Rejected goods never count as received and never reduce `pending_quantity`.
+     */
+    rejected_quantity: string;
+    /**
+     * The rejected quantity expressed in the BASE unit, with the same four-decimal scale; `0.0000` when nothing was rejected.
+     */
+    rejected_base_quantity: string;
 };
 
 /**
@@ -18505,6 +19251,14 @@ export type PurchaseOrderLineReceipt = {
      * The same quantity in the BASE unit of the item, converted with the factor FROZEN on the line, with the same four-decimal scale.
      */
     base_quantity: string;
+    /**
+     * Quantity of this line REJECTED in that receipt, in the PURCHASE unit, as a decimal string with FOUR decimal places; `0.0000` when the receipt rejected nothing of this line. It is not part of `quantity`.
+     */
+    rejected_quantity: string;
+    /**
+     * The same rejected quantity in the BASE unit, with the same four-decimal scale; `0.0000` when nothing was rejected.
+     */
+    rejected_base_quantity: string;
 };
 
 /**
@@ -18745,6 +19499,8 @@ export type PurchaseScan = {
         recipient_tax_id: PurchaseScanExtractedField;
         totals_confirmed: PurchaseScanExtractedField;
         extraction_confirmed: PurchaseScanExtractedField;
+        order_reference: PurchaseScanExtractedField;
+        purchase_order_id: PurchaseScanExtractedField;
         totals: {
             subtotal: PurchaseScanExtractedField;
             tax: PurchaseScanExtractedField;
@@ -18760,6 +19516,7 @@ export type PurchaseScan = {
             total: PurchaseScanExtractedField;
         };
         detected_document_type?: PurchaseScanExtractedField;
+        suggested_purchase_order_id?: PurchaseScanExtractedField;
     };
     lines: Array<{
         line_id: string;
@@ -18865,8 +19622,8 @@ export type PurchaseScan = {
      */
     source_retained: boolean;
     review_fields: {
-        document: Array<'supplier_id' | 'supplier_name' | 'supplier_tax_id' | 'is_simplified' | 'document_number' | 'issue_date' | 'reception_date' | 'due_date' | 'currency' | 'payment_method' | 'expense_category' | 'operation_class' | 'notes' | 'issuer_tax_id' | 'recipient_tax_id' | 'totals_confirmed' | 'extraction_confirmed'>;
-        read_only: Array<'detected_document_type'>;
+        document: Array<'supplier_id' | 'supplier_name' | 'supplier_tax_id' | 'is_simplified' | 'document_number' | 'issue_date' | 'reception_date' | 'due_date' | 'currency' | 'payment_method' | 'expense_category' | 'operation_class' | 'notes' | 'issuer_tax_id' | 'recipient_tax_id' | 'totals_confirmed' | 'extraction_confirmed' | 'order_reference' | 'purchase_order_id'>;
+        read_only: Array<'detected_document_type' | 'suggested_purchase_order_id'>;
         totals: Array<'subtotal' | 'tax' | 'retention' | 'surcharge' | 'total'>;
         line: Array<'description' | 'additional_description' | 'supplier_sku' | 'unit_code' | 'price_unit_code' | 'package_quantity' | 'measured_base_quantity' | 'quantity' | 'unit_price' | 'discount_rate' | 'tax_rate' | 'retention_rate' | 'surcharge_rate' | 'vat_deductible' | 'indirect_tax_regime' | 'exemption_reason' | 'line_subtotal' | 'tax_amount' | 'retention_amount' | 'surcharge_amount' | 'line_total'>;
         exemption_reasons: Array<'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'N1' | 'N2'>;
@@ -18875,6 +19632,10 @@ export type PurchaseScan = {
          */
         operation_classes: Array<string>;
     };
+    /**
+     * Purchase order matching of the scan. Only published when the company has purchase orders and the API key covers `purchase_orders:read`; otherwise the key is absent. Candidates are computed on read for a scan under review and are empty for a converted or archived scan.
+     */
+    order_matching?: PurchaseScanOrderMatching;
     automation: {
         /**
          * Business rule that stopped the automatic conversion and sent the scan back to review, or null.
@@ -19028,6 +19789,48 @@ export type PurchaseScanListItem = {
     document_kind: 'invoice' | 'simplified_qualified' | 'ticket' | 'delivery_note' | 'other' | 'undetermined';
     file_kind: 'pdf' | 'image';
     supplier_link_state: 'linked' | 'pending_link' | 'unidentified';
+};
+
+/**
+ * PurchaseScanOrderCandidate
+ */
+export type PurchaseScanOrderCandidate = {
+    id: string;
+    number: string;
+    supplier_order_reference: string | null;
+    status: string;
+    order_date: string | null;
+    /**
+     * Decimal amount as a string.
+     */
+    total: string;
+    /**
+     * Number of posted goods receipts of the order.
+     */
+    posted_receipts: number;
+    /**
+     * True when goods were received and the order is not yet billed.
+     */
+    pending_to_invoice: boolean;
+};
+
+/**
+ * PurchaseScanOrderMatching
+ */
+export type PurchaseScanOrderMatching = {
+    /**
+     * Purchase order reference read from the document or corrected in the review.
+     */
+    order_reference: string | null;
+    /**
+     * Purchase order chosen by a person in the review or the conversion.
+     */
+    purchase_order_id: string | null;
+    /**
+     * Purchase order the automatic conversion suggested; read-only.
+     */
+    suggested_purchase_order_id: string | null;
+    candidates: Array<PurchaseScanOrderCandidate>;
 };
 
 /**
@@ -19221,6 +20024,19 @@ export type Quote = {
      * Whether the public share link is currently active.
      */
     link_is_active: boolean;
+    /**
+     * Sales order this quote was converted into, as `{id, number}`, or `null` when it was not converted into one. A quote converted into a sales order is in the `converted` status.
+     */
+    sales_order: {
+        /**
+         * Opaque identifier (UUID v7) of the sales order.
+         */
+        id: string;
+        /**
+         * Number of the sales order, or `null` while it is a draft.
+         */
+        number: string | null;
+    } | null;
     created_at: string;
     updated_at: string;
 };
@@ -19438,15 +20254,26 @@ export type ReceiveReturnRequest = {
 /**
  * ReceiveStockTransferRequest
  *
- * Receive the goods of a dispatched stock transfer, in full or in part. `lines` is required and needs at least one entry: each one names the transfer line being received (`stock_transfer_line_id`, the public ID the lines sub-resource returns) and the `quantity` received NOW — not the running total —, greater than zero and with at most four decimals. The same line may not be declared twice in one call, not even written in a different case: the second entry would overwrite the first and the goods declared in it would vanish with nothing to show for it. Receiving ADDS to what that line had already received, so the operation may be repeated until everything dispatched has arrived, and a quantity that takes a line above what was dispatched is rejected as a business-rule violation. That is also why the operation is irreversible and honours an idempotency key: a second identical call without one would advance the received quantity twice.
+ * Receive the goods of a dispatched stock transfer, in full or in part. `lines` is required and needs at least one entry: each one names the transfer line being received (`stock_transfer_line_id`, the public ID the lines sub-resource returns) and the `quantity` received NOW — not the running total —, greater than zero and with at most four decimals. Each entry may also name the `destination_location_id` where the goods are placed: optional, an ACTIVE location of the destination warehouse, recorded on the line as information (there is no stock balance per location). The same line may not be declared twice in one call, not even written in a different case: the second entry would overwrite the first and the goods declared in it would vanish with nothing to show for it. Receiving ADDS to what that line had already received, so the operation may be repeated until everything dispatched has arrived, and a quantity that takes a line above what was dispatched is rejected as a business-rule violation. Every reception, a partial one too, books its incoming movement in the destination warehouse at once: the goods do not wait for the last unit to count as stock. That is also why the operation is irreversible and honours an idempotency key: a second identical call without one would advance the received quantity — and the stock — twice.
  */
 export type ReceiveStockTransferRequest = {
     /**
      * Lines received now. Required and never empty: a reception that declares no line declares nothing.
      */
-    lines: {
-        [key: string]: string | number;
-    };
+    lines: Array<{
+        /**
+         * Public ID of the transfer line that quantity completes — the same `id` the lines sub-resource returns. A line may not be declared twice in the same reception, not even written in a different case: the second entry would overwrite the first and the goods declared in it would vanish with nothing to show for it.
+         */
+        stock_transfer_line_id: string;
+        /**
+         * Quantity received NOW, not the running total: receiving ADDS to what the line had already received, and the reception may be repeated until everything dispatched has arrived. Greater than zero and with at most four decimals; a quantity that takes the line above what was dispatched is rejected as a business-rule violation.
+         */
+        quantity: string | number;
+        /**
+         * Optional public ID of the location inside the DESTINATION warehouse where the goods received now are placed. It must be an ACTIVE location of that warehouse: one of another warehouse of your company, or an archived one, is rejected with 422, and one that does not exist in your company with 404. It is recorded on the line as information — the line returns it as `destination_location_*` — and there is no stock balance per location.
+         */
+        destination_location_id?: string | null;
+    }>;
 };
 
 /**
@@ -20055,7 +20882,7 @@ export type RegisterCompanyRepresentationV1Request = {
 /**
  * RegisterGoodsReceiptRequest
  *
- * Register a goods receipt against a purchase order. A receipt is born as `created`: it is a written declaration with no effect yet — it consumes no pending quantity and does not move the order status; posting it is a separate operation. `purchase_order_id` is required when registering through the goods receipt resource and must be omitted — or repeated identically — when registering under the purchase order, where the order comes from the path. `lines` is required and needs at least one entry: an empty receipt is not a document. Each line names the purchase order line it consumes and the quantity received IN THE PURCHASE UNIT of that line; its base-unit equivalent is derived with the conversion factor the ORDER froze when the line was added, never with the one the catalogue holds today.
+ * Register a goods receipt against a purchase order. A receipt is born as `created`: it is a written declaration with no effect yet — it consumes no pending quantity and does not move the order status; posting it is a separate operation. `purchase_order_id` is required when registering through the goods receipt resource and must be omitted — or repeated identically — when registering under the purchase order, where the order comes from the path. `lines` is required and needs at least one entry: an empty receipt is not a document. Each line names the purchase order line it consumes and the quantity received IN THE PURCHASE UNIT of that line; its base-unit equivalent is derived with the conversion factor the ORDER froze when the line was added, never with the one the catalogue holds today. A line may also declare, optionally and additively, goods that arrived and are NOT accepted: `rejected_quantity` with its `rejection_reason` (`damaged`, `wrong_item`, `expired` or `other`) and, with `other`, its `rejection_note`. What is rejected never enters the stock, never counts as received and never reduces what is still pending on the order, so the order keeps waiting for it; posting a receipt with rejections records the incident in the activity of the order, and cancelling it reverts only what was accepted. With a rejection `quantity` may be 0 — a receipt that only records rejected goods —; without one it must be greater than zero, and a line with both quantities at zero is rejected. A client that never sends the rejection fields gets exactly the previous behaviour. Rejections answered with 422: a missing or unknown `rejection_reason`, an `other` reason without `rejection_note`, a `rejected_quantity` that is zero, negative, not numeric or above the column limit — all of them validation errors naming the field of the line, such as `lines.0.rejection_reason` —; rejecting in one receipt more than the ORDERED quantity of the line, which is `business_rule_violation` with subcode `goods_receipt_rejection_invalid`; and ACCEPTING more than what is still pending, which is still `goods_receipt_exceeds_ordered_quantity` whatever is rejected next to it. In every one of those cases no receipt is created.
  */
 export type RegisterGoodsReceiptRequest = {
     /**
@@ -20075,7 +20902,7 @@ export type RegisterGoodsReceiptRequest = {
      */
     notes?: string | null;
     /**
-     * Lines received. Required and never empty: a receipt with no lines is not a document.
+     * Lines received. Required and never empty: a receipt with no lines is not a document. Each line declares what was accepted and, optionally, what arrived and was rejected; at least one of the two quantities must be greater than zero.
      */
     lines: Array<{
         /**
@@ -20083,9 +20910,21 @@ export type RegisterGoodsReceiptRequest = {
          */
         purchase_order_line_id: string;
         /**
-         * Quantity received, greater than zero, with up to ten integer digits and four decimals, expressed IN THE PURCHASE UNIT of that order line: if it was bought in boxes of twelve, boxes are received. The base-unit equivalent is derived with the conversion factor the order froze and is not sent.
+         * Quantity received and ACCEPTED, with up to ten integer digits and four decimals, expressed IN THE PURCHASE UNIT of that order line: if it was bought in boxes of twelve, boxes are received. Greater than zero, except on a line that declares a rejection, where it may be 0 (only rejected goods arrived); a negative value is rejected. It may not exceed what is still pending on the order line. The base-unit equivalent is derived with the conversion factor the order froze and is not sent.
          */
         quantity: number;
+        /**
+         * Optional. Quantity of that order line that arrived and is NOT accepted, in the same PURCHASE UNIT as `quantity`, greater than zero with up to ten integer digits and four decimals. It is converted to the base unit with the factor the order froze, it never enters the stock and it is not compared with what is pending — rejected goods are not received —, but it may not exceed the ORDERED quantity of the line: rejecting more answers 422 `business_rule_violation` with subcode `goods_receipt_rejection_invalid`. Omit it, or send `null`, when nothing is rejected.
+         */
+        rejected_quantity?: number | null;
+        /**
+         * Reason of the rejection, from a closed catalogue: `damaged`, `wrong_item`, `expired` or `other`. Required whenever `rejected_quantity` is sent; any other value is rejected naming this field of the line. It is ignored when the line rejects nothing.
+         */
+        rejection_reason?: 'damaged' | 'wrong_item' | 'expired' | 'other' | null;
+        /**
+         * Free text explaining the rejection, up to 500 characters. Required when `rejection_reason` is `other`; optional with the other reasons.
+         */
+        rejection_note?: string | null;
     }>;
 };
 
@@ -20348,7 +21187,7 @@ export type ReorderSuggestion = {
 /**
  * ReorderSuggestionAcceptance
  *
- * Result of accepting a replenishment suggestion: the partial-success counters shared by every bulk endpoint of this API, plus the purchase orders that were created — one per SUPPLIER, grouped server-side. Returned by `POST /v1/companies/{company}/purchase-reorder-suggestions/accept`. The orders are created as DRAFTS, so nothing was sent to any supplier and the operation is not irreversible; what it is NOT is idempotent by itself: accepting the same proposal twice creates a SECOND set of drafts, because a suggestion is not a document with an identity. Send an `Idempotency-Key` when you retry.
+ * Result of accepting a replenishment suggestion: the partial-success counters shared by every bulk endpoint of this API, plus the purchase orders that were created — one per SUPPLIER, grouped server-side. Returned by `POST /v1/companies/{company}/purchase-reorder-suggestions/accept`. The orders are created as complete DRAFTS (default warehouse, expected date and VAT filled in), so nothing was sent to any supplier and the operation is not irreversible. Accepting the same suggestion again does NOT create a second set of drafts for what is already ordered: the article is left out in `failures` with `code` `already_on_order` and the order that covers it, and a new set is only created once that order is received, billed or cancelled. Send an `Idempotency-Key` when you retry; it is optional and honoured when present.
  */
 export type ReorderSuggestionAcceptance = {
     /**
@@ -20379,6 +21218,18 @@ export type ReorderSuggestionAcceptance = {
          * Human-readable reason, in Spanish.
          */
         error_message: string;
+        /**
+         * Machine-readable reason of an omission that has its own code. `already_on_order` means the article was left out because an OPEN order of its supplier already covers it.
+         */
+        code?: string;
+        /**
+         * Opaque identifier (UUID v7) of the open purchase order that already covers the article. Present only together with `code` `already_on_order`.
+         */
+        purchase_order_id?: string;
+        /**
+         * Number of that purchase order. Present only together with `code` `already_on_order`.
+         */
+        purchase_order_number?: string;
     }>;
     /**
      * Purchase orders created by this acceptance, one per supplier. Empty when every accepted item failed.
@@ -20508,11 +21359,11 @@ export type ResolveManyCatalogPricesRequest = {
 /**
  * ResolvePurchaseInvoiceMatchRequest
  *
- * Body shared by the two decisions that close a three-way match: accepting the deviation it found, and rejecting the match. It carries ONE property, `reason`, the written reason of whoever decides — required, up to 500 characters, it travels with the decision and is what an audit reads afterwards. Accepting leaves the invoice matched, stops it blocking its own status transitions and closes its purchase order as billed, and it is irreversible: no published operation moves a billed purchase order back to an earlier state. Rejecting leaves the invoice blocked on purpose — it can be neither recorded nor paid, and its order is not closed —, which is the state of an invoice that goes back to the supplier.
+ * Body shared by the two decisions that close a three-way match: accepting the deviation it found, and rejecting the match. It carries ONE property, `reason`, the written reason of whoever decides — required, up to 500 characters, it travels with the decision and the read of the match publishes it afterwards in `resolution`, together with the decision, the moment and who decided: the person, or the name of the API key when an integration decided. A later re-evaluation of the match clears `resolution`. Accepting leaves the invoice matched and stops it blocking its own status transitions. Its purchase order moves to billed only when the order is `received` — in full, or closed short — and this invoice leaves nothing received left to invoice; otherwise the order stays open for the invoices still to come. Moving to billed is irreversible: no published operation moves a billed purchase order back to an earlier state. Rejecting leaves the invoice blocked on purpose — it can be neither recorded nor paid, and its order is not closed —, which is the state of an invoice that goes back to the supplier.
  */
 export type ResolvePurchaseInvoiceMatchRequest = {
     /**
-     * Reason written by whoever accepts or rejects the deviation. Required, up to 500 characters. It travels with the decision and is what an audit reads afterwards.
+     * Reason written by whoever accepts or rejects the deviation. Required, up to 500 characters. It travels with the decision, is what an audit reads afterwards and the read of the match publishes it as `resolution.reason`.
      */
     reason: string;
 };
@@ -20889,6 +21740,10 @@ export type Return = {
      * Opaque identifier of the business contact the return belongs to. It is the CANONICAL reference of the holder, and it is the only one published: publishing the client reference as well would give two identities for the same holder.
      */
     business_contact_id: string | null;
+    /**
+     * Name of the business contact of the return, resolved on read so the listing shows who returns without a second request, or `null` when the return has no contact. The `search` filter of the listing also matches it.
+     */
+    business_contact_name: string | null;
     /**
      * Opaque identifier of the invoice that will be corrected by the refund, when one has been chosen. `null` while it has not.
      */
@@ -21375,6 +22230,98 @@ export type SalesOrder = {
      */
     can_be_deleted: boolean;
     /**
+     * Sections of the order that admit a change in its current status, so a client knows BEFORE trying what it may edit. A draft admits every section. A confirmed order admits `business_contact`, `shipping_address`, `expected_delivery_date`, `warehouse` and `line_warehouse` while something is still pending to serve, and `notes` while it is neither closed nor cancelled. `closed` and `cancelled` admit none (an empty list). Any other change is rejected with 422 `sales_order_not_editable`, with the section in `param`. `null` in the listing: it is only computed on the detail.
+     */
+    editable_sections: Array<'lines' | 'buyer' | 'business_contact' | 'order_date' | 'series' | 'external_id' | 'shipping_address' | 'expected_delivery_date' | 'warehouse' | 'line_warehouse' | 'notes'> | null;
+    /**
+     * Delivery notes and invoices born from this order, in chronological order, each by its public identifier with its number, status and date. An empty list while nothing was derived from it. `null` in the listing: it is only computed on the detail.
+     */
+    related_documents: Array<{
+        /**
+         * Type of the related document.
+         */
+        type: 'delivery_note' | 'invoice';
+        /**
+         * Opaque identifier (UUID v7) of the document.
+         */
+        id: string;
+        /**
+         * Number of the document, or `null` while it has none (a draft).
+         */
+        number: string | null;
+        /**
+         * Status token of the document, in the vocabulary of its own family.
+         */
+        status: string;
+        /**
+         * Label of that status in Spanish, ready to display.
+         */
+        status_label: string;
+        /**
+         * Date of the document (`YYYY-MM-DD`), or `null`.
+         */
+        date: string | null;
+    }> | null;
+    /**
+     * Where the order came from: the quote or the pro forma it was converted from, or the store it came in through. `null` for an order entered by hand or through this API, and in the listing.
+     */
+    origin: {
+        /**
+         * What the order came from: a converted quote, a converted pro forma or a connected store.
+         */
+        type: 'quote' | 'proforma' | 'store';
+        /**
+         * Opaque identifier (UUID v7) of the quote, the pro forma or the store.
+         */
+        id: string;
+        /**
+         * Number of the quote or the pro forma. Always `null` for a store.
+         */
+        number: string | null;
+        /**
+         * Name of the store. Always `null` for a quote or a pro forma.
+         */
+        label: string | null;
+        /**
+         * Provider of the store (for example `shopify` or `woocommerce`). Always `null` for a quote or a pro forma.
+         */
+        provider: string | null;
+        /**
+         * Identifier of the order in the store. Always `null` for a quote or a pro forma.
+         */
+        external_reference: string | null;
+    } | null;
+    /**
+     * Whether any line has less stock reserved than it still needs to serve (see `lines[].reservation`). The shortfall never blocks confirming: the order is confirmed and says so here. `null` when it was not computed: in the listing, on a draft and on a closed or cancelled order. `false` only when it was computed and everything is covered.
+     */
+    has_reservation_shortfall: boolean | null;
+    /**
+     * Commercial consent of the buyer saved with the order, as answered at the checkout of a storefront. `null` when the question was not asked (order entered by hand, through this API, from a connected store or converted from a quote or a pro forma), and in the listing: it is only published on the detail.
+     */
+    marketing_consent: {
+        /**
+         * Whether the buyer EXPLICITLY accepted commercial communications. `false` is a recorded refusal, not a missing answer.
+         */
+        granted: boolean;
+        /**
+         * When the answer was recorded (ISO 8601). Repeating the same order request does not move it.
+         */
+        recorded_at: string;
+        /**
+         * Credential the answer came through, or `null` when it is not known.
+         */
+        source: {
+            /**
+             * Always `storefront_key`: the answer came through a storefront.
+             */
+            type: 'storefront_key';
+            /**
+             * Public identifier of the publishable storefront key the request came through.
+             */
+            id: string;
+        } | null;
+    } | null;
+    /**
      * Whether the order reached a closing status (`closed` or `cancelled`), which no operation reopens.
      */
     is_terminal: boolean;
@@ -21467,6 +22414,99 @@ export type SalesOrderLine = {
      */
     counted_unit: string | null;
     /**
+     * Free second line of the concept, or `null`.
+     */
+    additional_description: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the VAT tax of the line, or `null` when only the percentage was declared.
+     */
+    vat_id: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the withholding tax of the line, or `null`.
+     */
+    retention_id: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the equivalence surcharge of the line, or `null`.
+     */
+    surcharge_id: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the variant CAPTURED when the line was added, or `null`. The catalog selection of a line is a snapshot: reading a line and sending it back unchanged keeps it.
+     */
+    variant_id: string | null;
+    /**
+     * Name of the variant captured when the line was added, or `null`.
+     */
+    variant_name: string | null;
+    /**
+     * Opaque identifier (UUID v7) of the presentation captured when the line was added, or `null`.
+     */
+    presentation_id: string | null;
+    /**
+     * Name of the presentation captured when the line was added, or `null`.
+     */
+    presentation_name: string | null;
+    /**
+     * Mode of the captured presentation: `fixed` (a fixed pack) or `variable_measure` (sold by real weight or measure), or `null`.
+     */
+    presentation_mode: 'fixed' | 'variable_measure' | null;
+    /**
+     * Opaque identifier (UUID v7) of the configuration captured when the line was added, or `null`.
+     */
+    configuration_id: string | null;
+    /**
+     * Name of the captured configuration, or `null`.
+     */
+    configuration_name: string | null;
+    /**
+     * Canonical signature of the captured configuration, or `null`.
+     */
+    configuration_signature: string | null;
+    /**
+     * Configurable options captured when the line was added, with the six keys always in this order. An empty list when the line has none. Sending this exact list back on a partial update keeps it.
+     */
+    options: Array<{
+        /**
+         * Opaque identifier of the option group.
+         */
+        group_uuid: string;
+        /**
+         * Name of the option group, or `null`.
+         */
+        group_name: string | null;
+        /**
+         * Opaque identifier of the chosen value.
+         */
+        value_uuid: string;
+        /**
+         * Name of the chosen value, or `null`.
+         */
+        value_name: string | null;
+        /**
+         * Adjustment of the chosen value per commercial unit, as a decimal string. `null` means the value does not change the price, which is NOT the same as adjusting by `0`.
+         */
+        price_adjustment: string | null;
+        /**
+         * Whether that adjustment was actually ADDED to the unit price. `false` when an exact price already absorbed it.
+         */
+        applied: boolean;
+    }>;
+    /**
+     * Opaque identifier (UUID v7) of the price list that set the price, captured when the line was added, or `null`.
+     */
+    price_list_id: string | null;
+    /**
+     * Where the captured price came from, or `null`.
+     */
+    price_source: 'price_list' | 'configuration' | 'presentation' | 'variant' | 'product' | 'manual' | 'supplier_offer' | 'pack_snapshot' | null;
+    /**
+     * Commercial unit (UN/ECE code) captured when the line was added, or `null`.
+     */
+    commercial_unit_code: string | null;
+    /**
+     * Base unit (UN/ECE code) captured when the line was added, or `null`.
+     */
+    base_unit_code: string | null;
+    /**
      * Unit price of the line, as a decimal string with four decimal places (e.g. `"100.0000"`).
      */
     unit_price: string;
@@ -21510,6 +22550,23 @@ export type SalesOrderLine = {
      * Ledger of what took quantity away from this line. The four quantities are an accumulated figure; this is the list of documents behind them, so `served 7 of 10` stops being a number without an author. Empty while nothing has consumed the line.
      */
     consumption: Array<SalesOrderLineConsumption>;
+    /**
+     * Live reservation coverage of the line, reserved in the warehouse of the line or, failing that, of the order. `null` when it was not computed: in the listing, on a draft and on a closed or cancelled order.
+     */
+    reservation: {
+        /**
+         * Whether the item of the line manages stock. A line without item, or with an item that does not manage stock, is not tracked and never has a shortfall.
+         */
+        tracked: boolean;
+        /**
+         * Quantity held for this line, as a decimal string with four decimal places.
+         */
+        reserved: string;
+        /**
+         * Quantity the line still needs and the reservation does not cover, `max(0, needed - reserved)` with needed = ordered - served, as a decimal string with four decimal places.
+         */
+        shortfall: string;
+    } | null;
 };
 
 /**
@@ -21577,7 +22634,7 @@ export type SalesOrderStats = {
 /**
  * SalesOrderStatusItem
  *
- * A sales order status from the closed catalog, with its label, its colour and what it allows. The three permissions are the contract that spares the integrator a round of trial and error: they say, BEFORE trying, which statuses admit editing the order, deleting it or converting it into a delivery note or an invoice.
+ * A sales order status from the closed catalog, with its label, its colour and what it allows. The four permissions are the contract that spares the integrator a round of trial and error: they say, BEFORE trying, which statuses admit editing the order, deleting it, converting it into an invoice or serving it with a delivery note.
  */
 export type SalesOrderStatusItem = {
     /**
@@ -21605,9 +22662,13 @@ export type SalesOrderStatusItem = {
      */
     can_delete: boolean;
     /**
-     * Whether the status admits converting the order into a delivery note or an invoice.
+     * Whether the status admits converting the order into an invoice. `invoiced` does not: everything is already invoiced.
      */
     can_convert: boolean;
+    /**
+     * Whether the status admits SERVING the order, that is, converting what is still pending to serve into a delivery note. It is `true` from `confirmed` to `invoiced`, both included: an order of a channel that is invoiced when it is paid reaches `invoiced` with the goods still in the warehouse, and serving them is what is left. Whether there is anything left to serve is a property of the order (`pending_quantity` of its lines), not of the status.
+     */
+    can_serve: boolean;
 };
 
 /**
@@ -21682,6 +22743,14 @@ export type SavePurchaseScanReviewV1Request = {
         };
         extraction_confirmed?: {
             value: boolean | null;
+            issue_codes?: Array<'missing_value' | 'unverified_value' | 'invalid_field_evidence' | 'supplier_unverified' | 'supplier_ambiguous' | 'document_number_unverified' | 'issue_date_unverified' | 'missing_due_date' | 'currency_unverified' | 'unsupported_purchase_currency' | 'line_description_missing' | 'quantity_invalid' | 'unit_price_invalid' | 'tax_rate_unverified' | 'totals_mismatch' | 'fiscal_identity_ambiguous' | 'duplicate_candidate' | 'invalid_decimal' | 'extraction_incomplete' | 'simplified_invoice_not_qualified'>;
+        };
+        order_reference?: {
+            value: string | null;
+            issue_codes?: Array<'missing_value' | 'unverified_value' | 'invalid_field_evidence' | 'supplier_unverified' | 'supplier_ambiguous' | 'document_number_unverified' | 'issue_date_unverified' | 'missing_due_date' | 'currency_unverified' | 'unsupported_purchase_currency' | 'line_description_missing' | 'quantity_invalid' | 'unit_price_invalid' | 'tax_rate_unverified' | 'totals_mismatch' | 'fiscal_identity_ambiguous' | 'duplicate_candidate' | 'invalid_decimal' | 'extraction_incomplete' | 'simplified_invoice_not_qualified'>;
+        };
+        purchase_order_id?: {
+            value: string | null;
             issue_codes?: Array<'missing_value' | 'unverified_value' | 'invalid_field_evidence' | 'supplier_unverified' | 'supplier_ambiguous' | 'document_number_unverified' | 'issue_date_unverified' | 'missing_due_date' | 'currency_unverified' | 'unsupported_purchase_currency' | 'line_description_missing' | 'quantity_invalid' | 'unit_price_invalid' | 'tax_rate_unverified' | 'totals_mismatch' | 'fiscal_identity_ambiguous' | 'duplicate_candidate' | 'invalid_decimal' | 'extraction_incomplete' | 'simplified_invoice_not_qualified'>;
         };
     };
@@ -22020,7 +23089,7 @@ export type SendAccountWebhookTestV1Request = {
     /**
      * Event type to simulate. It must be one the endpoint subscribes to; when omitted the first subscribed type is used.
      */
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | null;
 };
 
 /**
@@ -22168,7 +23237,7 @@ export type SendStockTransferV1Request = {
  * Trigger a test delivery to the webhook endpoint. `type` is optional: when omitted the endpoint first subscribed event is used; when set it must belong to the closed event catalog and be one of the endpoint subscribed events (otherwise 422).
  */
 export type SendTestEventRequest = {
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | null;
 };
 
 /**
@@ -22387,7 +23456,7 @@ export type SetTaskCustomFieldValueV1Request = {
 /**
  * ShipmentPackage
  *
- * One package of a shipment: a box, a pallet or a parcel, with its weight and its three dimensions. Its nine keys ALWAYS travel — `null` on the ones that are not measured — because a package with nothing filled in is a legitimate state and not a different shape. Deleting one is published as irreversible, and it verifies the company of the delivery note AND of the package before writing.
+ * One package of a shipment: a box, a pallet or a parcel, with its weight, its three dimensions and its contents. Its keys ALWAYS travel — `null` on the ones that are not measured — because a package with nothing filled in is a legitimate state and not a different shape. Deleting one is published as irreversible, and it verifies the company of the delivery note AND of the package before writing.
  */
 export type ShipmentPackage = {
     /**
@@ -22426,6 +23495,27 @@ export type ShipmentPackage = {
      * Free-text notes about the package (fragile, this side up), or `null`.
      */
     notes: string | null;
+    /**
+     * What travels in the package: a distribution of what was PICKED among the packages. The sum distributed from one line across all the packages of the delivery note never exceeds its picked quantity. An empty list when nothing was distributed into this package.
+     */
+    contents: Array<{
+        /**
+         * Opaque identifier of the line of the picking list of the SAME delivery note.
+         */
+        picking_line_id: string;
+        /**
+         * Position of that line inside the picking list.
+         */
+        position: number;
+        /**
+         * Description of that line.
+         */
+        description: string;
+        /**
+         * Units of that line that travel in this package, as a decimal string with four decimal places.
+         */
+        quantity: string;
+    }>;
 };
 
 /**
@@ -22601,6 +23691,10 @@ export type StockAvailability = {
      */
     warehouse_breakdown_complete: boolean;
     /**
+     * Goods of this item dispatched by stock transfers and not yet received, as a decimal string with four decimal places. It is INFORMATIVE: it is not part of `physical_total` —the dispatch already took it out of the origin— and it is not subtracted from `available_total`; it becomes physical at the destination when it is received. `null` when the item does not manage stock.
+     */
+    in_transit_total: string | null;
+    /**
      * The instant the figures were decided with (ISO 8601) — the one that settled which reservations were still live. It is what makes the number interpretable: expiry stops committing on its own, so the same row read two minutes later is worth something else.
      */
     calculated_at: string;
@@ -22689,13 +23783,13 @@ export type StockMovement = {
      */
     stock_after: string;
     /**
-     * Why the movement happened. Closed catalog: `invoice_sent`, `invoice_annulled`, `invoice_unsent`, `corrective_created`, `delivery_note_delivered`, `delivery_note_cancelled`, `purchase_invoice_registered`, `purchase_invoice_reverted`, `manual_adjustment`, `initial`, `base_unit_replacement_out`, `base_unit_replacement_in`. The last two are the pair a base unit replacement writes: `_out` empties the old product (in its unit) and `_in` fills the new one (in its unit).
+     * Why the movement happened. Closed catalog of nineteen reasons: `invoice_sent`, `invoice_annulled`, `invoice_unsent`, `corrective_created`, `delivery_note_delivered`, `delivery_note_cancelled`, `purchase_invoice_registered`, `purchase_invoice_reverted`, `manual_adjustment`, `initial`, `base_unit_replacement_out`, `base_unit_replacement_in`, `goods_receipt_posted`, `goods_receipt_reverted`, `stock_transfer_dispatched`, `stock_transfer_received`, `return_received`, `return_reverted` and `stock_transfer_cancelled`. `base_unit_replacement_out`/`_in` are the pair a base unit replacement writes: `_out` empties the old product (in its unit) and `_in` fills the new one (in its unit). A stock transfer writes `stock_transfer_dispatched` at the origin when it is dispatched, `stock_transfer_received` at the destination on every reception (partial ones included), and `stock_transfer_cancelled` at the origin when a dispatched transfer is cancelled: it gives back what was dispatched and never received.
      */
     reason: string;
     /**
-     * Kind of document that caused the movement. `manual` for an adjustment with no source document; `base_unit_replacement` for the transfer of a base unit replacement.
+     * Kind of document that caused the movement. `manual` for an adjustment with no source document; `base_unit_replacement` for the transfer of a base unit replacement; `goods_receipt`, `stock_transfer` and `return_order` for the goods receipts, stock transfers and returns of the physical inventory.
      */
-    source_type: 'invoice' | 'delivery_note' | 'purchase_invoice' | 'manual' | 'base_unit_replacement';
+    source_type: 'invoice' | 'delivery_note' | 'purchase_invoice' | 'manual' | 'base_unit_replacement' | 'goods_receipt' | 'stock_transfer' | 'return_order';
     /**
      * Id of the source document, `null` for a manual adjustment or when the document is no longer reachable. For `base_unit_replacement` it is the id of the OTHER product of the replacement: the new one on the `_out` row and the old one on the `_in` row.
      */
@@ -22860,7 +23954,7 @@ export type StockReservationStatusItem = {
 /**
  * StockTransfer
  *
- * A stock transfer: goods moving from one warehouse of the company to another. It is NOT a fiscal document —it has no series, no customer and no amounts— and it carries no price at all: its lines count units. Dispatching it books the stock OUT of the origin and receiving it books the stock IN at the destination, so the ledger of the product shows both legs; cancelling it moves nothing.
+ * A stock transfer: goods moving from one warehouse of the company to another. It is NOT a fiscal document —it has no series, no customer and no amounts— and it carries no price at all: its lines count units. Dispatching it books the stock OUT of the origin and every reception, partial ones included, books what arrived IN at the destination, so the ledger of the product shows both legs; while it travels, what is still on its way is published as in-transit stock of the destination. Cancelling a dispatched transfer gives back to the origin what was dispatched and never received; cancelling a draft moves nothing.
  */
 export type StockTransfer = {
     /**
@@ -22880,13 +23974,33 @@ export type StockTransfer = {
      */
     status: 'draft' | 'dispatched' | 'received' | 'cancelled';
     /**
+     * Label of the status in Spanish, ready to display, or `null` when it is not resolved.
+     */
+    status_label: string | null;
+    /**
      * Opaque identifier of the ORIGIN warehouse, frozen when the transfer was created. It cannot be the same as the destination.
      */
     origin_warehouse_id: string;
     /**
+     * Name of the origin warehouse as the master has it today, or `null` when it is not resolved. It travels next to the identifier so the transfer is readable without asking the warehouse master.
+     */
+    origin_warehouse_name: string | null;
+    /**
+     * Code of the origin warehouse, or `null` when it is not resolved.
+     */
+    origin_warehouse_code: string | null;
+    /**
      * Opaque identifier of the DESTINATION warehouse, frozen when the transfer was created.
      */
     destination_warehouse_id: string;
+    /**
+     * Name of the destination warehouse as the master has it today, or `null` when it is not resolved.
+     */
+    destination_warehouse_name: string | null;
+    /**
+     * Code of the destination warehouse, or `null` when it is not resolved.
+     */
+    destination_warehouse_code: string | null;
     /**
      * When the transfer was dispatched (ISO 8601). This key is ABSENT — not `null` — while the transfer is still a draft.
      */
@@ -22940,13 +24054,29 @@ export type StockTransferLine = {
      */
     object: 'stock_transfer_line';
     /**
-     * Opaque identifier of the item being transferred. It travels as an identifier and NOT with its name or its SKU: resolving those would only serve presentation, and the contract already publishes the detail of the item in its own resource.
+     * Opaque identifier of the item being transferred.
      */
     product_id: string;
     /**
      * Opaque identifier of the variant. This key is ABSENT — not `null` — when the line does not pin one.
      */
     product_variant_id?: string;
+    /**
+     * Current name of the item, or `null` when it is not resolved. It travels next to the identifier so the line is readable without asking the catalog.
+     */
+    product_name: string | null;
+    /**
+     * Current reference (SKU) of the item, or `null` when it has none or it is not resolved.
+     */
+    product_sku: string | null;
+    /**
+     * Name of the variant. This key is ABSENT — not `null` — when the line does not pin one, like `product_variant_id`.
+     */
+    product_variant_name?: string;
+    /**
+     * Code of the BASE unit of the item, the unit the three quantities are expressed in, or `null` when it is not resolved.
+     */
+    base_unit_code: string | null;
     /**
      * Quantity that left the origin warehouse, as a decimal string with four decimal places.
      */
@@ -22959,6 +24089,30 @@ export type StockTransferLine = {
      * What is still on its way: dispatched minus received, floored at zero, with the same scale. It is DERIVED by the read model and never stored, so there is a single definition of what is pending and the two representations of the line cannot disagree.
      */
     quantity_pending: string;
+    /**
+     * Opaque identifier of the location of the ORIGIN warehouse the goods are taken from, or `null` when the line does not pin one.
+     */
+    origin_location_id: string | null;
+    /**
+     * Code of that origin location, or `null` when there is none.
+     */
+    origin_location_code: string | null;
+    /**
+     * Name of that origin location, or `null` when there is none.
+     */
+    origin_location_name: string | null;
+    /**
+     * Opaque identifier of the location of the DESTINATION warehouse recorded when the goods were received, or `null` when none was given. It is informative: it has no balance of its own and does not move the ledger.
+     */
+    destination_location_id: string | null;
+    /**
+     * Code of that destination location, or `null` when there is none.
+     */
+    destination_location_code: string | null;
+    /**
+     * Name of that destination location, or `null` when there is none.
+     */
+    destination_location_name: string | null;
 };
 
 /**
@@ -23061,9 +24215,9 @@ export type Store = {
      */
     environment: 'live' | 'test';
     /**
-     * Store status. `active` while connected; `disconnected` after disconnecting.
+     * Store status. `active` while connected; `paused` while the merchant has paused it: its webhooks are acknowledged and ignored, reconciliation and the pushes to the store stop, and its links, warehouse mapping and settings are kept, so resuming recovers what was missed; `disconnected` after disconnecting. A paused store is published as `paused` from API version `2026-11-01` and as `active` with earlier versions.
      */
-    status: 'active' | 'disconnected';
+    status: 'active' | 'paused' | 'disconnected';
     /**
      * When the store was connected (ISO 8601), or `null` if unknown.
      */
@@ -23132,6 +24286,22 @@ export type StoreProductLink = {
      * Last time the stock figure was pushed (ISO 8601). This key is ABSENT when it never was.
      */
     inventory_pushed_at?: string;
+    /**
+     * Name of your own item, or `null` when it no longer resolves in the company. Unlike the keys that are omitted, these four always travel: `null` says the link exists but the item cannot be named.
+     */
+    product_name: string | null;
+    /**
+     * SKU of your own item, or `null` when it does not resolve or has none.
+     */
+    product_sku: string | null;
+    /**
+     * Name of your own variant, or `null` when the link has no variant or it does not resolve.
+     */
+    variant_name: string | null;
+    /**
+     * SKU of your own variant, or `null` when the link has no variant, it does not resolve or has none.
+     */
+    variant_sku: string | null;
 };
 
 /**
@@ -24723,13 +25893,25 @@ export type StripePayout = {
             fee?: string;
         }>;
         /**
-         * Sum of the component fees, as a 2-decimal string in the payout currency.
+         * Sum of the component fees, plus the standalone fees and the fees of the refunds, as a 2-decimal string in the payout currency.
          */
         fee_total?: string;
         /**
          * Sum of the component amounts, as a 2-decimal string in the payout currency.
          */
         gross_total?: string;
+        /**
+         * Sum of the refunds settled in the payout (negative), as a 2-decimal string in the payout currency. `"0.00"` when there are none.
+         */
+        refunds_total?: string;
+        /**
+         * Sum of the Stripe fees charged on their own, not attached to a charge (such as monthly or currency conversion fees), as a 2-decimal string in the payout currency. Already included in `fee_total`. `"0.00"` when there are none.
+         */
+        standalone_fee_total?: string;
+        /**
+         * Sum of the remaining movements settled in the payout (adjustments, disputes and similar; signed), as a 2-decimal string in the payout currency. `"0.00"` when there are none.
+         */
+        other_total?: string;
     };
 };
 
@@ -25160,7 +26342,7 @@ export type TaskEntityLink = {
     /**
      * Type of the linked entity.
      */
-    entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee';
+    entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
     /**
      * UUID of the linked entity.
      */
@@ -26950,6 +28132,10 @@ export type TransportDocument = {
      * Stored PDF versions, oldest first. At most 50: the last one is reserved for cancelling or superseding, so modifications stop at 49 (422 `transport_document_version_limit_reached`).
      */
     versions: Array<TransportDocumentVersion>;
+    /**
+     * Non-blocking warnings of a draft built from delivery notes or stock transfers (missing tax ID of a party, origin or destination left empty). Empty when there are none, and always empty once the document is issued.
+     */
+    warnings: Array<TransportDocumentWarning>;
     issued_at: string | null;
     last_modified_at: string | null;
     closed_at: string | null;
@@ -27128,15 +28314,27 @@ export type TransportDocumentShipment = {
      */
     delivery_note_id: string | null;
     /**
-     * `true` when the delivery note changed (lines, quantities, delivery address or date) after the current version. Delivering or invoicing the delivery note does not count.
+     * Source the shipment was built from: `delivery_note`, `stock_transfer` (a stock transfer between warehouses) or `null` when it has no source.
+     */
+    source_type: 'delivery_note' | 'stock_transfer' | null;
+    /**
+     * Stock transfer between warehouses (UUID v7) the shipment was built from, or `null`. A shipment has at most one source: never a delivery note and a stock transfer at the same time.
+     */
+    stock_transfer_id: string | null;
+    /**
+     * Public ID of the warehouse of your company the shipment origin was copied from, or `null` when the origin is a free address.
+     */
+    origin_warehouse_id: string | null;
+    /**
+     * `true` when the source of the shipment changed after the current version: for a delivery note, its lines, quantities, delivery address or date (delivering or invoicing it does not count); for a stock transfer, its origin or destination warehouse, dispatch date or lines (dispatching or receiving it does not count).
      */
     source_changed: boolean;
     /**
-     * What changed in the delivery note compared with the shipment; empty when `source_changed` is `false`.
+     * What changed in the source (delivery note or stock transfer) compared with the shipment; empty when `source_changed` is `false`.
      */
     source_changes: Array<TransportDocumentChange>;
     /**
-     * `true` when the delivery note was cancelled or deleted.
+     * `true` when the source of the shipment no longer exists: the delivery note was cancelled or deleted, or the stock transfer was cancelled or deleted.
      */
     source_missing: boolean;
     observations: string | null;
@@ -27192,6 +28390,26 @@ export type TransportDocumentVersion = {
      * Size of the stored PDF in bytes; a version never exceeds 5 MB (5,000,000 bytes): a larger render is rejected with 422 `transport_document_pdf_too_large` and nothing is saved.
      */
     size_bytes: number;
+};
+
+/**
+ * TransportDocumentWarning
+ *
+ * Non-blocking warning of a draft built from delivery notes or stock transfers: data that could not be derived and must be completed before issuing. Warnings are computed when the draft is read, so they disappear once the data is completed.
+ */
+export type TransportDocumentWarning = {
+    /**
+     * `incomplete_parties`: the carrier or shipper has no tax ID. `origin_missing`: the delivery note has no warehouse, so the shipment has no origin. `origin_not_supported` / `destination_not_supported`: the warehouse is archived, of type `transit` or outside Spain, so that address was left empty.
+     */
+    code: 'incomplete_parties' | 'origin_missing' | 'origin_not_supported' | 'destination_not_supported';
+    /**
+     * Field the warning refers to (e.g. `carrier`, `shipments.0.origin`), or `null` when it refers to the whole document.
+     */
+    param: string | null;
+    /**
+     * Human-readable explanation in Spanish.
+     */
+    message: string;
 };
 
 /**
@@ -27307,7 +28525,7 @@ export type UpdateAccountWebhookV1Request = {
     /**
      * Complete new list of event types (at least one): the company events of the public catalog and the `account.*` events (`AccountEventType`). It replaces the current list and cannot be `null`.
      */
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed'>;
     /**
      * New relationship filter: `own`, `managed` or `all`. Cannot be `null`.
      */
@@ -27421,6 +28639,9 @@ export type UpdateBusinessContactV1Request = {
     notes?: string | null;
     metadata?: Metadata;
     accumulate_347?: boolean;
+    /**
+     * Third-party integration key from your ERP/CRM, up to 100 characters and unique per company. The prefix `channel-holder:` (in any letter case) is reserved for the generic buyer contacts of the sales channels: a value starting with it is rejected with 422 `validation_failed` (`param` `external_id`).
+     */
     external_id?: string | null;
     latitude?: number | null;
     longitude?: number | null;
@@ -27515,6 +28736,35 @@ export type UpdateCarrierRequest = {
      * Whether the carrier can still be assigned to a NEW shipment. Sending `false` withdraws it WITHOUT deleting it: the shipments already handed to it keep naming it, its code stays taken, and it stops being offered for new ones.
      */
     is_active?: boolean;
+    /**
+     * Spanish tax identifier of the carrier — NIF, NIE or CIF — with the same rules as on creation. Omitting it keeps the current one and `null` REMOVES it; an empty string is rejected rather than read as a removal. An identifier that is not a valid NIF, NIE or CIF is rejected with 422 naming this field and nothing is saved.
+     */
+    tax_id?: string | null;
+    /**
+     * Postal address of the carrier. Sending it REPLACES the whole block and `null` withdraws it: a key you leave out inside the block ends up empty rather than keeping its previous value, and omitting the block keeps the current address. The street line and the city travel together, so a block with only one of them is rejected with 422 naming the missing one.
+     */
+    address?: {
+        /**
+         * Street line. Must travel together with `address.city`
+         */
+        line?: string | null;
+        /**
+         * Postal code
+         */
+        postal_code?: string | null;
+        /**
+         * City. Must travel together with `address.line`
+         */
+        city?: string | null;
+        /**
+         * Province
+         */
+        province?: string | null;
+        /**
+         * Country as an ISO 3166-1 alpha-2 code, for example `ES`
+         */
+        country?: string | null;
+    };
 };
 
 /**
@@ -27564,7 +28814,7 @@ export type UpdateCompanyV1Request = {
 /**
  * UpdateConnectedAccountRequest
  *
- * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled` and `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it).
+ * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it) and the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`. Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`. The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).
  */
 export type UpdateConnectedAccountRequest = {
     name?: string;
@@ -27576,6 +28826,18 @@ export type UpdateConnectedAccountRequest = {
     subscription_autoinvoicing_enabled?: boolean;
     default_line_concept?: string | null;
     invoice_note?: string | null;
+    /**
+     * Turns on or off the monthly purchase expense that records the Stripe fees of this account (Stripe accounts only). Turning it on requires the purchases module of the plan and, once on, a `fee_expenses_tax_treatment` and a `fee_expenses_since` (sent in the same request or already stored). Turning it off keeps the stored treatment and month and the expenses already created.
+     */
+    fee_expenses_enabled?: boolean;
+    /**
+     * Tax treatment of the fee expense: `reverse_charge_eu` (intra-community purchase at 21 %, self-assessed) or `exempt` (0 %, exemption cause E1). Any other value is rejected with 422 `parameter_invalid_value`.
+     */
+    fee_expenses_tax_treatment?: string;
+    /**
+     * First month to record as a fee expense, as `YYYY-MM`. It cannot be later than the current month, and only closed months are recorded. A malformed or future month is rejected with 422 `parameter_invalid_value`.
+     */
+    fee_expenses_since?: string;
 };
 
 /**
@@ -27713,13 +28975,23 @@ export type UpdateDeliveryNoteRequest = {
  * - `packages_reference` — the reference the carrier prints for the shipment
  * as a whole, up to 60 characters. `null` removes it.
  *
+ * - `tracking_number` — the number the carrier gave to the shipment, up to 100
+ * characters. `null` removes it. It is a fact of the physical cycle, so it is
+ * accepted whatever the commercial status of the delivery note is (draft,
+ * delivered or invoiced) and rejected only when the delivery note is
+ * cancelled. A tracking number needs a carrier, either assigned from the
+ * master or written as free text on the delivery note; without one the
+ * request is rejected with a business rule violation. The tracking URL the
+ * shipment publishes is built from this number every time it is read. The
+ * update of the delivery note itself keeps writing the same field, with the
+ * same rule, for compatibility.
+ *
  * ## What this body does not accept, and where those values are changed
  *
- * The tracking number and the free carrier text of the delivery note are NOT
- * written here. Both keep a single writing path, the update of the delivery
- * note itself, so that one value cannot be moved by two operations that could
- * disagree; the shipment reading keeps publishing both, and the tracking URL it
- * publishes is built from the tracking number every time it is read.
+ * The free carrier text of the delivery note is NOT written here: it keeps a
+ * single writing path, the update of the delivery note itself, so that the
+ * reference to the carrier entity never replaces it; the shipment reading keeps
+ * publishing it.
  *
  * The stage of the physical cycle is not written here either: it moves through
  * its own operation, which applies the transition matrix. Packages are their own
@@ -27736,9 +29008,13 @@ export type UpdateDeliveryNoteShipmentRequest = {
      */
     expected_delivery_date?: string | null;
     /**
-     * Reference the carrier prints for the WHOLE shipment — the consignment note or manifest number — as opposed to the label of each individual package. Omitting it keeps the current one and `null` removes it. The TRACKING NUMBER is not a field of this operation and sending it changes nothing: it is written with the operation that updates the delivery note itself.
+     * Reference the carrier prints for the WHOLE shipment — the consignment note or manifest number — as opposed to the label of each individual package and to the tracking number of the shipment. Omitting it keeps the current one and `null` removes it.
      */
     packages_reference?: string | null;
+    /**
+     * Number the carrier gave to the shipment, up to 100 characters. Omitting it keeps the current one and `null` (or an empty string) removes it. It is a fact of the physical cycle, so it is accepted whatever the commercial status of the delivery note is — draft, delivered or invoiced — and rejected only when the delivery note is cancelled (422 `business_rule_violation`). A tracking number needs a carrier, either one assigned from your carrier master data or the free carrier text of the delivery note: without either, the request is rejected with 422 `business_rule_violation` naming this field, because a number nobody can track is not a tracking number. The tracking URL of the shipment is built from this number every time it is read. The update of the delivery note itself keeps writing the same field, with the same rules.
+     */
+    tracking_number?: string | null;
 };
 
 /**
@@ -27940,6 +29216,10 @@ export type UpdateProductRequest = {
     item_kind?: 'product' | 'service';
     base_unit?: 'C62' | 'KGM' | 'GRM' | 'LTR' | 'MLT' | 'MTR' | 'MTK' | 'HUR' | 'DAY';
     gross_weight_kg?: number | null;
+    /**
+     * Public ID (UUID v7) of an ACTIVE warehouse of your company to become the product's own default warehouse. Partial update: absent leaves the current one untouched, while `null` or an empty value removes it (the movements then fall back to the default warehouse of your company). A warehouse that is archived or not of your company is rejected with 422 on this field.
+     */
+    default_warehouse_id?: string | null;
     /**
      * Whether this product takes part in document-driven stock movements: with `true`, issuing or receiving a document that includes it moves its stock automatically and the movement is recorded in the stock ledger. It only takes effect if your company also has stock management enabled; absent or `null` means `false`.
      */
@@ -28293,7 +29573,7 @@ export type UpdatePurchaseInvoiceRequest = {
 /**
  * UpdatePurchaseOrderLineRequest
  *
- * Partial update of ONE line of a purchase order that still accepts changes. Every field is optional and an empty body is valid: it changes nothing and is not an error. Of a purchase line you edit the QUANTITY, and only the quantity: `quantity` is the new ordered quantity in PURCHASE UNIT — the one published by the offer the line was copied from — greater than zero, with at most four decimals and up to 9999999999.9999; it does not accept `null`, because a line with no quantity does not exist, and to leave it as it is you simply omit it. Changing the product, the variant or the offer is NOT editing a line: it is removing it and adding another. The line keeps the agreed terms — supplier reference, purchase unit, conversion factor, cost, minimum quantity and lead time — and they are copied ALL AT ONCE from a single offer only when the line is added; accepting a new product here would leave a line with the unit of one offer and the cost of another. That is why `product_id`, `product_variant_id` and `offer_id` are rejected naming the field, with the alternative in the message, instead of being ignored. With the same criterion this body rejects the unit cost (`unit_cost` and `unit_price`) and the three percentages — the ones of the copied offer —, the `description` — composed from the product —, the `warehouse_id` — fixed when the line is added —, the line `id` — which is the one in the URL, not a field of the body — and the `received_quantity`, which is never writable on any route. The line amount and the taxes derived from it have their own limit, checked against the cost the line already holds before the change is applied. Lowering the quantity below what has already been received, or editing a line of an order whose status no longer allows changes, is rejected as a business-rule violation and not as a validation error.
+ * Partial update of ONE line of a purchase order in DRAFT. Every field is optional, but the body has to carry AT LEAST ONE of `quantity`, `unit_price`, `tax_rate`, `retention_rate`, `surcharge_rate`, `description` and `warehouse_id`: an empty body is rejected with 422 naming the rule. What you do not send keeps its current value. `quantity`, `unit_price`, the three percentages and `description` do not accept `null` — to leave one as it is, omit it —; `warehouse_id: null` makes the line inherit the warehouse of the order again, and omitting the key leaves the warehouse untouched. The amounts of the line and the totals of the order are recalculated, within the limits of the purchase columns. The line keeps the purchase unit, the conversion factor and the offer it was copied from: changing the product, the variant or the offer is NOT editing a line, it is removing it and adding another, and to buy from another supplier you change the supplier of the order, which re-resolves the offer of every line. That is why `product_id`, `product_variant_id` and `offer_id` are rejected naming the field, instead of being ignored. `unit_cost` — the spelling of the read — is rejected pointing to `unit_price`; the line `id` is the one in the URL, not a field of the body; and the `received_quantity` is never writable on any route. The line amount and the taxes derived from it have their own limit. Lowering the quantity below what has already been received, or editing a line of an order whose status no longer allows changes, is rejected as a business-rule violation and not as a validation error.
  */
 export type UpdatePurchaseOrderLineRequest = {
     /**
@@ -28309,11 +29589,11 @@ export type UpdatePurchaseOrderLineRequest = {
      */
     product_variant_id?: string;
     /**
-     * Not accepted: changing the offer would leave the unit of one offer with the cost of another.
+     * Not accepted: the offer is the frozen copy the line was added from, and changing it would leave the unit of one offer with the cost of another. To buy from another supplier, change the supplier of the order, which re-resolves the offer of every line.
      */
     offer_id?: string;
     /**
-     * Not accepted: the description is composed from the product being ordered.
+     * New description of the line, up to 255 characters. It does not accept `null`.
      */
     description?: string;
     /**
@@ -28321,29 +29601,29 @@ export type UpdatePurchaseOrderLineRequest = {
      */
     quantity?: number;
     /**
-     * Not accepted: the warehouse of the line is fixed when the line is added.
+     * Public ID of an ACTIVE warehouse of your company this line enters through, or `null` to make the line inherit the warehouse of the order again. Omit the key to leave the warehouse untouched.
      */
-    warehouse_id?: string;
+    warehouse_id?: string | null;
     /**
-     * Not accepted: the unit cost is copied from the supplier offer. Pick another offer, or send the lines with their cost when you create the order.
+     * Not accepted: it is the spelling of the read. Send the new unit cost as `unit_price`.
      */
     unit_cost?: string;
     /**
-     * Not accepted: the unit cost is copied from the supplier offer. Pick another offer, or send the lines with their cost when you create the order.
+     * New agreed unit cost, per PURCHASE unit, zero or more with at most four decimals. It does not accept `null`. The line amount and the taxes derived from it have their own, narrower limit than the one of this field.
      */
-    unit_price?: string;
+    unit_price?: number;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * New VAT percentage of the line, between 0 and 100 with at most two decimals; 0 makes the line exempt. It does not accept `null`.
      */
-    tax_rate?: string;
+    tax_rate?: number;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * New withholding percentage of the line, between 0 and 100 with at most two decimals. It does not accept `null`.
      */
-    retention_rate?: string;
+    retention_rate?: number;
     /**
-     * Not accepted: the tax, withholding and surcharge percentages of the line are taken from the product and the supplier offer.
+     * New equivalence surcharge percentage of the line, between 0 and 100 with at most two decimals. It does not accept `null`.
      */
-    surcharge_rate?: string;
+    surcharge_rate?: number;
     /**
      * Not accepted on any route: the received quantity is DERIVED from posted goods receipts and moves on its own when one is posted or cancelled.
      */
@@ -28353,9 +29633,13 @@ export type UpdatePurchaseOrderLineRequest = {
 /**
  * UpdatePurchaseOrderRequest
  *
- * Partial update of the HEADER of a purchase order. Every field is optional and an empty body is valid: it changes nothing and is not an error. What you do not send keeps its current value and what you send as `null` is CLEARED, which is how you remove the expected date or the destination warehouse without touching anything else. Writable: `supplier_order_reference`, `warehouse_id`, `expected_date` and `notes`. What is not writable here: the SUPPLIER, which is the identity of the order — buying from somebody else is another order, not an edit of this one —; the LINES, which have their own sub-resource, so adding, changing or removing one does not mean resending the rest; the NUMBER, stamped at creation; and the STATUS, which the transition operations move. Reusing a `supplier_order_reference` another order of your company already holds is rejected with a conflict, exactly like at creation. An order whose status no longer admits editing rejects this operation as a business-rule violation, with 422 and never 403.
+ * Partial update of the HEADER of a purchase order in DRAFT. Every field is optional and an empty body is valid: it changes nothing and is not an error. What you do not send keeps its current value and what you send as `null` is CLEARED, which is how you remove the expected date or the destination warehouse without touching anything else — except `supplier_id`, which cannot be cleared. Writable: `supplier_id`, `supplier_order_reference`, `warehouse_id`, `expected_date` and `notes`. Changing the SUPPLIER re-resolves the offer of EVERY line among the active offers of the new supplier for the same product and variant — its preferred one, or its only active one — and copies again its supplier reference, purchase unit, conversion factor, cost and minimum quantity, keeping the product, the variant, the quantity, the description, the tax percentages and the warehouse of the line. It is all or nothing: if any line has no active offer of the new supplier, or only an ambiguous one, the change is rejected with 422 `business_rule_violation` and subcode `purchase_order_supplier_offers_missing`, naming those lines, and the order keeps its supplier and its lines. A `supplier_id` of another company is rejected exactly like a non-existent one, and a contact of your company that does not hold the supplier role answers not found. What is not writable here: the LINES, which have their own sub-resource, so adding, changing or removing one does not mean resending the rest; the NUMBER, stamped at creation; and the STATUS, which the transition operations move. Reusing a `supplier_order_reference` another order of your company already holds is rejected with a conflict, exactly like at creation. An order whose status no longer admits editing rejects this operation as a business-rule violation, with 422 and never 403.
  */
 export type UpdatePurchaseOrderRequest = {
+    /**
+     * Public ID of a business contact of your company holding the SUPPLIER role, to reassign this draft to. It does not accept `null`: omit it to keep the supplier. Every line takes the active offer of the new supplier for its product and variant, all or nothing: a line without one is rejected with 422 `purchase_order_supplier_offers_missing` and nothing changes.
+     */
+    supplier_id?: string;
     /**
      * Reference the supplier uses for this order in its own system, up to 120 characters. `null` clears it, and reusing one that another order of your company already holds is rejected with a conflict.
      */
@@ -28719,6 +30003,45 @@ export type UpdateSalesOrderLineRequest = {
      * Public ID of the ACTIVE warehouse of your company this line ships from. It travels in the body and not as one more level of the URL: it is a field of the line like any other.
      */
     warehouse_id?: string | null;
+    /**
+     * The catalog selection is declared WHOLE: sending any of its keys recomposes the line with the selection sent; sending none keeps the current one, also when only the quantity changes. Public ID of the catalog variant of the line, as the order publishes it in `lines[].variant_id`. Requires `product_id`; a variant of another product is rejected, and one of another company like a missing one.
+     */
+    variant_id?: string | null;
+    /**
+     * Public ID of the catalog presentation of the line, as published in `lines[].presentation_id`. Requires `product_id`.
+     */
+    presentation_id?: string | null;
+    /**
+     * Public ID of the catalog configuration (combination) of the line, as published in `lines[].configuration_id`. Requires `product_id`.
+     */
+    configuration_id?: string | null;
+    /**
+     * Canonical signature of the configuration, as published in `lines[].configuration_signature`.
+     */
+    configuration_signature?: string | null;
+    /**
+     * Chosen option values, each with `group_uuid` and `value_uuid`. The informative keys the order publishes for each option (`group_name`, `value_name`, `price_adjustment`, `applied`) are accepted and change nothing, so a line read can be sent back as is. Requires `product_id`.
+     */
+    options?: Array<{
+        group_uuid?: string | null;
+        value_uuid?: string | null;
+    }> | null;
+    /**
+     * Public ID of the price list the line is priced with, as published in `lines[].price_list_id`.
+     */
+    price_list_id?: string | null;
+    /**
+     * Where the unit price comes from, as published in `lines[].price_source`. With a catalog or price-list source the price is resolved again from the catalog; without a source, the unit price you send wins.
+     */
+    price_source?: string | null;
+    /**
+     * Pieces of a variable-weight line sold by count, with at most four decimals. Informational: stock and amounts follow `quantity`, never the pieces.
+     */
+    counted_quantity?: number | null;
+    /**
+     * Real quantity in the base unit of a variable-measure presentation (for example the weighed kilos), with at most four decimals.
+     */
+    confirmed_base_quantity?: number | null;
 };
 
 /**
@@ -28957,6 +30280,19 @@ export type UpdateShipmentPackageRequest = {
      * Free text about the package. Omitting it keeps the current one and `null` removes it.
      */
     notes?: string | null;
+    /**
+     * What goes in this package, as a split of the prepared goods of the delivery note: a list of up to 500 entries, each one a picking line and the units of it packed here. Omitting it keeps the current contents, `[]` empties them and a list REPLACES them as a whole — there is no per-line patch, the package is the unit of change. `null` is rejected with 422. It requires an open picking list (otherwise 422 `business_rule_violation` with `param` `contents` and subcode `package_content_requires_picking_list`), and the units of a line summed over all the packages cannot exceed what is prepared of it (422 `business_rule_violation`, subcode `package_content_exceeds_prepared`).
+     */
+    contents?: Array<{
+        /**
+         * Public ID of a line of the picking list of THIS delivery note, as the picking list returns it. Each line may appear only once per package: add its units together in a single entry. A line of another delivery note, of another company or one that does not exist is rejected with the same business-rule violation in all three cases, so the rejection never tells you whether it exists.
+         */
+        picking_line_id: string;
+        /**
+         * Units of that line that travel in this package: greater than zero, with at most four decimals and up to 9999999999.9999. Added up across every package of the delivery note, a line can never exceed the quantity already prepared for it in the picking list — a line not marked yet has nothing to distribute.
+         */
+        quantity: number;
+    }>;
 };
 
 /**
@@ -29397,7 +30733,7 @@ export type UpdateTimeTrackingSettingsRequest = {
 /**
  * UpdateTransportDocumentRequest
  *
- * Partial update of a draft transport document: an absent field is kept, an explicit `null` clears it and `shipments` replaces the whole list. Same fields and rules as the creation body, without `delivery_note_ids`. Inside `shipments`, `id` only identifies a shipment of THIS document (any other identifier returns 422 `parameter_invalid_value` on `shipments.N.id`) and a new shipment goes without `id`; an explicit `origin: null` clears the origin of that shipment.
+ * Partial update of a draft transport document: an absent field is kept, an explicit `null` clears it and `shipments` replaces the whole list. Same fields and rules as the creation body, without `delivery_note_ids` and `stock_transfer_ids`. `shipments[].stock_transfer_id` sets the stock transfer source of a shipment and excludes `shipments[].delivery_note_id` in the same shipment (422 on `shipments.N.stock_transfer_id`); a shipment sent with its `id` and without that key keeps its stored stock transfer source, and `null` removes it. Inside `shipments`, `id` only identifies a shipment of THIS document (any other identifier returns 422 `parameter_invalid_value` on `shipments.N.id`) and a new shipment goes without `id`; an explicit `origin: null` clears the origin of that shipment. A shipment states its origin with `origin` or with `shipments[].origin_warehouse_id` (UUID of a Spanish, active, non-transit warehouse of your company; any other returns 422 on `shipments.N.origin_warehouse_id`); `shipments[].loading_place_id` is still not accepted (422) and a shipment that omits both gets your default origin (your default warehouse when it is eligible, otherwise your registered address).
  */
 export type UpdateTransportDocumentRequest = {
     company_role?: 'shipper' | 'carrier';
@@ -29415,7 +30751,8 @@ export type UpdateTransportDocumentRequest = {
         transport_date?: string | null;
         observations?: string | null;
         delivery_note_id?: string | null;
-        loading_place_id?: string;
+        stock_transfer_id?: string | null;
+        origin_warehouse_id?: string | null;
         goods?: Array<{
             description: string;
             additional_description?: string | null;
@@ -29573,7 +30910,7 @@ export type UpdateWarehouseRequest = {
  */
 export type UpdateWebhookEndpointRequest = {
     url?: string | null;
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -30196,7 +31533,7 @@ export type Warehouse = {
 /**
  * WarehouseAvailability
  *
- * What is available in ONE warehouse. It answers `where do I ship this from`, which the total cannot answer on its own.
+ * The stock of an item in ONE warehouse, as the merchant reads it: physical, committed, available and in transit. It answers `where do I ship this from`, which the total cannot answer on its own. When the read is filtered by a warehouse, these are the figures of THAT warehouse.
  */
 export type WarehouseAvailability = {
     /**
@@ -30211,6 +31548,18 @@ export type WarehouseAvailability = {
      * Available in that warehouse —physical minus committed— as a decimal string with four decimal places; it may be negative.
      */
     available: string;
+    /**
+     * Physical balance in that warehouse, as a decimal string with four decimal places. It may be negative. Merchant shape only.
+     */
+    physical_quantity: string;
+    /**
+     * Quantity committed by live reservations in that warehouse, as a decimal string with four decimal places. Merchant shape only.
+     */
+    committed_quantity: string;
+    /**
+     * Goods dispatched by stock transfers with this warehouse as destination and not yet received, as a decimal string with four decimal places; never negative. It is INFORMATIVE: it is not part of the physical balance nor subtracted from the available one. A warehouse with goods in transit and no balance appears with a physical balance of zero.
+     */
+    in_transit_quantity: string;
 };
 
 /**
@@ -30336,7 +31685,7 @@ export type WebhookEndpoint = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -30383,7 +31732,7 @@ export type WebhookEndpointWithSecret = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'client.created' | 'client.updated' | 'client.deleted' | 'client.metadata_changed' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -30740,6 +32089,8 @@ export type WebhookEventPayload = ({
 } & WebhookEventPayloadPurchaseOrderBilled) | ({
     type: 'purchase_order.cancelled';
 } & WebhookEventPayloadPurchaseOrderCancelled) | ({
+    type: 'purchase_order.overdue';
+} & WebhookEventPayloadPurchaseOrderOverdue) | ({
     type: 'goods_receipt.created';
 } & WebhookEventPayloadGoodsReceiptCreated) | ({
     type: 'goods_receipt.posted';
@@ -34826,6 +36177,43 @@ export type WebhookEventPayloadPurchaseOrderCreated = {
 };
 
 /**
+ * WebhookEventPayloadPurchaseOrderOverdue
+ *
+ * Webhook delivery body for the `purchase_order.overdue` event.
+ */
+export type WebhookEventPayloadPurchaseOrderOverdue = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `purchase_order.overdue`.
+     */
+    type: 'purchase_order.overdue';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataPurchaseOrderOverdue;
+};
+
+/**
  * WebhookEventPayloadPurchaseOrderPartiallyReceived
  *
  * Webhook delivery body for the `purchase_order.partially_received` event.
@@ -38651,7 +40039,7 @@ export type PublicApiV1PurchaseReorderSuggestionsAcceptErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -39472,7 +40860,7 @@ export type PublicApiV1PurchaseOrdersLinesCreateErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -39598,7 +40986,7 @@ export type PublicApiV1SalesOrdersLinesCreateErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -39679,7 +41067,14 @@ export type PublicApiV1DeliveryNotesPackagesListResponses = {
          * Number of packages declared for this shipment. It is a COUNT and never a pagination total: this sub-resource returns every package of the delivery note, without a cursor.
          */
         total: number;
-        total_weight_kg: string;
+        /**
+         * Total weight of the shipment in kilograms: the SUM of the weight of its packages as a decimal string with two decimal places, computed on every read. `null` when the shipment has no packages or when ANY package has no weight, because an unweighed package does not weigh zero.
+         */
+        total_weight_kg: string | null;
+        /**
+         * Number of packages with no weight. With one or more, `total_weight_kg` is `null`.
+         */
+        packages_without_weight: number;
     };
 };
 
@@ -39859,7 +41254,7 @@ export type PublicApiV1StockTransfersLinesCreateErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -40390,6 +41785,10 @@ export type PublicApiV1ReturnsApproveErrors = {
      * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
      */
     404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
     /**
      * The return request cannot be processed: a field failed validation, the return window of the origin document has expired, a line asks for more units than were delivered and not yet returned, the return is no longer editable or deletable, the requested transition is not allowed, the company has no live return series to number the authorisation, or the invoice to correct cannot be resolved — none at all, or several without a choice. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
@@ -41008,7 +42407,7 @@ export type PublicApiV1WarehousesDeleteErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -41135,7 +42534,7 @@ export type PublicApiV1WarehousesUpdateErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -41206,7 +42605,7 @@ export type PublicApiV1WarehousesLocationsDeleteErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -41341,7 +42740,7 @@ export type PublicApiV1WarehousesLocationsUpdateErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -42496,7 +43895,7 @@ export type PublicApiV1PurchaseOrdersBulkCreateErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -42567,7 +43966,7 @@ export type PublicApiV1SalesOrdersBulkCreateErrors = {
      */
     409: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -43011,7 +44410,7 @@ export type PublicApiV1PurchaseOrdersBulkDeleteErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -43200,7 +44599,7 @@ export type PublicApiV1SalesOrdersBulkDeleteErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -44023,7 +45422,7 @@ export type PublicApiV1GoodsReceiptsBulkStatusErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -44342,7 +45741,7 @@ export type PublicApiV1PurchaseOrdersBulkStatusErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -44531,7 +45930,7 @@ export type PublicApiV1SalesOrdersBulkStatusErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -44593,6 +45992,10 @@ export type PublicApiV1ProductsBulkUpdateStockErrors = {
      * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
      */
     404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
     /**
      * Validation failed. The `error.param` field identifies which input is invalid.
      */
@@ -45451,7 +46854,7 @@ export type PublicApiV1GoodsReceiptsCancelErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -45518,7 +46921,7 @@ export type PublicApiV1PurchaseOrdersCancelErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -45652,7 +47055,7 @@ export type PublicApiV1SalesOrdersCancelErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -45879,7 +47282,7 @@ export type PublicApiV1StockTransfersCancelErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -46906,7 +48309,7 @@ export type PublicApiV1MonthlyTimeRecordClosesCreateResponses = {
 export type PublicApiV1MonthlyTimeRecordClosesCreateResponse = PublicApiV1MonthlyTimeRecordClosesCreateResponses[keyof PublicApiV1MonthlyTimeRecordClosesCreateResponses];
 
 export type PublicApiV1PurchaseOrdersCloseData = {
-    body?: never;
+    body?: ClosePurchaseOrderRequest;
     headers: {
         /**
          * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
@@ -46949,7 +48352,7 @@ export type PublicApiV1PurchaseOrdersCloseErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -47016,7 +48419,7 @@ export type PublicApiV1SalesOrdersCloseErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact.
      */
     422: Error;
     /**
@@ -47305,7 +48708,7 @@ export type PublicApiV1PurchaseOrdersConfirmErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -47372,7 +48775,11 @@ export type PublicApiV1SalesOrdersConfirmErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -48016,7 +49423,7 @@ export type PublicApiV1ProformasConvertToSalesOrderResponses = {
 export type PublicApiV1ProformasConvertToSalesOrderResponse = PublicApiV1ProformasConvertToSalesOrderResponses[keyof PublicApiV1ProformasConvertToSalesOrderResponses];
 
 export type PublicApiV1PurchaseScansConvertData = {
-    body: ConvertPurchaseScanRequest;
+    body: ConvertPurchaseScanV1Request;
     headers: {
         /**
          * Stable key for this mutation (16–128 characters). Reuse it only with the same payload; after editing the review, start a new mutation with a new key.
@@ -48051,11 +49458,11 @@ export type PublicApiV1PurchaseScansConvertErrors = {
      */
     401: Error;
     /**
-     * The request is not allowed for this API key or its creator. Possible `error.code` values: `insufficient_scope` — the API key lacks the scope this operation requires; `forbidden_action` — the API key has the scope, but the user who created it cannot perform this action for the company.
+     * The request is not allowed for this API key or its creator. Possible `error.code` values: `insufficient_scope` — the API key lacks the scope this operation requires; the `purchase_orders:write` scope is also required when the request sends `purchase_order_id`, or when the scan carries a purchase order chosen in the review that the conversion would link; `forbidden_action` — the API key has the scope, but the user who created it cannot perform this action for the company; `error.subcode` is `purchase_orders_edit_required` (linking a purchase order requires the `edit` capability for purchase orders); `module_upgrade_required` — the company plan does not include the purchase scanner; or purchase orders, when the request sends `purchase_order_id`.
      */
     403: Error;
     /**
-     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     * The company, the scan or the purchase order sent in the request does not exist for this API key. Possible `error.code` values: `purchase_scan_not_found` — the scan does not exist in the company; a scan of another company is indistinguishable from a missing one; `purchase_order_not_found` — `purchase_order_id` does not identify a purchase order available to this scan; a missing order and one of another company are indistinguishable; `profile_not_found` — the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
      */
     404: Error;
     /**
@@ -48063,7 +49470,7 @@ export type PublicApiV1PurchaseScansConvertErrors = {
      */
     409: Error;
     /**
-     * The request could not be validated. Possible `error.code` values: `purchase_scan_source_unavailable` — the original was purged or is no longer retained; the scan history remains available (`error.subcode`: `source_unavailable`).
+     * The request could not be validated. Possible `error.code` values: `purchase_scan_source_unavailable` — the original was purged or is no longer retained; the scan history remains available (`error.subcode`: `source_unavailable`); `business_rule_violation` — the chosen purchase order cannot be linked to the expense; `error.subcode` is `purchase_order_not_matchable` (the order belongs to another supplier or its status does not admit linking), or `purchase_invoice_already_linked` (the expense already has a purchase order).
      */
     422: Error;
     /**
@@ -48287,7 +49694,11 @@ export type PublicApiV1SalesOrdersConvertToDeliveryNoteErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact.
      */
     422: Error;
     /**
@@ -48358,7 +49769,7 @@ export type PublicApiV1SalesOrdersConvertToInvoiceErrors = {
      */
     409: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -52197,6 +53608,18 @@ export type PublicApiV1PurchaseInvoicesListData = {
          */
         'tags[in]'?: string;
         /**
+         * Public ID of a purchase order of the company: only the expenses matched against it. An order outside the company is rejected with 422. Exact match on `purchase_order_id`.
+         */
+        purchase_order_id?: string;
+        /**
+         * Three-way match status: `not_applicable`, `pending`, `matched`, `deviation` or `rejected`. Other values are rejected with 422. Exact match on `match_status`.
+         */
+        match_status?: 'not_applicable' | 'pending' | 'matched' | 'deviation' | 'rejected';
+        /**
+         * Comma-separated list of values (CSV).
+         */
+        'match_status[in]'?: string;
+        /**
          * Sort order: `created`, `total`, `issued_on`, `due_on` ascending, or with a `-` prefix for descending (default `-created`).
          */
         sort?: 'created' | '-created' | 'total' | '-total' | 'issued_on' | '-issued_on' | 'due_on' | '-due_on';
@@ -52458,7 +53881,7 @@ export type PublicApiV1PurchaseOrdersListErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced.
      */
     422: Error;
     /**
@@ -52525,7 +53948,7 @@ export type PublicApiV1PurchaseOrdersCreateErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -53129,6 +54552,10 @@ export type PublicApiV1ReturnsListData = {
          */
         'origin_type[in]'?: string;
         /**
+         * UUID of the origin document; requires `origin_type` with a single value; an origin of another company returns an empty list. Exact match on `origin_id`.
+         */
+        origin_id?: string;
+        /**
          * Header reason of the return (closed set of four); derived from the lines when the request does not state it. Exact match on `reason`.
          */
         reason?: 'merchandise_returned' | 'order_cancelled' | 'customer_request' | 'product_defective';
@@ -53269,7 +54696,7 @@ export type PublicApiV1ReturnsListData = {
          */
         sort?: 'created' | '-created' | 'number' | '-number' | 'requested' | '-requested';
         /**
-         * Free-text search over the return number only (case-insensitive, up to 255 characters). Returns awaiting a decision have no number.
+         * Free-text search over the return number and its customer name (the `business_contact_name` it publishes), case-insensitive, up to 255 characters. Returns awaiting a decision have no number.
          */
         search?: string;
     };
@@ -53532,7 +54959,7 @@ export type PublicApiV1SalesOrdersListErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact.
      */
     422: Error;
     /**
@@ -53603,7 +55030,7 @@ export type PublicApiV1SalesOrdersCreateErrors = {
      */
     409: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -53963,6 +55390,10 @@ export type PublicApiV1StockReservationsCreateErrors = {
      */
     404: Error;
     /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
      * The stock reservation request cannot be processed: a field failed validation, there is not enough available stock to hold what the body asks for (the creation is atomic, so nothing is held), the reservation had already expired, or it is already in a terminal status and cannot be released. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
@@ -54024,6 +55455,14 @@ export type PublicApiV1StockTransfersListData = {
          * Comma-separated list of values (CSV).
          */
         'status[in]'?: string;
+        /**
+         * Public ID of a warehouse taking part as origin OR destination. A foreign warehouse yields an empty page; a malformed value is rejected. Exact match on `warehouse_id`.
+         */
+        warehouse_id?: string;
+        /**
+         * Comma-separated list of values (CSV).
+         */
+        'warehouse_id[in]'?: string;
         /**
          * Public ID of the warehouse the goods leave from. A foreign warehouse yields an empty page; a malformed value is rejected. Exact match on `origin_warehouse_id`.
          */
@@ -54118,7 +55557,7 @@ export type PublicApiV1StockTransfersListErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived.
      */
     422: Error;
     /**
@@ -54185,7 +55624,7 @@ export type PublicApiV1StockTransfersCreateErrors = {
      */
     409: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -55786,7 +57225,7 @@ export type PublicApiV1WarehousesListErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived.
      */
     422: Error;
     /**
@@ -55853,7 +57292,7 @@ export type PublicApiV1WarehousesCreateErrors = {
      */
     409: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -55874,6 +57313,14 @@ export type PublicApiV1WarehousesCreateResponses = {
      */
     201: {
         data: Warehouse;
+        /**
+         * Whether stock management is ON for the company after this creation. It travels next to `data` on every response, also on an idempotent replay, which repeats the first values.
+         */
+        stock_management_enabled: boolean;
+        /**
+         * Whether THIS creation switched stock management on: `true` only when the first own warehouse of a company with the warehouses module and no active override turned it from off to on (the administrators are notified). An active override is respected, on or off, and later creations never touch it.
+         */
+        stock_management_activated: boolean;
     };
 };
 
@@ -55948,7 +57395,7 @@ export type PublicApiV1WarehousesLocationsListErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived.
      */
     422: Error;
     /**
@@ -56015,7 +57462,7 @@ export type PublicApiV1WarehousesLocationsCreateErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -58462,7 +59909,7 @@ export type PublicApiV1ProductsUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `sku_already_exists`: another product of the company already uses that `sku`; `details.existing_resource_id` is its identifier. `resource_already_exists` with `subcode` `external_id_already_exists`: another product of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `sku_already_exists`: another product of the company already uses that `sku`; `details.existing_resource_id` is its identifier. `resource_already_exists` with `subcode` `external_id_already_exists`: another product of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -59907,7 +61354,7 @@ export type PublicApiV1PurchaseOrdersDeleteErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -60038,7 +61485,7 @@ export type PublicApiV1PurchaseOrdersUpdateErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -60695,7 +62142,7 @@ export type PublicApiV1SalesOrdersDeleteErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact.
      */
     422: Error;
     /**
@@ -60822,11 +62269,11 @@ export type PublicApiV1SalesOrdersUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another live sales order of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another live sales order of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -62996,7 +64443,7 @@ export type PublicApiV1StripeAutoinvoicingAccountsUpdateData = {
 
 export type PublicApiV1StripeAutoinvoicingAccountsUpdateErrors = {
     /**
-     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
      */
     400: Error;
     /**
@@ -63277,7 +64724,7 @@ export type PublicApiV1StockTransfersDispatchErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -63551,6 +64998,446 @@ export type PublicApiV1DeliveryNotesPdfResponses = {
 };
 
 export type PublicApiV1DeliveryNotesPdfResponse = PublicApiV1DeliveryNotesPdfResponses[keyof PublicApiV1DeliveryNotesPdfResponses];
+
+export type PublicApiV1PurchaseOrdersImportsErrorsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase order import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-orders/imports/{id}/errors.csv';
+};
+
+export type PublicApiV1PurchaseOrdersImportsErrorsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseOrdersImportsErrorsError = PublicApiV1PurchaseOrdersImportsErrorsErrors[keyof PublicApiV1PurchaseOrdersImportsErrorsErrors];
+
+export type PublicApiV1PurchaseOrdersImportsErrorsResponses = {
+    200: string;
+};
+
+export type PublicApiV1PurchaseOrdersImportsErrorsResponse = PublicApiV1PurchaseOrdersImportsErrorsResponses[keyof PublicApiV1PurchaseOrdersImportsErrorsResponses];
+
+export type PublicApiV1SalesOrdersImportsErrorsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the sales order import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/imports/{id}/errors.csv';
+};
+
+export type PublicApiV1SalesOrdersImportsErrorsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersImportsErrorsError = PublicApiV1SalesOrdersImportsErrorsErrors[keyof PublicApiV1SalesOrdersImportsErrorsErrors];
+
+export type PublicApiV1SalesOrdersImportsErrorsResponses = {
+    200: string;
+};
+
+export type PublicApiV1SalesOrdersImportsErrorsResponse = PublicApiV1SalesOrdersImportsErrorsResponses[keyof PublicApiV1SalesOrdersImportsErrorsResponses];
+
+export type PublicApiV1WarehousesImportsErrorsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the warehouse import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouses/imports/{id}/errors.csv';
+};
+
+export type PublicApiV1WarehousesImportsErrorsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehousesImportsErrorsError = PublicApiV1WarehousesImportsErrorsErrors[keyof PublicApiV1WarehousesImportsErrorsErrors];
+
+export type PublicApiV1WarehousesImportsErrorsResponses = {
+    200: string;
+};
+
+export type PublicApiV1WarehousesImportsErrorsResponse = PublicApiV1WarehousesImportsErrorsResponses[keyof PublicApiV1WarehousesImportsErrorsResponses];
+
+export type PublicApiV1WarehouseStockImportsErrorsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the warehouse stock import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouse-stock/imports/{id}/errors.csv';
+};
+
+export type PublicApiV1WarehouseStockImportsErrorsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehouseStockImportsErrorsError = PublicApiV1WarehouseStockImportsErrorsErrors[keyof PublicApiV1WarehouseStockImportsErrorsErrors];
+
+export type PublicApiV1WarehouseStockImportsErrorsResponses = {
+    200: string;
+};
+
+export type PublicApiV1WarehouseStockImportsErrorsResponse = PublicApiV1WarehouseStockImportsErrorsResponses[keyof PublicApiV1WarehouseStockImportsErrorsResponses];
+
+export type PublicApiV1PurchaseOrdersImportTemplateData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-orders/import/template';
+};
+
+export type PublicApiV1PurchaseOrdersImportTemplateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseOrdersImportTemplateError = PublicApiV1PurchaseOrdersImportTemplateErrors[keyof PublicApiV1PurchaseOrdersImportTemplateErrors];
+
+export type PublicApiV1PurchaseOrdersImportTemplateResponses = {
+    200: string;
+};
+
+export type PublicApiV1PurchaseOrdersImportTemplateResponse = PublicApiV1PurchaseOrdersImportTemplateResponses[keyof PublicApiV1PurchaseOrdersImportTemplateResponses];
+
+export type PublicApiV1SalesOrdersImportTemplateData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/import/template';
+};
+
+export type PublicApiV1SalesOrdersImportTemplateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersImportTemplateError = PublicApiV1SalesOrdersImportTemplateErrors[keyof PublicApiV1SalesOrdersImportTemplateErrors];
+
+export type PublicApiV1SalesOrdersImportTemplateResponses = {
+    200: string;
+};
+
+export type PublicApiV1SalesOrdersImportTemplateResponse = PublicApiV1SalesOrdersImportTemplateResponses[keyof PublicApiV1SalesOrdersImportTemplateResponses];
+
+export type PublicApiV1WarehousesImportTemplateData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouses/import/template';
+};
+
+export type PublicApiV1WarehousesImportTemplateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehousesImportTemplateError = PublicApiV1WarehousesImportTemplateErrors[keyof PublicApiV1WarehousesImportTemplateErrors];
+
+export type PublicApiV1WarehousesImportTemplateResponses = {
+    200: string;
+};
+
+export type PublicApiV1WarehousesImportTemplateResponse = PublicApiV1WarehousesImportTemplateResponses[keyof PublicApiV1WarehousesImportTemplateResponses];
+
+export type PublicApiV1WarehouseStockImportTemplateData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouse-stock/import/template';
+};
+
+export type PublicApiV1WarehouseStockImportTemplateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehouseStockImportTemplateError = PublicApiV1WarehouseStockImportTemplateErrors[keyof PublicApiV1WarehouseStockImportTemplateErrors];
+
+export type PublicApiV1WarehouseStockImportTemplateResponses = {
+    200: string;
+};
+
+export type PublicApiV1WarehouseStockImportTemplateResponse = PublicApiV1WarehouseStockImportTemplateResponses[keyof PublicApiV1WarehouseStockImportTemplateResponses];
 
 export type PublicApiV1InvoicesFacturaeData = {
     body?: never;
@@ -66181,7 +68068,7 @@ export type PublicApiV1PurchaseOrdersFindBySupplierReferenceErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -66542,7 +68429,7 @@ export type PublicApiV1SalesOrdersFindByExternalIdErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -66837,7 +68724,7 @@ export type PublicApiV1WarehousesFindByCodeErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -67650,7 +69537,7 @@ export type PublicApiV1AgendaListData = {
          */
         to: string;
         /**
-         * Comma-separated agenda layers: `tasks`, `invoice_due`, `purchase_invoice_due`, `quote_expiry`, `proforma_expiry`, `recurring_invoice_run`, `fiscal_deadline`, `absence`, `holiday`; default all.
+         * Comma-separated agenda layers, default all: any item `type`, such as `tasks`, `invoice_due`, `fiscal_deadline`, `holiday`, `sales_order_delivery` or `purchase_order_receipt`.
          */
         sources?: string;
         /**
@@ -68857,7 +70744,7 @@ export type PublicApiV1WarehousesDefaultErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived.
      */
     422: Error;
     /**
@@ -69515,6 +71402,254 @@ export type PublicApiV1TimeBalancesEmployeeResponses = {
 };
 
 export type PublicApiV1TimeBalancesEmployeeResponse = PublicApiV1TimeBalancesEmployeeResponses[keyof PublicApiV1TimeBalancesEmployeeResponses];
+
+export type PublicApiV1PurchaseOrdersImportsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase order import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-orders/imports/{id}';
+};
+
+export type PublicApiV1PurchaseOrdersImportsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseOrdersImportsShowError = PublicApiV1PurchaseOrdersImportsShowErrors[keyof PublicApiV1PurchaseOrdersImportsShowErrors];
+
+export type PublicApiV1PurchaseOrdersImportsShowResponses = {
+    /**
+     * `ErpImportV1Resource`
+     */
+    200: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1PurchaseOrdersImportsShowResponse = PublicApiV1PurchaseOrdersImportsShowResponses[keyof PublicApiV1PurchaseOrdersImportsShowResponses];
+
+export type PublicApiV1SalesOrdersImportsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the sales order import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/imports/{id}';
+};
+
+export type PublicApiV1SalesOrdersImportsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersImportsShowError = PublicApiV1SalesOrdersImportsShowErrors[keyof PublicApiV1SalesOrdersImportsShowErrors];
+
+export type PublicApiV1SalesOrdersImportsShowResponses = {
+    /**
+     * `ErpImportV1Resource`
+     */
+    200: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1SalesOrdersImportsShowResponse = PublicApiV1SalesOrdersImportsShowResponses[keyof PublicApiV1SalesOrdersImportsShowResponses];
+
+export type PublicApiV1WarehousesImportsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the warehouse import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouses/imports/{id}';
+};
+
+export type PublicApiV1WarehousesImportsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehousesImportsShowError = PublicApiV1WarehousesImportsShowErrors[keyof PublicApiV1WarehousesImportsShowErrors];
+
+export type PublicApiV1WarehousesImportsShowResponses = {
+    /**
+     * `ErpImportV1Resource`
+     */
+    200: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1WarehousesImportsShowResponse = PublicApiV1WarehousesImportsShowResponses[keyof PublicApiV1WarehousesImportsShowResponses];
+
+export type PublicApiV1WarehouseStockImportsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the warehouse stock import.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouse-stock/imports/{id}';
+};
+
+export type PublicApiV1WarehouseStockImportsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehouseStockImportsShowError = PublicApiV1WarehouseStockImportsShowErrors[keyof PublicApiV1WarehouseStockImportsShowErrors];
+
+export type PublicApiV1WarehouseStockImportsShowResponses = {
+    /**
+     * `ErpImportV1Resource`
+     */
+    200: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1WarehouseStockImportsShowResponse = PublicApiV1WarehouseStockImportsShowResponses[keyof PublicApiV1WarehouseStockImportsShowResponses];
 
 export type PublicApiV1FaceSubmissionsShowData = {
     body?: never;
@@ -73211,6 +75346,310 @@ export type PublicApiV1ProjectsTasksImportResponses = {
 
 export type PublicApiV1ProjectsTasksImportResponse = PublicApiV1ProjectsTasksImportResponses[keyof PublicApiV1ProjectsTasksImportResponses];
 
+export type PublicApiV1PurchaseOrdersImportData = {
+    body: ImportPurchaseOrdersV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-orders/import';
+};
+
+export type PublicApiV1PurchaseOrdersImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `import_in_progress`: another import of the SAME company and the same entity (warehouses, warehouse stock, sales orders or purchase orders) is still `queued` or `running` and has not been considered stuck yet. Imports of other entities, and previews, are not blocked. Nothing was processed, no row quota was spent and no import was registered. Wait for it to end (`GET …/imports/{id}`) and send the same file again with a NEW `Idempotency-Key`. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseOrdersImportError = PublicApiV1PurchaseOrdersImportErrors[keyof PublicApiV1PurchaseOrdersImportErrors];
+
+export type PublicApiV1PurchaseOrdersImportResponses = {
+    /**
+     * Import executed in the request (up to 200 rows): the `erp_import` with its final counters.
+     */
+    201: {
+        data: ErpImport;
+    };
+    /**
+     * Import queued (more than 200 rows): the `erp_import` in `queued` status; follow it with `GET …/imports/{id}`.
+     */
+    202: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1PurchaseOrdersImportResponse = PublicApiV1PurchaseOrdersImportResponses[keyof PublicApiV1PurchaseOrdersImportResponses];
+
+export type PublicApiV1SalesOrdersImportData = {
+    body: ImportSalesOrdersV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/import';
+};
+
+export type PublicApiV1SalesOrdersImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `import_in_progress`: another import of the SAME company and the same entity (warehouses, warehouse stock, sales orders or purchase orders) is still `queued` or `running` and has not been considered stuck yet. Imports of other entities, and previews, are not blocked. Nothing was processed, no row quota was spent and no import was registered. Wait for it to end (`GET …/imports/{id}`) and send the same file again with a NEW `Idempotency-Key`. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersImportError = PublicApiV1SalesOrdersImportErrors[keyof PublicApiV1SalesOrdersImportErrors];
+
+export type PublicApiV1SalesOrdersImportResponses = {
+    /**
+     * Import executed in the request (up to 200 rows): the `erp_import` with its final counters.
+     */
+    201: {
+        data: ErpImport;
+    };
+    /**
+     * Import queued (more than 200 rows): the `erp_import` in `queued` status; follow it with `GET …/imports/{id}`.
+     */
+    202: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1SalesOrdersImportResponse = PublicApiV1SalesOrdersImportResponses[keyof PublicApiV1SalesOrdersImportResponses];
+
+export type PublicApiV1WarehouseStockImportData = {
+    body: ImportWarehouseStockV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouse-stock/import';
+};
+
+export type PublicApiV1WarehouseStockImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `import_in_progress`: another import of the SAME company and the same entity (warehouses, warehouse stock, sales orders or purchase orders) is still `queued` or `running` and has not been considered stuck yet. Imports of other entities, and previews, are not blocked. Nothing was processed, no row quota was spent and no import was registered. Wait for it to end (`GET …/imports/{id}`) and send the same file again with a NEW `Idempotency-Key`. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehouseStockImportError = PublicApiV1WarehouseStockImportErrors[keyof PublicApiV1WarehouseStockImportErrors];
+
+export type PublicApiV1WarehouseStockImportResponses = {
+    /**
+     * Import executed in the request (up to 200 rows): the `erp_import` with its final counters.
+     */
+    201: {
+        data: ErpImport;
+    };
+    /**
+     * Import queued (more than 200 rows): the `erp_import` in `queued` status; follow it with `GET …/imports/{id}`.
+     */
+    202: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1WarehouseStockImportResponse = PublicApiV1WarehouseStockImportResponses[keyof PublicApiV1WarehouseStockImportResponses];
+
+export type PublicApiV1WarehousesImportData = {
+    body: ImportWarehousesV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouses/import';
+};
+
+export type PublicApiV1WarehousesImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `import_in_progress`: another import of the SAME company and the same entity (warehouses, warehouse stock, sales orders or purchase orders) is still `queued` or `running` and has not been considered stuck yet. Imports of other entities, and previews, are not blocked. Nothing was processed, no row quota was spent and no import was registered. Wait for it to end (`GET …/imports/{id}`) and send the same file again with a NEW `Idempotency-Key`. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehousesImportError = PublicApiV1WarehousesImportErrors[keyof PublicApiV1WarehousesImportErrors];
+
+export type PublicApiV1WarehousesImportResponses = {
+    /**
+     * Import executed in the request (up to 200 rows): the `erp_import` with its final counters.
+     */
+    201: {
+        data: ErpImport;
+    };
+    /**
+     * Import queued (more than 200 rows): the `erp_import` in `queued` status; follow it with `GET …/imports/{id}`.
+     */
+    202: {
+        data: ErpImport;
+    };
+};
+
+export type PublicApiV1WarehousesImportResponse = PublicApiV1WarehousesImportResponses[keyof PublicApiV1WarehousesImportResponses];
+
 export type PublicApiV1AccountInvitationsListData = {
     body?: never;
     headers?: {
@@ -75039,6 +77478,110 @@ export type PublicApiV1VerifactuCertificatesUploadResponses = {
 
 export type PublicApiV1VerifactuCertificatesUploadResponse = PublicApiV1VerifactuCertificatesUploadResponses[keyof PublicApiV1VerifactuCertificatesUploadResponses];
 
+export type PublicApiV1StockMovementsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of stock movements per page, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `id` of the last stock movement you received. The ledger only moves forward: there is no `ending_before`.
+         */
+        starting_after?: string | null;
+        /**
+         * `in` returns only incoming movements and `out` only outgoing ones, across every product of the company (all when omitted).
+         */
+        direction?: 'in' | 'out' | null;
+        /**
+         * Public ID of the product whose movements are listed. A well-formed ID that does not belong to the company yields an empty page; a malformed value is rejected. Exact match on `product_id`.
+         */
+        product_id?: string;
+        /**
+         * Public ID of the warehouse the movements were booked to, with the same rules as the product. Exact match on `warehouse_id`.
+         */
+        warehouse_id?: string;
+        /**
+         * Reason of the movement, from the closed catalog published on each movement as `reason`. A value outside the catalog returns 400. Exact match on `reason`.
+         */
+        reason?: 'invoice_sent' | 'invoice_annulled' | 'invoice_unsent' | 'corrective_created' | 'delivery_note_delivered' | 'delivery_note_cancelled' | 'purchase_invoice_registered' | 'purchase_invoice_reverted' | 'manual_adjustment' | 'initial' | 'base_unit_replacement_out' | 'base_unit_replacement_in' | 'goods_receipt_posted' | 'goods_receipt_reverted' | 'stock_transfer_dispatched' | 'stock_transfer_received' | 'return_received' | 'return_reverted' | 'stock_transfer_cancelled';
+        /**
+         * Comma-separated list of values (CSV).
+         */
+        'reason[in]'?: string;
+        /**
+         * Kind of document or operation that produced the movement, published on each movement as `source_type`. A value outside the catalog returns 400. Exact match on `source_type`.
+         */
+        source_type?: 'invoice' | 'delivery_note' | 'purchase_invoice' | 'manual' | 'base_unit_replacement' | 'goods_receipt' | 'stock_transfer' | 'return_order';
+        /**
+         * Comma-separated list of values (CSV).
+         */
+        'source_type[in]'?: string;
+        /**
+         * Moment the movement took place (ISO 8601). Use `occurred_at[gte]` and `occurred_at[lte]` together to bound a period. Greater than or equal to the given value.
+         */
+        'occurred_at[gte]'?: string;
+        /**
+         * Moment the movement took place (ISO 8601). Use `occurred_at[gte]` and `occurred_at[lte]` together to bound a period. Less than or equal to the given value.
+         */
+        'occurred_at[lte]'?: string;
+    };
+    url: '/companies/{company}/stock-movements';
+};
+
+export type PublicApiV1StockMovementsListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1StockMovementsListError = PublicApiV1StockMovementsListErrors[keyof PublicApiV1StockMovementsListErrors];
+
+export type PublicApiV1StockMovementsListResponses = {
+    200: PaginatedList & {
+        data?: Array<CompanyStockMovement>;
+    };
+};
+
+export type PublicApiV1StockMovementsListResponse = PublicApiV1StockMovementsListResponses[keyof PublicApiV1StockMovementsListResponses];
+
 export type PublicApiV1StripeAutoinvoicingAccountsListData = {
     body?: never;
     headers?: {
@@ -76056,6 +78599,10 @@ export type PublicApiV1GoodsReceiptsListData = {
          */
         'received_on[lt]'?: string;
         /**
+         * `true` returns only receipts with a rejected quantity on some line; `false` does not narrow the list. Any other value returns 400. Exact match on `has_rejections`.
+         */
+        has_rejections?: boolean;
+        /**
          * Sort order: `received_on`, `number` ascending, or with a `-` prefix for descending (default `-created`).
          */
         sort?: 'received_on' | '-received_on' | 'number' | '-number';
@@ -76085,7 +78632,7 @@ export type PublicApiV1GoodsReceiptsListErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced.
      */
     422: Error;
     /**
@@ -76152,7 +78699,7 @@ export type PublicApiV1GoodsReceiptsCreateErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -76305,6 +78852,10 @@ export type PublicApiV1IntegrationsEventsListData = {
          * Typed reason why the event was discarded, from the closed catalogue.
          */
         discard_reason?: 'event_not_normalizable' | 'duplicate_redelivery' | 'connected_account_missing' | 'connected_account_unknown' | 'spontaneous_payment_missing_id' | 'autoinvoicing_disabled' | 'unsupported_currency' | 'refund_without_items' | 'refund_autoinvoicing_disabled' | 'subscription_missing_invoice_id' | 'subscription_proration_review' | 'subscription_not_a_cycle' | 'subscription_trial_skipped' | 'subscription_autoinvoicing_disabled' | 'subscription_already_invoiced' | 'payout_missing_id' | 'payout_connected_account_missing' | 'payment_failed' | 'event_type_not_covered' | 'checkout_lines_retrieve_failed' | 'reversal_payment_not_found' | 'reversal_already_applied' | 'dispute_in_progress' | 'dispute_resolved' | 'test_mode_event' | 'order_event_not_covered' | 'store_not_found' | 'store_environment_test' | 'refund_before_order' | 'refund_reason_unmapped' | 'recurring_invoice_overlap' | 'series_date_clamped' | 'store_autoinvoicing_disabled' | 'vat_residual_out_of_tolerance' | 'simplified_absolute_limit_exceeded' | 'simplified_threshold_exceeded_without_recipient' | 'store_requires_tax_id' | 'order_line_amount_exceeds_column' | 'order_status_unknown' | 'refund_not_settled' | 'protected_customer_data_unavailable' | 'excluded_by_charge_rule' | 'handled_by_stripe_invoice' | 'stripe_authorization_required' | 'stripe_app_uninstalled' | 'refund_of_non_invoiced_charge' | 'stripe_invoice_without_amount' | 'deauthorization_not_applicable' | 'storefront_order_payment' | 'interposed_order_not_creatable';
+        /**
+         * Only the events of this store (the `id` of one of your stores); events without a store never match. A store of another company returns an empty page; a non-UUID value is 422.
+         */
+        store_id?: string;
         /**
          * Whether the event was parked with its content so it can be replayed.
          */
@@ -77484,6 +80035,10 @@ export type PublicApiV1DeliveryNotesPickingQueueListData = {
          * Sort order: `delivery_date`, `expected_delivery_date` ascending, or with a `-` prefix for descending (default `-created`).
          */
         sort?: 'delivery_date' | '-delivery_date' | 'expected_delivery_date' | '-expected_delivery_date';
+        /**
+         * Which delivery notes are queued: `open` (default, picking list open), `not_started` (physical status `pending`, no picking list, not cancelled) or `all` (both).
+         */
+        list_state?: 'open' | 'not_started' | 'all';
     };
     url: '/companies/{company}/delivery-notes/picking-queue';
 };
@@ -78229,7 +80784,7 @@ export type PublicApiV1PurchaseOrdersReceiptsListErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced.
      */
     422: Error;
     /**
@@ -78300,7 +80855,7 @@ export type PublicApiV1PurchaseOrdersReceiptsCreateErrors = {
      */
     409: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -78422,7 +80977,7 @@ export type PublicApiV1PurchaseReorderSuggestionsListErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced.
      */
     422: Error;
     /**
@@ -80546,9 +83101,9 @@ export type PublicApiV1TasksLinkedData = {
     };
     query: {
         /**
-         * Type of the Factuarea entity the tasks are linked to: `invoice`, `quote`, `proforma`, `delivery_note`, `purchase_invoice`, `recurring_invoice`, `contact`, `product` or `employee`.
+         * Type of the entity the tasks are linked to. The schema lists the accepted values: sales and purchase documents, ERP orders, receipts and transfers, contacts, products and employees.
          */
-        entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee';
+        entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
         /**
          * UUID of the entity. An entity that does not exist or belongs to another company returns an empty list, never an error.
          */
@@ -81814,7 +84369,7 @@ export type PublicApiV1PurchaseOrdersMarkAsSentErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -81949,7 +84504,7 @@ export type PublicApiV1WarehousesMarkAsDefaultErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -82758,7 +85313,7 @@ export type PublicApiV1GoodsReceiptsPostErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -83336,6 +85891,72 @@ export type PublicApiV1ProductsBaseUnitReplacementPreviewResponses = {
 
 export type PublicApiV1ProductsBaseUnitReplacementPreviewResponse = PublicApiV1ProductsBaseUnitReplacementPreviewResponses[keyof PublicApiV1ProductsBaseUnitReplacementPreviewResponses];
 
+export type PublicApiV1PurchaseOrdersPreviewImportData = {
+    body: ImportPurchaseOrdersV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-orders/import/preview';
+};
+
+export type PublicApiV1PurchaseOrdersPreviewImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseOrdersPreviewImportError = PublicApiV1PurchaseOrdersPreviewImportErrors[keyof PublicApiV1PurchaseOrdersPreviewImportErrors];
+
+export type PublicApiV1PurchaseOrdersPreviewImportResponses = {
+    /**
+     * `ErpImportPreviewV1Resource`
+     */
+    200: {
+        data: ErpImportPreview;
+    };
+};
+
+export type PublicApiV1PurchaseOrdersPreviewImportResponse = PublicApiV1PurchaseOrdersPreviewImportResponses[keyof PublicApiV1PurchaseOrdersPreviewImportResponses];
+
 export type PublicApiV1RecurringInvoicesPreviewData = {
     body?: never;
     headers?: {
@@ -83407,6 +86028,72 @@ export type PublicApiV1RecurringInvoicesPreviewResponses = {
 };
 
 export type PublicApiV1RecurringInvoicesPreviewResponse = PublicApiV1RecurringInvoicesPreviewResponses[keyof PublicApiV1RecurringInvoicesPreviewResponses];
+
+export type PublicApiV1SalesOrdersPreviewImportData = {
+    body: ImportSalesOrdersV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/import/preview';
+};
+
+export type PublicApiV1SalesOrdersPreviewImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersPreviewImportError = PublicApiV1SalesOrdersPreviewImportErrors[keyof PublicApiV1SalesOrdersPreviewImportErrors];
+
+export type PublicApiV1SalesOrdersPreviewImportResponses = {
+    /**
+     * `ErpImportPreviewV1Resource`
+     */
+    200: {
+        data: ErpImportPreview;
+    };
+};
+
+export type PublicApiV1SalesOrdersPreviewImportResponse = PublicApiV1SalesOrdersPreviewImportResponses[keyof PublicApiV1SalesOrdersPreviewImportResponses];
 
 export type PublicApiV1ProjectsTimeInvoicesPreviewData = {
     body: PreviewTaskTimeInvoiceV1Request;
@@ -83529,6 +86216,135 @@ export type PublicApiV1TaxReportsPreviewResponses = {
 };
 
 export type PublicApiV1TaxReportsPreviewResponse = PublicApiV1TaxReportsPreviewResponses[keyof PublicApiV1TaxReportsPreviewResponses];
+
+export type PublicApiV1WarehousesPreviewImportData = {
+    body: ImportWarehousesV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouses/import/preview';
+};
+
+export type PublicApiV1WarehousesPreviewImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehousesPreviewImportError = PublicApiV1WarehousesPreviewImportErrors[keyof PublicApiV1WarehousesPreviewImportErrors];
+
+export type PublicApiV1WarehousesPreviewImportResponses = {
+    200: {
+        data: ErpImportPreview;
+    };
+};
+
+export type PublicApiV1WarehousesPreviewImportResponse = PublicApiV1WarehousesPreviewImportResponses[keyof PublicApiV1WarehousesPreviewImportResponses];
+
+export type PublicApiV1WarehouseStockPreviewImportData = {
+    body: ImportWarehouseStockV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/warehouse-stock/import/preview';
+};
+
+export type PublicApiV1WarehouseStockPreviewImportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1WarehouseStockPreviewImportError = PublicApiV1WarehouseStockPreviewImportErrors[keyof PublicApiV1WarehouseStockPreviewImportErrors];
+
+export type PublicApiV1WarehouseStockPreviewImportResponses = {
+    /**
+     * `ErpImportPreviewV1Resource`
+     */
+    200: {
+        data: ErpImportPreview;
+    };
+};
+
+export type PublicApiV1WarehouseStockPreviewImportResponse = PublicApiV1WarehouseStockPreviewImportResponses[keyof PublicApiV1WarehouseStockPreviewImportResponses];
 
 export type PublicApiV1PriceListsItemsPurgeRetiredData = {
     body: PurgeRetiredPriceListItemRequest;
@@ -83996,7 +86812,7 @@ export type PublicApiV1StockTransfersReceiveErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -85117,7 +87933,7 @@ export type PublicApiV1PurchaseOrdersLinesDeleteErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -85188,7 +88004,7 @@ export type PublicApiV1PurchaseOrdersLinesUpdateErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -85259,7 +88075,7 @@ export type PublicApiV1SalesOrdersLinesDeleteErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -85330,7 +88146,7 @@ export type PublicApiV1SalesOrdersLinesUpdateErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -85401,7 +88217,7 @@ export type PublicApiV1StockTransfersLinesDeleteErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -88353,11 +91169,11 @@ export type PublicApiV1PurchaseScansReviewErrors = {
      */
     401: Error;
     /**
-     * The request is not allowed for this API key or its creator. Possible `error.code` values: `insufficient_scope` — the API key lacks the scope this operation requires; `forbidden_action` — the API key has the scope, but the user who created it cannot perform this action for the company.
+     * The request is not allowed for this API key or its creator. Possible `error.code` values: `insufficient_scope` — the API key lacks the scope this operation requires; the `purchase_orders:write` scope is also required when the request sends `purchase_order_id` (a value or `null`); `forbidden_action` — the API key has the scope, but the user who created it cannot perform this action for the company; `error.subcode` is `purchase_orders_edit_required` (linking a purchase order requires the `edit` capability for purchase orders); `module_upgrade_required` — the company plan does not include the purchase scanner; or purchase orders, when the request sends a `purchase_order_id` value.
      */
     403: Error;
     /**
-     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     * The company, the scan or the purchase order sent in the request does not exist for this API key. Possible `error.code` values: `purchase_scan_not_found` — the scan does not exist in the company; a scan of another company is indistinguishable from a missing one; `purchase_order_not_found` — `purchase_order_id` does not identify a purchase order available to this scan; a missing order and one of another company are indistinguishable; `profile_not_found` — the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
      */
     404: Error;
     /**
@@ -89538,7 +92354,7 @@ export type PublicApiV1PurchaseOrdersSendErrors = {
      */
     404: Error;
     /**
-     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, or a line amount does not fit the column ceiling of the purchase family. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The purchasing request cannot be processed: a field failed validation, the purchase order is no longer editable, the requested status transition is not allowed, the order is already billed or has posted goods receipts, a goods receipt declares more units than the line still has pending, an already posted receipt cannot be posted again, a receipt without lines is not a document, a line amount does not fit the column ceiling of the purchase family, a partially received purchase order is closed without a reason, or a goods receipt cannot be cancelled because its order was closed short or what it brought is already invoiced. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -89676,7 +92492,7 @@ export type PublicApiV1SalesOrdersSendErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -89743,7 +92559,7 @@ export type PublicApiV1StockTransfersSendErrors = {
      */
     404: Error;
     /**
-     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, or a reception declares more units than the line still has pending. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * The warehouse or stock transfer request cannot be processed: a field failed validation, another live warehouse or another active location of the same warehouse already uses that code, the warehouse still has active locations, the company has no default warehouse to resolve, locations admit a single level of hierarchy, the location still has active children, origin and destination warehouse are the same, the requested status transition is not allowed, the transfer was already dispatched or was never dispatched, a reception declares more units than the line still has pending, or the destination location of a received line belongs to another warehouse or is archived. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -95238,6 +98054,10 @@ export type PublicApiV1ProductsUpdateStockErrors = {
      */
     404: Error;
     /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
      * Validation failed. The `error.param` field identifies which input is invalid.
      */
     422: Error;
@@ -95305,7 +98125,7 @@ export type PublicApiV1SalesOrdersBuyerUpdateErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
@@ -95372,7 +98192,7 @@ export type PublicApiV1SalesOrdersShippingAddressUpdateErrors = {
      */
     404: Error;
     /**
-     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, or a line that has already been served cannot be removed. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     * The sales order request cannot be processed: a field failed validation, the requested status transition is not allowed, the order is no longer editable, a converted quantity is above what the line still has pending, the company has no live sales-order series to number the confirmation, a line that has already been served cannot be removed, or the generic buyer contact of a sales channel was given as the business contact. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */
     422: Error;
     /**
