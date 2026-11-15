@@ -112,6 +112,21 @@ function camel(segment) {
   );
 }
 
+// Palabras reservadas de JS/TS: un parámetro de ruta con ese nombre (p. ej. `{export}`)
+// no puede emitirse como identificador de argumento.
+const RESERVED_WORDS = new Set([
+  "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do",
+  "else", "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements",
+  "import", "in", "instanceof", "interface", "let", "new", "null", "package", "private", "protected",
+  "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof", "var",
+  "void", "while", "with", "yield", "await",
+]);
+
+function paramIdent(segment) {
+  const name = camel(segment);
+  return RESERVED_WORDS.has(name) ? `${name}Id` : name;
+}
+
 function pascal(name) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
@@ -356,11 +371,11 @@ if (ungrouped.length > 0) {
 // ---- Emit per-method TS source ----------------------------------------------
 
 function pathParamSignature(params) {
-  return params.map((p) => `${camel(p)}: string`);
+  return params.map((p) => `${paramIdent(p)}: string`);
 }
 
 function pathParamObject(params) {
-  return params.map((p) => `"${p}": ${camel(p)}`).join(", ");
+  return params.map((p) => `"${p}": ${paramIdent(p)}`).join(", ");
 }
 
 function methodSource(entry) {
@@ -426,7 +441,7 @@ function methodSource(entry) {
   const sig = [];
   const callPathParams = pp.length > 0;
   for (const p of pp) {
-    sig.push(`${camel(p)}: string`);
+    sig.push(`${paramIdent(p)}: string`);
   }
 
   const pathExpr = callPathParams
@@ -563,13 +578,17 @@ function classSource(prefix, node) {
   const nested = [];
   const childFields = [];
 
+  const methods = node.ops.map(methodSource).join("\n\n");
+  const methodNames = new Set([...methods.matchAll(/^ {2}(?:async )?(\w+)\(/gm)].map((m) => m[1]));
+
   for (const [childName, child] of node.children) {
     const emitted = classSource(`${prefix}${pascal(childName)}`, child);
     nested.push(...emitted.nested, emitted.source);
-    childFields.push({ name: camel(childName), className: emitted.className });
+    // Un subgrupo y una operación con el mismo nombre (p. ej. `issues.export` y
+    // `issues.export.download`) chocarían en la misma clase: el subgrupo cede el nombre.
+    const field = camel(childName);
+    childFields.push({ name: methodNames.has(field) ? `${field}Group` : field, className: emitted.className });
   }
-
-  const methods = node.ops.map(methodSource).join("\n\n");
 
   const lines = [];
   lines.push(`export class ${className} extends BaseResource {`);
@@ -622,9 +641,13 @@ for (const top of sortedTops) {
   // Imports that only some files need are added on demand, so unrelated
   // generated files stay byte-identical when a feature lands.
   const usesUnion = body.some((source) => source.includes("BinaryOrJsonResponse<"));
+  // Cualquier tipo `…Data`/`…Responses` que openapi-ts emitió (el nombre sale del operationId,
+  // con o sin el prefijo `public-api.v1.`).
   const generatedTypes = [
-    ...new Set(body.join("\n").match(/\bPublicApiV1\w+(?:Data|Responses)(?=\[)/g) ?? []),
-  ].sort();
+    ...new Set(body.join("\n").match(/\b[A-Z]\w*(?:Data|Responses)(?=\[)/g) ?? []),
+  ]
+    .filter((name) => typesSource.includes(`export type ${name} =`))
+    .sort();
   let fileHeader = header;
   if (usesSplitter) {
     fileHeader = fileHeader.replace(
