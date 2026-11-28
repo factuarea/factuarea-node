@@ -4,13 +4,94 @@
 //
 // Method names follow backend/docs/api/sdk-method-naming.md @ 1.1.0.
 
-import { BaseResource, type RequestConfig } from "../core/resource.js";
+import { BaseResource, splitQueryAndConfig, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
 
+
+/**
+ * A group of operations that is also callable: the listing and the group share
+ * their name, so `parent.name(...)` runs the listing and `parent.name.method(...)`
+ * the group's methods. Methods and namespaces of the group are bound to it.
+ */
+function callableGroup<G extends BaseResource, C extends { invoke(...args: never[]): unknown }>(
+  group: G,
+  caller: C,
+): G & C["invoke"] {
+  const callable = ((...args: unknown[]): unknown =>
+    (caller.invoke as (...args: unknown[]) => unknown).apply(caller, args)) as unknown as G & C["invoke"];
+  const names = new Set<string>(Object.keys(group));
+  for (
+    let proto = Object.getPrototypeOf(group) as object | null;
+    proto && proto !== BaseResource.prototype;
+    proto = Object.getPrototypeOf(proto) as object | null
+  ) {
+    for (const name of Object.getOwnPropertyNames(proto)) names.add(name);
+  }
+  names.delete("constructor");
+  const members = group as unknown as Record<string, unknown>;
+  for (const name of names) {
+    const member = members[name];
+    if (typeof member === "function") {
+      Object.defineProperty(callable, name, { value: member.bind(group), enumerable: true, configurable: true });
+    } else if (member instanceof BaseResource) {
+      Object.defineProperty(callable, name, { value: member, enumerable: true, configurable: true });
+    }
+  }
+  return callable;
+}
+
+export class PurchaseInvoicesExpenseCategoriesResource extends BaseResource {
+  /** Archive an expense category */
+  async archive(company: string, expenseCategory: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories/{expense_category}/archive", { "company": company, "expense_category": expenseCategory });
+    return this._send<PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses[200]>("POST", path, undefined, config);
+  }
+
+  /** Create an expense category */
+  async create(company: string, body?: PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses[201]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories", { "company": company });
+    return this._send<PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses[201]>("POST", path, body, config);
+  }
+
+  /** Restore an expense category */
+  async restore(company: string, expenseCategory: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories/{expense_category}/restore", { "company": company, "expense_category": expenseCategory });
+    return this._send<PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses[200]>("POST", path, undefined, config);
+  }
+
+  /** Rename an expense category */
+  async update(company: string, expenseCategory: string, body?: PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories/{expense_category}", { "company": company, "expense_category": expenseCategory });
+    return this._send<PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses[200]>("PATCH", path, body, config);
+  }
+}
+
+export class PurchaseInvoicesExpenseCategoriesCall extends BaseResource {
+  /** List expense categories */
+  invoke(company: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>;
+  invoke(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>;
+  async invoke(company: string, paramsOrConfig?: Record<string, unknown> | RequestConfig, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories", { "company": company });
+    const args = splitQueryAndConfig(paramsOrConfig, config);
+    return this._get<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>(path, args.params, args.config);
+  }
+}
+
+/**
+ * `expenseCategories(...)` runs the operation public-api.v1.purchase_invoices.expense_categories, and the methods of the group of the same name hang from the same member.
+ */
+export type PurchaseInvoicesExpenseCategories = PurchaseInvoicesExpenseCategoriesResource & PurchaseInvoicesExpenseCategoriesCall["invoke"];
 
 export class PurchaseInvoicesResource extends BaseResource {
+  readonly expenseCategories: PurchaseInvoicesExpenseCategories;
+
+  constructor(client: HttpClient) {
+    super(client);
+    this.expenseCategories = callableGroup(new PurchaseInvoicesExpenseCategoriesResource(client), new PurchaseInvoicesExpenseCategoriesCall(client));
+  }
+
   /** Attach a file to an expense */
   async attachFile(company: string, purchaseInvoice: string, formData: FormData, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesAttachFileResponses[200]> {
     const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/attach-file", { "company": company, "purchase_invoice": purchaseInvoice });
@@ -90,12 +171,6 @@ export class PurchaseInvoicesResource extends BaseResource {
   async stats(company: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesStatsResponses[200]> {
     const path = this.buildPath("/companies/{company}/purchase-invoices/stats", { "company": company });
     return this._get<PublicApiV1PurchaseInvoicesStatsResponses[200]>(path, undefined, config);
-  }
-
-  /** List expense categories */
-  async expenseCategories(company: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]> {
-    const path = this.buildPath("/companies/{company}/purchase-invoices/expense-categories", { "company": company });
-    return this._get<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>(path, undefined, config);
   }
 
   /** List overdue expenses */

@@ -5,14 +5,46 @@
 // the spec-guided `Idempotency-Key` opt-in for non-POST mutations (D6), and the
 // `(…, config?)` overload of operations that later gained their first query.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
+import type { HttpClient } from "../src/core/http-client.js";
+import { PurchaseInvoicesResource } from "../src/resources/purchaseInvoices.js";
 
 const scriptPath = fileURLToPath(new URL("../scripts/build-resources.mjs", import.meta.url));
+const repoDir = fileURLToPath(new URL("..", import.meta.url));
 const scratchDirs: string[] = [];
+
+/**
+ * Type-checks `files` the way the project does (strict, ES2022) and returns one
+ * line per diagnostic. Generated wrappers import `../core/…`, so a scratch run
+ * links the repo's `src/core` next to its `resources` directory first.
+ */
+function typeErrors(files: string[]): string[] {
+  const { options } = ts.convertCompilerOptionsFromJson(
+    {
+      target: "ES2022",
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      lib: ["ES2022", "DOM"],
+      types: ["node"],
+      typeRoots: [join(repoDir, "node_modules", "@types")],
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      noImplicitOverride: true,
+      skipLibCheck: true,
+      noEmit: true,
+    },
+    repoDir
+  );
+  const program = ts.createProgram(files, options);
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map((d) => `${d.file ? d.file.fileName : "(global)"} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`);
+}
 
 function scratchDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "build-resources-test-"));
@@ -715,7 +747,215 @@ describe("build-resources.mjs --spec/--out", () => {
       'async bulkPdf(body?: PublicApiV1WidgetsBulkPdfData["body"], config?: RequestConfig): Promise<BinaryResponse> {'
     );
   });
+
+  // A listing and a group can share a name (`purchase_invoices.expense_categories`
+  // lists, `purchase_invoices.expense_categories.create` belongs to the group):
+  // the parent class used to declare both a field and a method called the same,
+  // which does not compile (TS2300). The member is one callable that also
+  // carries the group's methods, so the listing keeps working for whoever
+  // already called it.
+  it("emits a listing that shares its name with a group as a callable group, with no duplicate member", () => {
+    const dir = scratchDir();
+    const outDir = join(dir, "resources");
+    const company = { name: "company", in: "path", required: true, schema: { type: "string" } };
+    const json = { "200": { content: { "application/json": {} } } };
+    const specPath = writeSpec(dir, {
+      openapi: "3.1.0",
+      paths: {
+        "/companies/{company}/widgets/categories": {
+          get: {
+            operationId: "public-api.v1.widgets.categories",
+            "x-speakeasy-group": "widgets",
+            summary: "List categories",
+            parameters: [company, { name: "status", in: "query", schema: { type: "string" } }],
+            responses: json,
+          },
+          post: {
+            operationId: "public-api.v1.widgets.categories.create",
+            "x-speakeasy-group": "widgets.categories",
+            parameters: [company],
+            requestBody: { content: { "application/json": {} } },
+            responses: { "201": { content: { "application/json": {} } } },
+          },
+        },
+        "/companies/{company}/widgets": {
+          get: { operationId: "public-api.v1.widgets.list", "x-speakeasy-group": "widgets", parameters: [company], responses: json },
+        },
+        "/companies/{company}/gadgets": {
+          get: { operationId: "public-api.v1.gadgets.list", "x-speakeasy-group": "gadgets", parameters: [company], responses: json },
+        },
+      },
+    });
+
+    expect(run(specPath, outDir).status).toBe(0);
+    const source = readFileSync(join(outDir, "widgets.ts"), "utf8");
+    expect(source).toContain("export class WidgetsCategoriesResource extends BaseResource {");
+    expect(source).toContain("export class WidgetsCategoriesCall extends BaseResource {");
+    expect(source).toContain(
+      "  /** List categories */\n  async invoke(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<unknown> {"
+    );
+    expect(source).toContain('export type WidgetsCategories = WidgetsCategoriesResource & WidgetsCategoriesCall["invoke"];');
+    expect(source).toContain("  readonly categories: WidgetsCategories;");
+    expect(source).toContain(
+      "this.categories = callableGroup(new WidgetsCategoriesResource(client), new WidgetsCategoriesCall(client));"
+    );
+    expect(source).toContain("function callableGroup");
+    // Neither the field of the plain group nor the listing as a method of the parent.
+    expect(source).not.toContain("readonly categories: WidgetsCategoriesResource;");
+    expect(source).not.toMatch(/^ {2}async categories\(/m);
+    // The helper only lands in the files that need it.
+    expect(readFileSync(join(outDir, "gadgets.ts"), "utf8")).not.toContain("callableGroup");
+
+    // The output compiles, and both uses of the member type-check.
+    symlinkSync(join(repoDir, "src", "core"), join(dir, "core"), "dir");
+    const usePath = join(dir, "use.ts");
+    writeFileSync(
+      usePath,
+      [
+        'import type { WidgetsResource } from "./resources/widgets.js";',
+        "declare const widgets: WidgetsResource;",
+        'export const listing: Promise<unknown> = widgets.categories("company-1", { status: "archived" });',
+        'export const created: Promise<unknown> = widgets.categories.create("company-1", { name: "Software" });',
+        'export const plain: Promise<unknown> = widgets.list("company-1");',
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+    expect(typeErrors([join(outDir, "widgets.ts"), usePath])).toEqual([]);
+  }, 60_000);
+
+  it("keeps the (…, config?) call shape of a listed legacy GET that is also a group", () => {
+    const dir = scratchDir();
+    const outDir = join(dir, "resources");
+    const company = { name: "company", in: "path", required: true, schema: { type: "string" } };
+    const specPath = writeSpec(dir, {
+      openapi: "3.1.0",
+      paths: {
+        "/companies/{company}/purchase-invoices/expense-categories": {
+          get: {
+            operationId: "public-api.v1.purchase_invoices.expense_categories",
+            "x-speakeasy-group": "purchaseInvoices",
+            parameters: [company, { name: "status", in: "query", schema: { type: "string" } }],
+            responses: { "200": { content: { "application/json": {} } } },
+          },
+          post: {
+            operationId: "public-api.v1.purchase_invoices.expense_categories.create",
+            "x-speakeasy-group": "purchaseInvoices.expenseCategories",
+            parameters: [company],
+            requestBody: { content: { "application/json": {} } },
+            responses: { "201": { content: { "application/json": {} } } },
+          },
+        },
+      },
+    });
+
+    expect(run(specPath, outDir).status).toBe(0);
+    const source = readFileSync(join(outDir, "purchaseInvoices.ts"), "utf8");
+    expect(source).toContain("  invoke(company: string, config?: RequestConfig): Promise<unknown>;");
+    expect(source).toContain(
+      "  invoke(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<unknown>;"
+    );
+    expect(source).toContain("const args = splitQueryAndConfig(paramsOrConfig, config);");
+    expect(source).toContain("import { BaseResource, splitQueryAndConfig, type RequestConfig }");
+
+    symlinkSync(join(repoDir, "src", "core"), join(dir, "core"), "dir");
+    const usePath = join(dir, "use.ts");
+    writeFileSync(
+      usePath,
+      [
+        'import type { PurchaseInvoicesResource } from "./resources/purchaseInvoices.js";',
+        "declare const purchaseInvoices: PurchaseInvoicesResource;",
+        'export const bare: Promise<unknown> = purchaseInvoices.expenseCategories("company-1");',
+        'export const legacy: Promise<unknown> = purchaseInvoices.expenseCategories("company-1", { timeout: 5 });',
+        'export const query: Promise<unknown> = purchaseInvoices.expenseCategories("company-1", { status: "all" }, { timeout: 5 });',
+        'export const created: Promise<unknown> = purchaseInvoices.expenseCategories.create("company-1", { name: "Software" });',
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+    expect(typeErrors([join(outDir, "purchaseInvoices.ts"), usePath])).toEqual([]);
+  }, 60_000);
+
+  it("returns the VAT register export (xlsx or csv) as a BinaryResponse and leaves other spreadsheet exports alone", () => {
+    const dir = scratchDir();
+    const outDir = join(dir, "resources");
+    const company = { name: "company", in: "path", required: true, schema: { type: "string" } };
+    const book = { name: "book", in: "path", required: true, schema: { type: "string" } };
+    const spreadsheet = {
+      "200": {
+        content: {
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+          "text/csv": {},
+        },
+      },
+    };
+    const specPath = writeSpec(dir, {
+      openapi: "3.1.0",
+      paths: {
+        "/companies/{company}/vat-registers/{book}/export": {
+          post: {
+            operationId: "public-api.v1.vat_registers.export",
+            "x-speakeasy-group": "vatRegisters",
+            parameters: [company, book],
+            requestBody: { content: { "application/json": {} } },
+            responses: spreadsheet,
+          },
+        },
+        "/companies/{company}/widgets/export": {
+          post: {
+            operationId: "public-api.v1.widgets.export",
+            "x-speakeasy-group": "widgets",
+            parameters: [company],
+            requestBody: { content: { "application/json": {} } },
+            responses: spreadsheet,
+          },
+        },
+      },
+    });
+
+    expect(run(specPath, outDir).status).toBe(0);
+    const registers = readFileSync(join(outDir, "vatRegisters.ts"), "utf8");
+    expect(registers).toContain(
+      "async export(company: string, book: string, body?: unknown, config?: RequestConfig): Promise<BinaryResponse> {"
+    );
+    expect(registers).toContain('return this._binary(path, "POST", undefined, body, config);');
+    expect(readFileSync(join(outDir, "widgets.ts"), "utf8")).toContain(
+      "async export(company: string, body?: unknown, config?: RequestConfig): Promise<unknown> {"
+    );
+  });
 });
+
+/** Names declared more than once in a class of a generated file, overload signatures excepted. */
+function duplicateMembers(source: string): string[] {
+  const found: string[] = [];
+  let className = "";
+  let members = new Map<string, string[]>();
+  for (const line of source.split("\n")) {
+    const start = line.match(/^export class (\w+) /);
+    if (start) {
+      className = start[1] ?? "";
+      members = new Map();
+      continue;
+    }
+    if (line === "}" && className) {
+      for (const [name, kinds] of members) {
+        const fields = kinds.filter((kind) => kind === "field").length;
+        const implementations = kinds.filter((kind) => kind === "impl").length;
+        if (fields > 1 || implementations > 1 || (fields === 1 && kinds.length > 1)) found.push(`${className}.${name}`);
+      }
+      className = "";
+      continue;
+    }
+    if (!className) continue;
+    const field = line.match(/^ {2}readonly (\w+): /);
+    const method = line.match(/^ {2}(async )?(\w+)\(/);
+    if (field?.[1]) members.set(field[1], [...(members.get(field[1]) ?? []), "field"]);
+    else if (method?.[2] && method[2] !== "constructor") {
+      members.set(method[2], [...(members.get(method[2]) ?? []), method[1] ? "impl" : "overload"]);
+    }
+  }
+  return found;
+}
 
 // The committed resources are the generator's output for the committed spec, and
 // the document-template operations are there, on the company axis, under the
@@ -764,5 +1004,74 @@ describe("committed resources", () => {
   it("FACe submission and cancellation never retry", () => {
     expect(read("faceSubmissions.ts")).toMatch(/_send<[^\n]+>\("POST", path, body, config, \{ noRetry: true \}\)/);
     expect(read("invoices.ts")).toMatch(/_send<[^\n]+>\("POST", path, body, config, \{ noRetry: true \}\)/);
+  });
+
+  it("no generated class declares a member twice", () => {
+    const duplicated = readdirSync(join(repoRoot, "src", "resources")).flatMap((file) =>
+      duplicateMembers(read(file)).map((member) => `${file}: ${member}`)
+    );
+    expect(duplicated).toEqual([]);
+  });
+
+  it("purchaseInvoices.expenseCategories is the listing and also the group of the category operations", () => {
+    const source = read("purchaseInvoices.ts");
+    // The listing keeps the shape it had before it gained `status` (`(company, config?)`) next to the new one.
+    expect(source).toContain(
+      "  invoke(company: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>;"
+    );
+    expect(source).toContain(
+      "  invoke(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[200]>;"
+    );
+    expect(source).toContain(
+      'export type PurchaseInvoicesExpenseCategories = PurchaseInvoicesExpenseCategoriesResource & PurchaseInvoicesExpenseCategoriesCall["invoke"];'
+    );
+    expect(source).toContain("  readonly expenseCategories: PurchaseInvoicesExpenseCategories;");
+    expect(source).not.toMatch(/^ {2}async expenseCategories\(/m);
+    for (const action of ["create", "update", "archive", "restore"]) {
+      expect(source).toMatch(new RegExp(`^ {2}async ${action}\\(company: string`, "m"));
+    }
+  });
+
+  it("purchaseInvoices.expenseCategories lists as before and carries the methods of the group", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    const client = {
+      request: async (options: Record<string, unknown>) => {
+        requests.push(options);
+        return { data: { data: [] } };
+      },
+    } as unknown as HttpClient;
+    const company = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8a01";
+    const base = `/companies/${company}/purchase-invoices/expense-categories`;
+    const { expenseCategories } = new PurchaseInvoicesResource(client);
+
+    expect(typeof expenseCategories).toBe("function");
+    await expenseCategories(company);
+    await expenseCategories(company, { status: "archived" });
+    // A call that already passed its request options second keeps working.
+    await expenseCategories(company, { timeout: 5 });
+    await expenseCategories(company, { status: "all" }, { timeout: 7 });
+    await expenseCategories.create(company, { name: "Software" });
+    await expenseCategories.update(company, "cat-1", { name: "Hardware" });
+    await expenseCategories.archive(company, "cat-1");
+    await expenseCategories.restore(company, "cat-1");
+
+    expect(requests.map((r) => [r.method, r.path, r.query, r.timeout, r.body])).toEqual([
+      ["GET", base, undefined, undefined, undefined],
+      ["GET", base, { status: "archived" }, undefined, undefined],
+      ["GET", base, undefined, 5, undefined],
+      ["GET", base, { status: "all" }, 7, undefined],
+      ["POST", base, undefined, undefined, { name: "Software" }],
+      ["PATCH", `${base}/cat-1`, undefined, undefined, { name: "Hardware" }],
+      ["POST", `${base}/cat-1/archive`, undefined, undefined, undefined],
+      ["POST", `${base}/cat-1/restore`, undefined, undefined, undefined],
+    ]);
+  });
+
+  it("vatRegisters.export returns the file as a BinaryResponse", () => {
+    const source = read("vatRegisters.ts");
+    expect(source).toMatch(
+      /async export\(company: string, book: string, body\?: PublicApiV1VatRegistersExportData\["body"\], config\?: RequestConfig\): Promise<BinaryResponse> \{/
+    );
+    expect(source).toContain('return this._binary(path, "POST", undefined, body, config);');
   });
 });
