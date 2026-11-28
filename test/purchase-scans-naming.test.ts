@@ -7,7 +7,6 @@
 import { describe, expect, it } from "vitest";
 import { PurchaseScansResource } from "../src/resources/purchaseScans.js";
 import { PurchaseScanEmailsResource } from "../src/resources/purchaseScanEmails.js";
-import { PurchaseInvoicesResource } from "../src/resources/purchaseInvoices.js";
 import { testClient } from "./helpers.js";
 
 /** The 11 `public-api.v1.purchase_scans.*` operations, in the order frozen by contract.md. */
@@ -42,9 +41,12 @@ describe("purchase scanner SDK naming (sdk-method-naming.md @ 1.1.0)", () => {
     expect(methods).toEqual(["list"]);
   });
 
-  it("PurchaseInvoicesResource exposes expenseCategories", () => {
-    const methods = publicMethodNames(PurchaseInvoicesResource.prototype);
-    expect(methods).toContain("expenseCategories");
+  it("PurchaseInvoicesResource exposes expenseCategories, a listing that is also a group", () => {
+    // One callable member of the instance, not a method of the prototype: the
+    // listing and the group of category operations share the name (§2.1).
+    const { expenseCategories } = testClient().purchaseInvoices;
+    expect(typeof expenseCategories).toBe("function");
+    expect(typeof expenseCategories.create).toBe("function");
   });
 
   it("a client exposes purchaseScans and purchaseScanEmails namespaces", () => {

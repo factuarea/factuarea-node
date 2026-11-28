@@ -102,7 +102,7 @@ The SDK pins the [`Factuarea-Version`](https://docs.factuarea.com/guides/version
 
 Use `factuarea.contacts` for customer, supplier and lead identities. A contact can hold multiple roles, so creating a supplier relationship does not require duplicating an existing customer's identity. Sales documents still name their reference `client_id`, and purchases use `supplier_id`; both accept the canonical contact UUID with the corresponding active role.
 
-Operations follow the [SDK method-naming contract](https://docs.factuarea.com). Other resources include `account`, `companies`, `managedAccounts`, `products`, `packs`, `promotions`, `invoices`, `quotes`, `proformas`, `deliveryNotes`, `purchaseInvoices`, `purchaseScans`, `purchaseScanEmails`, `recurringInvoices`, `series`, `taxes`, `taxReports`, `verifactu`, `events`, `eventCatalog`, `webhookEndpoints`, `projects`, `tasks`, `taskLabels`, `taskTimers`, `users`, `notifications`, `agenda`, `pdfTemplates`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfArtifacts`, `faceSubmissions` and `transportDocuments`. Nested groups are available too, such as `factuarea.products.gallery.upload(...)`.
+Operations follow the [SDK method-naming contract](https://docs.factuarea.com). Other resources include `account`, `companies`, `managedAccounts`, `products`, `packs`, `promotions`, `invoices`, `quotes`, `proformas`, `deliveryNotes`, `purchaseInvoices`, `purchaseScans`, `purchaseScanEmails`, `fixedAssets`, `recurringInvoices`, `series`, `taxes`, `taxReports`, `vatRegisters`, `verifactu`, `events`, `eventCatalog`, `webhookEndpoints`, `projects`, `tasks`, `taskLabels`, `taskTimers`, `users`, `notifications`, `agenda`, `pdfTemplates`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfArtifacts`, `faceSubmissions` and `transportDocuments`. Nested groups are available too, such as `factuarea.products.gallery.upload(...)`.
 
 ### Contacts
 
@@ -233,7 +233,7 @@ await writeFile("original.pdf", original.toBuffer());
 
 An upload accepts up to 20 PDF/JPEG/PNG originals (20 MiB each, 100 MiB total). A partial rejection still returns `202`; if all files are rejected, `ValidationError.data` retains the batch result. Preserve the same idempotency key and file order when retrying that batch.
 
-Use `purchaseInvoices.expenseCategories(company)` to discover company category IDs for the review field `expense_category`; category names are not accepted as identifiers.
+Use `purchaseInvoices.expenseCategories(company)` to discover company category IDs for the review field `expense_category`; category names are not accepted as identifiers. The list shows the active categories by default; pass `{ status: "archived" }` or `{ status: "all" }` to see the archived ones. Categories are created, renamed, archived and restored with `purchaseInvoices.expenseCategories.create`, `update`, `archive` and `restore` (scope `purchase_invoices:write`). A name cannot repeat another category of the company, ignoring case and counting the archived ones, and an archived category cannot be assigned to an expense.
 
 Only edit when `can_save_review` is true. `review(company, id, { expected_version, fields, lines })` accepts partial field patches (`{ value: "..." }`), explicit `null` to clear, and line operations `update`, `add` (without `line_id`) or `remove`. Omitted values remain unchanged. Use the new returned version for the next mutation; a stale version returns `409`. On conversion failure, `ValidationError.fields` exposes the review fields that need correction.
 
@@ -410,6 +410,8 @@ xml.toBuffer();      // Node Buffer
 xml.toBlob();        // Blob (type preserved)
 xml.body;            // raw ArrayBuffer
 ```
+
+The VAT registers file, `vatRegisters.export(company, book, { year, file_format })`, is one of them: an `xlsx` workbook or a CSV, and `contentType` tells which.
 
 Endpoints that can answer with bytes, a JSON status document or no body (`invoices.pdf`, `quotes.pdf`, `proformas.pdf`, `deliveryNotes.pdf`, `pdfArtifacts.download`, `pdfTemplates.assetGet`) return a `BinaryOrJsonResponse`. Narrow on `kind` before touching the result:
 

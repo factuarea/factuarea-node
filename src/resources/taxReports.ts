@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1TaxReportsFindByPeriodData, PublicApiV1TaxReportsFindByPeriodResponses, PublicApiV1TaxReportsGenerate130Data, PublicApiV1TaxReportsGenerate130Responses, PublicApiV1TaxReportsGenerate303Data, PublicApiV1TaxReportsGenerate303Responses, PublicApiV1TaxReportsGenerate347Data, PublicApiV1TaxReportsGenerate347Responses, PublicApiV1TaxReportsPreviewData, PublicApiV1TaxReportsPreviewResponses, PublicApiV1TaxReportsStatsResponses } from "../generated/types.gen.js";
+import type { PublicApiV1TaxReportsFilingsResponses, PublicApiV1TaxReportsFindByPeriodData, PublicApiV1TaxReportsFindByPeriodResponses, PublicApiV1TaxReportsGenerate130Data, PublicApiV1TaxReportsGenerate130Responses, PublicApiV1TaxReportsGenerate303Data, PublicApiV1TaxReportsGenerate303Responses, PublicApiV1TaxReportsGenerate347Data, PublicApiV1TaxReportsGenerate347Responses, PublicApiV1TaxReportsMarkFiledData, PublicApiV1TaxReportsMarkFiledResponses, PublicApiV1TaxReportsPreviewData, PublicApiV1TaxReportsPreviewResponses, PublicApiV1TaxReportsReopenFiledData, PublicApiV1TaxReportsStatsResponses } from "../generated/types.gen.js";
 
 
 export class TaxReportsResource extends BaseResource {
@@ -53,15 +53,33 @@ export class TaxReportsResource extends BaseResource {
     return this._get<PublicApiV1TaxReportsStatsResponses[200]>(path, undefined, config);
   }
 
+  /** List the filing marks of the Modelo 130 */
+  async filings(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1TaxReportsFilingsResponses[200]> {
+    const path = this.buildPath("/companies/{company}/tax-reports/filings", { "company": company });
+    return this._get<PublicApiV1TaxReportsFilingsResponses[200]>(path, params, config);
+  }
+
   /** List tax report history */
   async history(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
     const path = this.buildPath("/companies/{company}/tax-reports/history", { "company": company });
     return this._paginate<unknown>(path, params, "starting_after", config);
   }
 
+  /** Mark a Modelo 130 quarter as filed */
+  async markFiled(company: string, body?: PublicApiV1TaxReportsMarkFiledData["body"], config?: RequestConfig): Promise<PublicApiV1TaxReportsMarkFiledResponses[201]> {
+    const path = this.buildPath("/companies/{company}/tax-reports/130/filing", { "company": company });
+    return this._send<PublicApiV1TaxReportsMarkFiledResponses[201]>("POST", path, body, config);
+  }
+
   /** Preview a tax report */
   async preview(company: string, body?: PublicApiV1TaxReportsPreviewData["body"], config?: RequestConfig): Promise<PublicApiV1TaxReportsPreviewResponses[200]> {
     const path = this.buildPath("/companies/{company}/tax-reports/preview", { "company": company });
     return this._send<PublicApiV1TaxReportsPreviewResponses[200]>("POST", path, body, config);
+  }
+
+  /** Reopen a filed Modelo 130 quarter */
+  async reopenFiled(company: string, body?: PublicApiV1TaxReportsReopenFiledData["body"], config?: RequestConfig): Promise<unknown> {
+    const path = this.buildPath("/companies/{company}/tax-reports/130/filing/reopen", { "company": company });
+    return this._send<unknown>("POST", path, body, config);
   }
 }

@@ -23,6 +23,7 @@ import { EmployeesResource } from "./employees.js";
 import { EventCatalogResource } from "./eventCatalog.js";
 import { EventsResource } from "./events.js";
 import { FaceSubmissionsResource } from "./faceSubmissions.js";
+import { FixedAssetsResource } from "./fixedAssets.js";
 import { GestoriaResource } from "./gestoria.js";
 import { GestoriaSeatOfferRedemptionsResource } from "./gestoriaSeatOfferRedemptions.js";
 import { HolidaysResource } from "./holidays.js";
@@ -66,6 +67,7 @@ import { TimeEntriesResource } from "./timeEntries.js";
 import { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 import { TransportDocumentsResource } from "./transportDocuments.js";
 import { UsersResource } from "./users.js";
+import { VatRegistersResource } from "./vatRegisters.js";
 import { VerifactuResource } from "./verifactu.js";
 import { WebhookEndpointsResource } from "./webhookEndpoints.js";
 import { WoocommerceResource } from "./woocommerce.js";
@@ -93,6 +95,7 @@ export { EmployeesResource } from "./employees.js";
 export { EventCatalogResource } from "./eventCatalog.js";
 export { EventsResource } from "./events.js";
 export { FaceSubmissionsResource } from "./faceSubmissions.js";
+export { FixedAssetsResource } from "./fixedAssets.js";
 export { GestoriaResource } from "./gestoria.js";
 export { GestoriaSeatOfferRedemptionsResource } from "./gestoriaSeatOfferRedemptions.js";
 export { HolidaysResource } from "./holidays.js";
@@ -136,6 +139,7 @@ export { TimeEntriesResource } from "./timeEntries.js";
 export { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 export { TransportDocumentsResource } from "./transportDocuments.js";
 export { UsersResource } from "./users.js";
+export { VatRegistersResource } from "./vatRegisters.js";
 export { VerifactuResource } from "./verifactu.js";
 export { WebhookEndpointsResource } from "./webhookEndpoints.js";
 export { WoocommerceResource } from "./woocommerce.js";
@@ -164,6 +168,7 @@ export interface ResourceNamespaces {
   eventCatalog: EventCatalogResource;
   events: EventsResource;
   faceSubmissions: FaceSubmissionsResource;
+  fixedAssets: FixedAssetsResource;
   gestoria: GestoriaResource;
   gestoriaSeatOfferRedemptions: GestoriaSeatOfferRedemptionsResource;
   holidays: HolidaysResource;
@@ -207,6 +212,7 @@ export interface ResourceNamespaces {
   timeTrackingSettings: TimeTrackingSettingsResource;
   transportDocuments: TransportDocumentsResource;
   users: UsersResource;
+  vatRegisters: VatRegistersResource;
   verifactu: VerifactuResource;
   webhookEndpoints: WebhookEndpointsResource;
   woocommerce: WoocommerceResource;
@@ -237,6 +243,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     eventCatalog: new EventCatalogResource(client),
     events: new EventsResource(client),
     faceSubmissions: new FaceSubmissionsResource(client),
+    fixedAssets: new FixedAssetsResource(client),
     gestoria: new GestoriaResource(client),
     gestoriaSeatOfferRedemptions: new GestoriaSeatOfferRedemptionsResource(client),
     holidays: new HolidaysResource(client),
@@ -280,6 +287,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     timeTrackingSettings: new TimeTrackingSettingsResource(client),
     transportDocuments: new TransportDocumentsResource(client),
     users: new UsersResource(client),
+    vatRegisters: new VatRegistersResource(client),
     verifactu: new VerifactuResource(client),
     webhookEndpoints: new WebhookEndpointsResource(client),
     woocommerce: new WoocommerceResource(client),

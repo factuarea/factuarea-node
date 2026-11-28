@@ -113,12 +113,12 @@ writes it pretty-printed (`scripts/spec-sync.mjs apply`) and a hand pin may copy
 the export byte for byte (`cp`): the sync compares canonically, so neither form
 reads as a change. Currently pinned:
 
-| Export                                                               | SHA256                                                             |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| charge-rule exemption cause and rectification chain (736 operations) | `0a53e3e56a8dfefda252225e23edc26e9a9bf10f38a4c3b008afa24d6a5dd967` |
+| Export                                                                                          | SHA256                                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| expense categories, investment goods, Modelo 130 filing mark and VAT registers (751 operations) | `42b1c9c815400456801fe957a8b571118b7bce62d33a37398e95cbc6faa84e1a` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`daf71e0a3d18766f300f6f04d15f8ebdddbd98d23e8ba93c5eb01cdd988dcc78`.
+`aba3af7b83046499eeb7008c3392bdd9904538428d9dc434eada1e9768c8d698`.
 
 Check it with `sha256sum spec/openapi.json`. To pin a newer export by hand:
 

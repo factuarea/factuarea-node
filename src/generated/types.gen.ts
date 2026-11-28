@@ -4339,6 +4339,10 @@ export type ChargeRule = {
      */
     exemption_reason: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'N1' | 'N2' | null;
     /**
+     * Whether the rule also applies to the invoices Stripe creates for subscriptions (sign-up, renewal, plan change and usage threshold charge). `false` by default: a rule left at `false` is never evaluated on a subscription invoice. It is valid with both outcomes.
+     */
+    applies_to_subscriptions: boolean;
+    /**
      * When the rule was created (ISO 8601).
      */
     created_at: string;
@@ -4365,6 +4369,10 @@ export type ChargeRuleRequest = {
      * Reason for the exemption or non-subjection of the invoice lines this rule produces: one of `E1`, `E2`, `E3`, `E4`, `E5`, `E6`, `N1` or `N2`. Optional, and accepted only with `outcome` `invoice` and `vat_rate` 0: with any other VAT rate, without `vat_rate`, with `do_not_invoice` or with a value outside that list the request is rejected with 422 `charge_rule_invalid`, with `error.param` = `exemption_reason`. Omitted or `null` means no reason: the lines are invoiced at 0 % without an exemption cause. `PUT` replaces the whole rule, so omitting `exemption_reason` there clears the reason stored.
      */
     exemption_reason?: string | null;
+    /**
+     * Whether the rule also applies to the invoices Stripe creates for subscriptions (sign-up, renewal, plan change and usage threshold charge): for those it is matched against the metadata of the invoice and of its subscription and against the texts of its lines. Optional, `false` by default: a rule left at `false` is never evaluated on a subscription invoice. Valid with both outcomes, `invoice` and `do_not_invoice`. `PUT` replaces the whole rule, so omitting `applies_to_subscriptions` there sets it back to `false` even if it was `true`. A value that is not a boolean is rejected with 422 `invalid_param_value`, with `error.param` = `applies_to_subscriptions`.
+     */
+    applies_to_subscriptions?: boolean | null;
 };
 
 /**
@@ -4998,6 +5006,22 @@ export type ConnectedAccount = {
      * Whether each invoice auto-created from this account is emailed to the address that comes with the Stripe charge (the person who paid). A charge without an email sends nothing. Defaults to `false`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
      */
     email_invoice_to_payer: boolean;
+    /**
+     * UUID v7 of the document series used to number the simplified invoices (`F2`) that auto-invoicing creates from this account, or `null` when none is configured (the default): they are then numbered in the company default series for simplified invoices. It is always a series of simplified invoices (`invoice_kind` `simplified`) of your company; complete invoices use `series_id`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`; `null` goes back to the default.
+     */
+    simplified_series_id: string | null;
+    /**
+     * Language of the documents that auto-invoicing creates from this account: `es`, `en` or `ca`. Each invoice is born with it and its PDF and email follow it. `null` when none is configured (the default): invoices carry no language of their own and the company issuing language applies. Invoices already issued keep the language they were born with. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
+     */
+    document_language: 'es' | 'en' | 'ca' | null;
+    /**
+     * Kind of operation this account sells to customers outside Spain: `services` or `goods`. It decides how an invoice line without tax charged to such a customer is qualified. Defaults to `services`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
+     */
+    cross_border_supply: 'services' | 'goods';
+    /**
+     * Whether the complete invoices auto-created from this account carry the default withholding (IRPF) of the customer contact. It applies only to a customer with a default withholding above 0 and when no line carries a Stripe Tax breakdown. Defaults to `false`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
+     */
+    apply_customer_withholding: boolean;
 };
 
 /**
@@ -5868,6 +5892,71 @@ export type CreateEmployeeRequest = {
 };
 
 /**
+ * CreateExpenseCategoryRequest
+ *
+ * Create an expense category. Only `name` is accepted; any other key, `company_id` among them, is rejected with 400 `parameter_unknown`, because the company always comes from the request path.
+ */
+export type CreateExpenseCategoryRequest = {
+    /**
+     * Name of the expense category, from 1 to 100 characters once trimmed. It cannot repeat another category of the company, ignoring case and counting the archived ones (422 `expense_category_name_taken`).
+     */
+    name: string;
+};
+
+/**
+ * CreateFixedAssetRequest
+ *
+ * Register a fixed asset. Required: `name`, `asset_type`, `in_service_from`, `depreciation_rate` and `business_use_percent`, plus `amortizable_value` unless `origin` is sent. With `origin` the server derives the amortizable value from the expense line (base after discount plus the VAT that is not deductible) and ignores any `amortizable_value` sent. Unknown keys, `id`, `status` and `company_id` among them, are rejected with 400 `parameter_unknown`.
+ */
+export type CreateFixedAssetRequest = {
+    /**
+     * Name of the fixed asset, from 1 to 150 characters.
+     */
+    name: string;
+    /**
+     * Type of fixed asset (the "Tipo de bien" of the AEAT investment-goods book) with the maximum depreciation rate of its group: `it_equipment` and `software` 26 %, `tools` 30 %, `furniture`, `installations` and `other_tangible` 10 %, `machinery` 12 %, `vehicles` 16 %, `buildings` 3 %, `cattle_swine_sheep_goats` 16 %, `equine_non_citrus_fruit` 8 %, `citrus_vineyards` 4 % and `olive_grove` 2 %. A value outside the catalogue is rejected with 422 `fixed_asset_type_invalid`.
+     */
+    asset_type: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+    /**
+     * Date the asset starts to be used (`YYYY-MM-DD`): the first day of its amortization plan.
+     */
+    in_service_from: string;
+    /**
+     * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot, as a number or a string (`"25.00"`). It cannot exceed the maximum of the type (422 `fixed_asset_rate_exceeds_type_maximum`).
+     */
+    depreciation_rate: number | string;
+    /**
+     * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized: the yearly quota is amortizable value × rate × business use.
+     */
+    business_use_percent: number | string;
+    /**
+     * Amortizable value in euros, above zero and with at most two decimals (`"1557.20"`). REQUIRED when `origin` is not sent. With `origin` it is DERIVED by the server from the expense line (base after discount plus the VAT that is not deductible) and any value sent is ignored.
+     */
+    amortizable_value?: number | string | null;
+    /**
+     * Amount already amortized before the asset entered Factuarea, in euros with at most two decimals; it cannot exceed the amortizable value. Sent together with `already_amortized_until`, or not at all.
+     */
+    already_amortized_amount?: number | string | null;
+    /**
+     * Year (`YYYY`, from 1000 to 9999) whose 31 December `already_amortized_amount` reaches; it cannot precede the year the asset started to be used. Sent together with `already_amortized_amount`, or not at all.
+     */
+    already_amortized_until?: number | null;
+    /**
+     * Expense line the asset originates from. Optional: without it the asset is created on its own, and `amortizable_value` is required. A line can have only one asset (422 `fixed_asset_origin_line_taken`); an expense or line that does not exist in your company is rejected with 422 `fixed_asset_origin_invalid`.
+     */
+    origin?: {
+        /**
+         * Identifier (UUID v7) of the expense, from your company. Sent together with `origin.line_index`.
+         */
+        purchase_invoice_id?: string | null;
+        /**
+         * Zero-based position of the line in the expense ("line 1 of 3" is `0`), from 0 to 65535.
+         */
+        line_index?: number | null;
+    } | null;
+};
+
+/**
  * CreateInvoiceRequest
  *
  * Create an invoice. Required: `series_id`, `issued_on`, `due_on`, `lines[]` (at least one) and `client_id` — except on a simplified invoice (`type: F2`), where the client is optional. A terminal can issue an already-paid simplified invoice in ONE idempotent call (unattended checkout): send `type: F2`, `prices_include_tax`, a `payment` block and `options.register_verifactu`, and identify the operation with `external_id`. Optional: `notes`, `metadata`, `tags`, `custom_fields`, and an `options` object to atomically create, issue, send and wait for the PDF in a single call. Without `options` the invoice is created as a draft. A line may also be a DISBURSEMENT (`line_type: "SUPLIDO"`): an amount paid in the name and on behalf of the client (an official fee, duty or registry charge) that is re-invoiced at cost and, under art. 78.Tres.3 of the Spanish VAT Act (LIVA), stays out of the taxable base — it carries no VAT, withholding, surcharge, discount or product, requires `source_invoice_reference`, and is not allowed on a simplified (`F2`) invoice. Worked example: a 1,000.00 service line at 21% plus a 150.00 `SUPLIDO` line returns `subtotal` 1000.00, `taxes_total` 210.00, `total` 1210.00, `total_disbursements` 150.00 and `total_to_pay` 1360.00. Optional commercial data: business_references has only receiver_contract_reference, receiver_transaction_reference and file_reference (20 Unicode characters each); invoicing_period requires start_date <= end_date; legal_literals is an ordered list (250 characters per item). Lines support five reference/date pairs, delivery_notes_references (number up to 30 characters, optional date) and a JSON-integer sequence_number from 0 to 2147483647. Administrative centres accept one DIR3 code per role 01..04; omission or null inherits a frozen contact snapshot, [] selects none. All public line ids are generated; caller-supplied ids and read-only source/snapshot/version fields are rejected. payment_terms accepts null/[]/an ordered instalment list; new row id may be omitted, but present id must be non-null UUID v7. due_date is real YYYY-MM-DD, amount is a nonzero signed two-decimal EUR string, payment_means is 01-19, and optional account contains IBAN and nullable BIC8/11 only for 02/04. Exact sum equals total_to_pay including disbursements. Omission/null means unknown, [] explicitly no schedule. Draft can save missing 02/04 accounts; immediate issue cannot. With a nonempty schedule the invoice falls due on its last instalment: `due_on` must be that date to issue it (422 `invoice_due_date_not_last_instalment` otherwise), while a draft keeps the date you send. New creation needs no CAS; existing external_id upsert requires expected_payment_terms_version when modifying a calendar.
@@ -6715,7 +6804,7 @@ export type CreatePurchaseInvoiceRequest = {
     is_reverse_charge?: boolean | null;
     deductible_percentage?: number | null;
     /**
-     * Classifies the origin of the expense for the input VAT of Modelo 303 (boxes [28]-[39]). Closed set; nullable → defaults to `corriente`.
+     * Classifies the origin of the expense for the input VAT of Modelo 303 (boxes [28]-[39]). Closed set. When omitted or `null`, Factuarea proposes it from the supplier's country and tax identification (for example `intracomunitaria` for a supplier of another EU member state with a VAT number) and falls back to `corriente` when there is not enough data; the response says where the value came from in `operation_class_source`. When you send it, it is stored as given (`explicit`).
      */
     operation_class?: 'corriente' | 'bien_inversion' | 'importacion' | 'intracomunitaria' | 'isp' | null;
     /**
@@ -6777,6 +6866,35 @@ export type CreatePurchaseInvoiceRequest = {
         regular_unit_price?: number | null;
         sold_on?: string | null;
         channel?: 'documents' | 'web' | null;
+        /**
+         * Optional. Makes the line an investment good (bien de inversión): the server creates the fixed asset, whose cost is deducted gradually in yearly quotas instead of in full, and its quota feeds the Modelo 130. Send the type, the start of use, the depreciation rate and the business use; the amortizable value is DERIVED by the server from the line (base after discount plus the VAT that is not deductible) and any value sent is ignored. Omitted or `null`, the line is an ordinary expense. An empty object is rejected with 422.
+         */
+        fixed_asset?: {
+            /**
+             * Not used on create: a new expense has no assets yet, and an `id` sent here is rejected with 422 `fixed_asset_block_not_of_this_invoice`. It only means something when create updates an expense that already exists by its `external_id`.
+             */
+            id?: string | null;
+            /**
+             * Type of fixed asset (the "Tipo de bien" of the AEAT investment-goods book): `it_equipment`, `software`, `tools`, `furniture`, `installations`, `machinery`, `vehicles`, `buildings`, `other_tangible`, `cattle_swine_sheep_goats`, `equine_non_citrus_fruit`, `citrus_vineyards` or `olive_grove`. A value outside the catalogue is rejected with 422 `fixed_asset_type_invalid`.
+             */
+            asset_type: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+            /**
+             * Name of the fixed asset, up to 150 characters. Optional: by default it is the description of the line.
+             */
+            name?: string | null;
+            /**
+             * Date the asset starts to be used (`YYYY-MM-DD`): the first day of its amortization plan.
+             */
+            in_service_from: string;
+            /**
+             * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot (`"25.00"`). It cannot exceed the maximum of the type, for example 26 % for `it_equipment` (422 `fixed_asset_rate_exceeds_type_maximum`).
+             */
+            depreciation_rate: number | string;
+            /**
+             * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized.
+             */
+            business_use_percent: number | string;
+        } | null;
     }>;
 };
 
@@ -6941,6 +7059,9 @@ export type CreateRecurringInvoiceRequest = {
     frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'semiannual' | 'yearly';
     start_on: string;
     end_on?: string | null;
+    /**
+     * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+     */
     notes?: string | null;
     metadata?: Metadata;
     tags?: Array<string> | null;
@@ -6968,11 +7089,23 @@ export type CreateRecurringInvoiceRequest = {
         send_automatically?: boolean | null;
         recipients?: Array<string> | null;
         cc?: Array<string> | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         subject?: string | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         body?: string | null;
     } | null;
     lines: Array<{
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         description?: string | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         additional_description?: string | null;
         quantity: number;
         /**
@@ -8011,6 +8144,26 @@ export type DeliveryNoteStatusItem = {
      * Suggested color for rendering the status in the UI.
      */
     color: string;
+};
+
+/**
+ * DisposeFixedAssetRequest
+ *
+ * Dispose of a fixed asset: its plan is cut at `disposed_on` and its status becomes `disposed`. IRREVERSIBLE, so an `Idempotency-Key` is required. Required: `disposed_on` and `reason`; `sale_amount` is required when `reason` is `sale` and must be omitted when it is `disposal` (422 `fixed_asset_disposal_invalid` otherwise).
+ */
+export type DisposeFixedAssetRequest = {
+    /**
+     * Date of the disposal (`YYYY-MM-DD`): the last day of use of the asset. It cannot precede the start of use of the asset or the end of the last quarter already declared in a modelo 130 (422 `fixed_asset_disposal_invalid`).
+     */
+    disposed_on: string;
+    /**
+     * Why the asset leaves the company: `disposal` (scrapped or lost) or `sale`.
+     */
+    reason: 'disposal' | 'sale';
+    /**
+     * Sale price in euros, with at most two decimals. REQUIRED when `reason` is `sale` and must be omitted when it is `disposal` (422 `fixed_asset_disposal_invalid`).
+     */
+    sale_amount?: number | string | null;
 };
 
 /**
@@ -11627,7 +11780,14 @@ export type EventPriceListItemDeletedObject = {
 export type ExpenseCategory = {
     id: string;
     object: 'expense_category';
+    /**
+     * Name of the expense category, unique within the company (case-insensitive, archived categories included).
+     */
     name: string;
+    /**
+     * When the category was archived (ISO 8601), or `null` while it is active. An archived category keeps its expenses but is no longer offered and cannot be assigned to an expense (422 `expense_category_archived`).
+     */
+    archived_at: string | null;
 };
 
 /**
@@ -11675,6 +11835,26 @@ export type ExportInvoicesExcelV1Request = {
     format?: 'SUMMARY' | 'ITEMS' | null;
     /**
      * File format: `xlsx` or `csv`.
+     */
+    file_format?: 'xlsx' | 'csv' | null;
+};
+
+/**
+ * ExportVatRegisterV1Request
+ *
+ * Export the VAT registers of a period. `year` is required; `quarter` (1 to 4) is optional and the file is always accumulated from 1 January to the end of that quarter, or the whole year without it. `file_format` is `xlsx` (default: one workbook with the three official sheets, and the `book` of the path is only validated) or `csv` (only the book of the path).
+ */
+export type ExportVatRegisterV1Request = {
+    /**
+     * Fiscal year of the registers, for example `2026`. An integer; a year outside the supported window returns 422 `invalid_period`.
+     */
+    year: number;
+    /**
+     * Quarter the file accumulates up to, from 1 to 4: it holds everything from 1 January to the end of that quarter. Omit it to export the whole year.
+     */
+    quarter?: number | null;
+    /**
+     * File format: `xlsx` (default), one workbook with the sheets `EXPEDIDAS`, `RECIBIDAS` and `BIENES-INVERSIÓN` (the last one only when it has rows), or `csv`, only the book named in the path.
      */
     file_format?: 'xlsx' | 'csv' | null;
 };
@@ -11951,6 +12131,270 @@ export type FindTaxReportByPeriodV1Request = {
 };
 
 /**
+ * FixedAsset
+ *
+ * A fixed asset (bien de inversión): something the company buys to use for years and whose cost is deducted gradually, in straight-line yearly quotas, instead of in full when it is bought. Retrieving one returns its `plan` by year and quarter and its `history`; the rows of a list carry neither.
+ */
+export type FixedAsset = {
+    /**
+     * Identifier of the fixed asset (UUID v7).
+     */
+    id: string;
+    /**
+     * Object type, always `fixed_asset`.
+     */
+    object: 'fixed_asset';
+    /**
+     * Name of the asset.
+     */
+    name: string;
+    /**
+     * Type of the asset (the "Tipo de bien" of the AEAT investment-goods book). It fixes the maximum depreciation rate.
+     */
+    asset_type: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+    /**
+     * Effective status today: `draft` (its origin expense is a draft, so it does not count yet), `amortizing`, `amortized` (the plan has ended) or `disposed`.
+     */
+    status: 'draft' | 'amortizing' | 'amortized' | 'disposed';
+    /**
+     * Date the asset started to be used: the first day of its plan.
+     */
+    in_service_from: string;
+    /**
+     * Straight-line yearly depreciation rate in percent, as a decimal string with two decimals (`"25.00"`). It never exceeds the maximum of the type.
+     */
+    depreciation_rate: string;
+    /**
+     * Share of the asset assigned to the activity in percent, as a decimal string with two decimals (`"100.00"`). Only that share is amortized.
+     */
+    business_use_percent: string;
+    /**
+     * Amortizable value: the base of the line after discount plus the VAT that is not deductible, WITHOUT applying the business-use percentage, as a decimal string with two decimals.
+     */
+    amortizable_value: string;
+    /**
+     * What was amortized before the asset entered Factuarea, or `null` when there is nothing. It is sent on write as `already_amortized_amount` and `already_amortized_until`.
+     */
+    previously_amortized: {
+        /**
+         * Amount already amortized, as a decimal string with two decimals.
+         */
+        amount: string;
+        /**
+         * Year up to whose 31 December that amount reaches.
+         */
+        until_year: number;
+    } | null;
+    /**
+     * Yearly quota: amortizable value × depreciation rate × business-use percentage, as a decimal string with two decimals.
+     */
+    annual_quota: string;
+    /**
+     * Amortized today: what was amortized before Factuarea plus the quotas of the quarters already ended, as a decimal string with two decimals.
+     */
+    amortized: string;
+    /**
+     * Total to amortize (amortizable value × business-use percentage) minus `amortized`, as a decimal string with two decimals.
+     */
+    pending: string;
+    /**
+     * Expected end of the plan, or `null` when the asset has no plan (for example, it is already fully amortized).
+     */
+    ends_on: string | null;
+    /**
+     * Quota of the quarter in progress, as a decimal string with two decimals. It does not count in `amortized` until the quarter ends.
+     */
+    current_quarter_quota: string;
+    /**
+     * The expense line the asset originates from, or `null` for an asset created without an origin.
+     */
+    origin: FixedAssetOrigin | null;
+    /**
+     * Disposal of the asset, or `null` while it has not been disposed of.
+     */
+    disposal: {
+        /**
+         * Date of the disposal: the last day of use of the asset.
+         */
+        disposed_on: string;
+        /**
+         * `disposal` (scrapped or lost) or `sale`.
+         */
+        reason: 'disposal' | 'sale';
+        /**
+         * Sale amount as a decimal string with two decimals; `null` unless the reason is `sale`.
+         */
+        sale_amount: string | null;
+    } | null;
+    /**
+     * When the asset was created (ISO 8601).
+     */
+    created_at: string;
+    /**
+     * When the asset was last modified (ISO 8601).
+     */
+    updated_at: string;
+    /**
+     * Amortization plan by year and quarter. Only when retrieving one asset, never in a list.
+     */
+    plan?: Array<FixedAssetPlanYear>;
+    /**
+     * History of the asset in chronological order. Only when retrieving one asset, never in a list.
+     */
+    history?: Array<FixedAssetHistoryEntry>;
+};
+
+/**
+ * FixedAssetHistoryEntry
+ *
+ * One entry of the history of a fixed asset.
+ */
+export type FixedAssetHistoryEntry = {
+    /**
+     * What happened: the asset was created, one of its fields changed (`data` carries `field`, `from` and `to`), quarters were declared in a modelo 130 or reopened (`data` carries the year, the quarter and the reference), or the asset was disposed of (`data` carries the date, the reason and the sale amount).
+     */
+    type: 'created' | 'changed' | 'quarters_declared' | 'quarter_reopened' | 'disposed';
+    /**
+     * When it happened (ISO 8601).
+     */
+    occurred_at: string;
+    /**
+     * Facts of the entry as a flat map of names to primitive values. Empty object when the entry has no facts.
+     */
+    data: {
+        [key: string]: string | number | number | boolean | null;
+    };
+};
+
+/**
+ * FixedAssetOrigin
+ *
+ * The expense line a fixed asset originates from.
+ */
+export type FixedAssetOrigin = {
+    /**
+     * Identifier (UUID v7) of the expense.
+     */
+    purchase_invoice_id: string;
+    /**
+     * Number of the expense, or `null` when it has none (simplified receipt).
+     */
+    purchase_invoice_number: string | null;
+    /**
+     * Name of the supplier, or `null` when the expense has none.
+     */
+    supplier_name: string | null;
+    /**
+     * Issue date of the expense.
+     */
+    issue_date: string;
+    /**
+     * Zero-based position of the line in the expense ("line 1 of 3" is `0`).
+     */
+    line_index: number;
+    /**
+     * Number of lines of the expense.
+     */
+    line_count: number;
+    /**
+     * Description of the line.
+     */
+    line_description: string;
+    /**
+     * VAT quota of the line, as a decimal string with two decimals.
+     */
+    line_vat: string;
+    /**
+     * Whether the VAT of the line is deductible in modelo 303. When it is not, it is part of the amortizable value.
+     */
+    line_vat_deductible: boolean;
+};
+
+/**
+ * FixedAssetPlanQuarter
+ *
+ * One quarter of the amortization plan of a fixed asset. A quarter marked `declared` is already included in a filed modelo 130 and is frozen: its quota never changes.
+ */
+export type FixedAssetPlanQuarter = {
+    /**
+     * Quarter of the year, 1 to 4.
+     */
+    quarter: number;
+    /**
+     * First day of use in the quarter (the start of use in the first quarter of the asset).
+     */
+    from: string;
+    /**
+     * Last day of use in the quarter (the end of the plan in the last quarter).
+     */
+    to: string;
+    /**
+     * Days of use in the quarter.
+     */
+    days: number;
+    /**
+     * Quota charged to the quarter, as a decimal string with two decimals.
+     */
+    quota: string;
+    /**
+     * Amortized at the end of the quarter, including what was amortized before Factuarea, as a decimal string with two decimals.
+     */
+    accumulated: string;
+    /**
+     * Total to amortize minus `accumulated`, as a decimal string with two decimals.
+     */
+    pending: string;
+    /**
+     * Whether the quota is already included in a filed modelo 130.
+     */
+    declared: boolean;
+    /**
+     * When the quota was declared (ISO 8601), or `null` if it is not.
+     */
+    declared_at: string | null;
+    /**
+     * Identifier of the filing that declared the quota, or `null` if it is not declared.
+     */
+    declared_reference: string | null;
+};
+
+/**
+ * FixedAssetPlanYear
+ *
+ * One fiscal year of the amortization plan of a fixed asset, with its quarters. A year in full use splits the yearly quota into four equal quotas (the last one absorbs the rounding cent); the first and the last year are partial and split it by the days of each quarter.
+ */
+export type FixedAssetPlanYear = {
+    /**
+     * Natural year of the plan.
+     */
+    year: number;
+    /**
+     * Days of use in the year (365 or 366 in a full year, fewer in the first and in the last).
+     */
+    days: number;
+    /**
+     * Quota of the year: the sum of the quotas of its quarters, as a decimal string with two decimals.
+     */
+    quota: string;
+    /**
+     * Amortized at the end of the year, including what was amortized before Factuarea, as a decimal string with two decimals.
+     */
+    accumulated: string;
+    /**
+     * Total to amortize minus `accumulated`, as a decimal string with two decimals.
+     */
+    pending: string;
+    /**
+     * Number of quarters of the year whose quota is already declared in a filed modelo 130.
+     */
+    declared_quarters: number;
+    /**
+     * The quarters of the year that have days of use, in order.
+     */
+    quarters: Array<FixedAssetPlanQuarter>;
+};
+
+/**
  * GenerateModelo130V1Request
  *
  * Generate Modelo 130 (IRPF instalment payment, direct estimation). `format` defaults to `pdf` when omitted; allowed values are `txt_aeat`, `pdf` and `excel` (only `txt_aeat` is directly submittable on the AEAT portal). `year` and `quarter` are validated for range and the model period rules, returning 422 on a violation.
@@ -12112,7 +12556,7 @@ export type IntegrationEvent = {
     /**
      * Typed reason why the event was discarded, from a CLOSED catalogue, or `null` when it was not discarded. This is the axis to filter and group by. A value retired from the catalogue in a later version is still returned verbatim here, but its `discard_reason_label`, `is_actionable` and `is_replayable` degrade to neutral rather than breaking the page.
      */
-    discard_reason: 'event_not_normalizable' | 'duplicate_redelivery' | 'connected_account_missing' | 'connected_account_unknown' | 'spontaneous_payment_missing_id' | 'autoinvoicing_disabled' | 'unsupported_currency' | 'refund_without_items' | 'refund_autoinvoicing_disabled' | 'subscription_missing_invoice_id' | 'subscription_proration_review' | 'subscription_not_a_cycle' | 'subscription_trial_skipped' | 'subscription_autoinvoicing_disabled' | 'subscription_already_invoiced' | 'payout_missing_id' | 'payout_connected_account_missing' | 'payment_failed' | 'event_type_not_covered' | 'checkout_lines_retrieve_failed' | 'reversal_payment_not_found' | 'reversal_already_applied' | 'dispute_in_progress' | 'dispute_resolved' | 'test_mode_event' | 'order_event_not_covered' | 'store_not_found' | 'store_environment_test' | 'refund_before_order' | 'refund_reason_unmapped' | 'recurring_invoice_overlap' | 'series_date_clamped' | 'store_autoinvoicing_disabled' | 'vat_residual_out_of_tolerance' | 'simplified_absolute_limit_exceeded' | 'simplified_threshold_exceeded_without_recipient' | 'store_requires_tax_id' | 'order_line_amount_exceeds_column' | 'order_status_unknown' | 'refund_not_settled' | 'protected_customer_data_unavailable' | 'excluded_by_charge_rule' | 'handled_by_stripe_invoice' | 'stripe_authorization_required' | 'stripe_app_uninstalled' | 'refund_of_non_invoiced_charge' | 'stripe_invoice_without_amount' | 'deauthorization_not_applicable' | null;
+    discard_reason: 'event_not_normalizable' | 'duplicate_redelivery' | 'connected_account_missing' | 'connected_account_unknown' | 'spontaneous_payment_missing_id' | 'autoinvoicing_disabled' | 'unsupported_currency' | 'refund_without_items' | 'refund_autoinvoicing_disabled' | 'subscription_missing_invoice_id' | 'subscription_proration_review' | 'subscription_not_a_cycle' | 'subscription_trial_skipped' | 'subscription_autoinvoicing_disabled' | 'subscription_already_invoiced' | 'payout_missing_id' | 'payout_connected_account_missing' | 'payment_failed' | 'event_type_not_covered' | 'checkout_lines_retrieve_failed' | 'reversal_payment_not_found' | 'reversal_already_applied' | 'dispute_in_progress' | 'dispute_resolved' | 'test_mode_event' | 'order_event_not_covered' | 'store_not_found' | 'store_environment_test' | 'refund_before_order' | 'refund_reason_unmapped' | 'recurring_invoice_overlap' | 'series_date_clamped' | 'store_autoinvoicing_disabled' | 'vat_residual_out_of_tolerance' | 'simplified_absolute_limit_exceeded' | 'simplified_threshold_exceeded_without_recipient' | 'store_requires_tax_id' | 'order_line_amount_exceeds_column' | 'order_status_unknown' | 'refund_not_settled' | 'protected_customer_data_unavailable' | 'excluded_by_charge_rule' | 'handled_by_stripe_invoice' | 'stripe_authorization_required' | 'stripe_app_uninstalled' | 'refund_of_non_invoiced_charge' | 'stripe_invoice_without_amount' | 'deauthorization_not_applicable' | 'stripe_tax_rate_unresolved' | 'stripe_taxability_reason_unsupported' | 'stripe_foreign_vat' | 'stripe_tax_jurisdiction_unknown' | 'reverse_charge_without_vat_id' | 'recipient_details_required' | 'recipient_tax_id_required' | 'subscription_credit_to_balance' | 'customer_balance_applied' | 'withholding_with_stripe_tax' | null;
     /**
      * Human-readable label of `discard_reason`, in Spanish (the platform's end-user language). `null` when there is no discard reason, or when the stored reason is no longer part of the current catalogue.
      */
@@ -12216,6 +12660,26 @@ export type Invoice = {
     type: string;
     series: SeriesRef;
     client: ClientRef;
+    /**
+     * Recipient of a complete invoice issued WITHOUT the recipient's tax ID (article 6.1.d of Royal Decree 1619/2012): name, address and country only, copied onto the invoice when it was issued. When it is present the invoice has no contact, so `client.id` is `null` and `client.name` repeats `recipient.name`. `null` on every invoice that has a client, which is the common case. Only the account's automatic invoicing creates this kind of invoice, and its VeriFactu record is `F2` (`R5` for its corrective).
+     */
+    recipient: {
+        /**
+         * Name of the recipient.
+         */
+        name: string;
+        /**
+         * Street address of the recipient.
+         */
+        address: string | null;
+        postal_code: string | null;
+        city: string | null;
+        province: string | null;
+        /**
+         * ISO 3166-1 alpha-2 country code of the recipient, such as `US`.
+         */
+        country: string | null;
+    } | null;
     /**
      * Public invoice status. `issued` means the invoice has been ISSUED (definitive number, VeriFactu record); it says nothing about delivery, which lives in `is_sent`/`sent_at`/`sent_via`. `paid` and `partially_paid` are derived from the payment ledger. Before API version `2026-10-01` the issued status is published as `sent` (that contract called issuing "sending"), so `sent` only appears for integrations pinned to an earlier version.
      */
@@ -12394,6 +12858,10 @@ export type Invoice = {
      * Where the invoice comes from: `native` (issued in Factuarea) or `historical_import` (a historical invoice registered by import: literal number from the file, no series counter and no VeriFactu record).
      */
     origin: 'native' | 'historical_import';
+    /**
+     * Own language of the invoice (`es`, `en` or `ca`): fixed when the account's automatic invoicing creates it and read-only, so no write operation accepts it. `null` when the invoice has no language of its own, which is the common case: its PDF and its email then come out in the company's issuing language.
+     */
+    document_language: 'es' | 'en' | 'ca' | null;
     pdf_output_state: DocumentPdfOutputState;
     presentation: DocumentPresentationState | null;
     created_at: string;
@@ -14553,6 +15021,26 @@ export type MarkPurchaseInvoicePaidRequest = {
     paid_on?: string | null;
     payment_method?: 'bank_transfer' | 'direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'other' | null;
     notes?: string | null;
+};
+
+/**
+ * MarkTaxReportFiledV1Request
+ *
+ * Mark the Modelo 130 of a quarter as filed. `year`, `quarter` and `filed_on` are required: the fiscal year, the quarter (1 to 4) and the date you filed it with the AEAT. The model is always the Modelo 130 and the company comes from the path, so any other key, `type` and `company_id` included, returns 400 `parameter_unknown`. The date rule (after the last day of the quarter, not in the future) is checked after the shape: 422 `tax_report_filing_date_invalid`.
+ */
+export type MarkTaxReportFiledV1Request = {
+    /**
+     * Fiscal year of the quarter to mark as filed. An integer from 2024 up to the year after the current one.
+     */
+    year: number;
+    /**
+     * Quarter to mark as filed, from 1 to 4.
+     */
+    quarter: number;
+    /**
+     * Date you filed the Modelo 130 with the AEAT (`YYYY-MM-DD`). It must be after the last day of the quarter and not later than today (422 `tax_report_filing_date_invalid`).
+     */
+    filed_on: string;
 };
 
 /**
@@ -19260,9 +19748,13 @@ export type PurchaseInvoice = {
      */
     deductible_percentage: number | null;
     /**
-     * Operation class for the input VAT of Modelo 303. Defaults to `corriente`. `isp` (domestic reverse charge, Art. 84.Uno.2 LIVA) and `intracomunitaria` are self-assessed: the buyer declares both the output VAT and the deductible input VAT.
+     * Operation class for the input VAT of Modelo 303. When omitted on creation it is proposed from the supplier's country and tax identification (see `operation_class_source`) and falls back to `corriente` when there is not enough data. `isp` (domestic reverse charge, Art. 84.Uno.2 LIVA) and `intracomunitaria` are self-assessed: the buyer declares both the output VAT and the deductible input VAT.
      */
     operation_class: 'corriente' | 'bien_inversion' | 'importacion' | 'intracomunitaria' | 'isp';
+    /**
+     * Where `operation_class` came from: `explicit` when the client sent it, `supplier_country` when it was omitted on creation and derived from the supplier's country and tax identification, `default` when it was omitted and there was not enough data to derive it (no supplier, supplier without identification or special territory), so `corriente` was applied. `null` for expenses created before this field existed.
+     */
+    operation_class_source: 'explicit' | 'supplier_country' | 'default' | null;
     /**
      * Declarative per-document flag: whether this expense is excluded from the annual Modelo 347 report.
      */
@@ -19471,6 +19963,70 @@ export type PurchaseInvoiceLine = {
      * TRI-STATE, and `null` is NOT `false`. `true`: the frozen price already includes the option adjustments. `false`: they were added on top. `null`: it could not be determined.
      */
     option_adjustments_absorbed: boolean | null;
+    /**
+     * The fixed asset (bien de inversión) that originates from this line, or `null` when the line is not an investment good.
+     */
+    fixed_asset: PurchaseInvoiceLineFixedAsset | null;
+};
+
+/**
+ * PurchaseInvoiceLineFixedAsset
+ *
+ * The fixed asset that originates from an expense line, summarized. Retrieve it by `id` for its plan and history.
+ */
+export type PurchaseInvoiceLineFixedAsset = {
+    /**
+     * Identifier of the fixed asset (UUID v7). Send it back on update to keep updating the same asset.
+     */
+    id: string;
+    /**
+     * Effective status today of the asset (see `FixedAsset.status`).
+     */
+    status: 'draft' | 'amortizing' | 'amortized' | 'disposed';
+    /**
+     * Name of the asset; by default the description of the line.
+     */
+    name: string;
+    /**
+     * Type of the asset.
+     */
+    asset_type: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+    /**
+     * Date the asset started to be used.
+     */
+    in_service_from: string;
+    /**
+     * Yearly depreciation rate in percent, as a decimal string with two decimals.
+     */
+    depreciation_rate: string;
+    /**
+     * Share assigned to the activity in percent, as a decimal string with two decimals.
+     */
+    business_use_percent: string;
+    /**
+     * Yearly quota, as a decimal string with two decimals.
+     */
+    annual_quota: string;
+    /**
+     * TOTAL to amortize (amortizable value × business-use percentage), as a decimal string with two decimals; with a business use of 100 % it equals the `amortizable_value` of the asset.
+     */
+    amortizable_value: string;
+    /**
+     * Amortized today, as a decimal string with two decimals.
+     */
+    amortized: string;
+    /**
+     * Pending to amortize, as a decimal string with two decimals.
+     */
+    pending: string;
+    /**
+     * Quota of the quarter in progress, as a decimal string with two decimals.
+     */
+    current_quarter_quota: string;
+    /**
+     * Expected end of the plan, or `null` while the asset has none.
+     */
+    ends_on: string | null;
 };
 
 /**
@@ -21017,6 +21573,22 @@ export type RemissionMode = 'own_certificate' | 'social_collaborator' | 'power_o
  */
 export type RenderPdfArtifactRequest = {
     mode: 'sync' | 'async';
+};
+
+/**
+ * ReopenTaxReportV1Request
+ *
+ * Reopen a filed quarter of the Modelo 130. `year` and `quarter` are required. Only the last filed quarter of the year can be reopened. The model is always the Modelo 130 and the company comes from the path, so any other key returns 400 `parameter_unknown`.
+ */
+export type ReopenTaxReportV1Request = {
+    /**
+     * Fiscal year of the quarter to reopen. An integer from 2024 up to the year after the current one.
+     */
+    year: number;
+    /**
+     * Quarter to reopen, from 1 to 4. It must be the last filed quarter of that year (422 `tax_report_reopen_blocked` otherwise).
+     */
+    quarter: number;
 };
 
 /**
@@ -22805,7 +23377,7 @@ export type StripeAutoinvoicedCorrective = {
 /**
  * StripeAutoinvoicedPayment
  *
- * A Stripe charge that generated an invoice (one-shot flows A/B and subscription cycles). The public `id` is the UUID v7 of the payment; `invoice_id`/`client_id` link to the generated invoice and client. Subscription-origin context (`subscription_id`, `stripe_invoice_id`, `period_start`, `period_end`) is `null` for one-shot charges.
+ * A Stripe charge that generated an invoice (one-shot flows A/B and subscription charges: sign-up, renewal, plan change and threshold charge). The public `id` is the UUID v7 of the payment; `invoice_id`/`client_id` link to the generated invoice and client. Subscription-origin context (`subscription_id`, `stripe_invoice_id`, `period_start`, `period_end`) is `null` for one-shot charges.
  */
 export type StripeAutoinvoicedPayment = {
     /**
@@ -22845,11 +23417,11 @@ export type StripeAutoinvoicedPayment = {
      */
     stripe_reference: string | null;
     /**
-     * External Stripe subscription id (`sub_xxx`) when the charge comes from a subscription cycle; `null` for one-shot charges. This is an external Stripe id, NOT an internal UUID.
+     * External Stripe subscription id (`sub_xxx`) when the charge comes from a subscription (sign-up, renewal, plan change or threshold charge); `null` for one-shot charges. This is an external Stripe id, NOT an internal UUID.
      */
     subscription_id: string | null;
     /**
-     * Stripe invoice id (`in_xxx`) of the billed cycle; `null` for one-shot charges.
+     * Stripe invoice id (`in_xxx`) of the billed subscription invoice; `null` for one-shot charges.
      */
     stripe_invoice_id: string | null;
     /**
@@ -24381,6 +24953,55 @@ export type TaxReportActivity = {
 };
 
 /**
+ * TaxReportFiling
+ *
+ * The mark that the Modelo 130 of a quarter has been filed with the AEAT. Factuarea does not file on your behalf: the mark is a declaration of the person (or integration) that records it, with the date it was filed. There is at most one mark per company and quarter. Marking a quarter fixes the amortization quotas of the investment assets (bienes de inversión) up to it; reopening the quarter removes the mark and lets them be recalculated.
+ */
+export type TaxReportFiling = {
+    /**
+     * Identifier of the mark (UUID v7).
+     */
+    id: string;
+    /**
+     * Object type, always `tax_report_filing`.
+     */
+    object: 'tax_report_filing';
+    /**
+     * Tax model the mark belongs to. Only the Modelo 130 can be marked as filed.
+     */
+    type: 'modelo_130';
+    /**
+     * Quarter that was filed.
+     */
+    period: {
+        /**
+         * Fiscal year.
+         */
+        year: number;
+        /**
+         * Quarter, from 1 to 4.
+         */
+        quarter: number;
+        /**
+         * Human-readable label of the period (for example `2026 Q2`).
+         */
+        label: string;
+    };
+    /**
+     * Date the person declared the Modelo 130 was filed with the AEAT (`YYYY-MM-DD`). It is after the last day of the quarter.
+     */
+    filed_on: string;
+    /**
+     * Identifier (UUID v7) of the user who recorded the mark, or `null` when nobody is behind it (for example, when the user was deleted).
+     */
+    filed_by_id: string | null;
+    /**
+     * Instant the mark was recorded (ISO 8601).
+     */
+    filed_at: string;
+};
+
+/**
  * TaxReportPreview
  *
  * Preview (dry-run computation, without persisting any file) of a Modelo 303/347 for a period. Lets the integrator validate the amounts before generating the final report. Amounts are expressed in euro cents (integers).
@@ -24424,7 +25045,7 @@ export type TaxReportPreview = {
         };
     };
     /**
-     * Aggregated totals of the declaration (amounts in cents).
+     * Aggregated totals of the declaration (amounts in cents). For the Modelo 303 they also carry `baseInversion` and `cuotaInversion` (boxes [30] and [31]): the input VAT of the investment goods (bienes de inversión) of domestic purchases, which the Modelo 303 routes per expense line.
      */
     totals: {
         [key: string]: number;
@@ -25794,7 +26415,7 @@ export type UpdateCompanyV1Request = {
 /**
  * UpdateConnectedAccountRequest
  *
- * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, and `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`. The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).
+ * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge), and the document settings `simplified_series_id` (series that numbers the simplified invoices; `null` clears it back to the company default series), `document_language` (`es`, `en` or `ca`; `null` clears it back to the company language), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding` (applies the withholding of the customer). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`, and so is a `cross_border_supply` outside its catalog (`param` `cross_border_supply`); a `simplified_series_id` that is not a series of simplified invoices is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`. The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).
  */
 export type UpdateConnectedAccountRequest = {
     name?: string;
@@ -25822,6 +26443,22 @@ export type UpdateConnectedAccountRequest = {
      * First month to record as a fee expense, as `YYYY-MM`. It cannot be later than the current month, and only closed months are recorded. A malformed or future month is rejected with 422 `parameter_invalid_value`.
      */
     fee_expenses_since?: string;
+    /**
+     * Series that numbers the simplified invoices (`F2`) auto-created from this account: the UUID v7 of a series of your company whose `invoice_kind` is `simplified`. Three states: omitted leaves it unchanged, `null` clears it (simplified invoices go back to the company default series for simplified invoices, which is created when missing) and a UUID sets it. A series that is not a series of simplified invoices (complete, corrective, simplified corrective or of another document type) is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`; one that does not exist or belongs to another company, with 422. Complete invoices keep using `series_id`.
+     */
+    simplified_series_id?: string | null;
+    /**
+     * Language of the documents auto-created from this account: `es`, `en` or `ca`. Each invoice the account issues is born with it, and its PDF and email follow it. Three states: omitted leaves it unchanged, `null` clears it (new invoices carry no language of their own and the company issuing language applies, which is the default) and a language sets it. A value outside the catalog is rejected with 422 on `document_language`. Invoices already issued keep the language they were born with.
+     */
+    document_language?: 'es' | 'en' | 'ca' | null;
+    /**
+     * Kind of operation this account sells to customers outside Spain: `services` (the default) or `goods`. It decides how an invoice line without tax charged to such a customer is qualified. Omitted leaves it unchanged. A value outside the catalog is rejected with 422 `parameter_invalid_value` and `param` `cross_border_supply`, and the stored value does not change.
+     */
+    cross_border_supply?: 'services' | 'goods';
+    /**
+     * Whether the complete invoices auto-created from this account carry the default withholding (IRPF) of the customer contact. It applies only to a customer with a default withholding above 0 and when no line carries a Stripe Tax breakdown. Defaults to `false`. Omitted leaves it unchanged; a value that is not a boolean is rejected with 422 on `apply_customer_withholding`.
+     */
+    apply_customer_withholding?: boolean;
 };
 
 /**
@@ -26045,6 +26682,58 @@ export type UpdateEmployeeRequest = {
      */
     external_id?: string | null;
     metadata?: Metadata;
+};
+
+/**
+ * UpdateExpenseCategoryRequest
+ *
+ * Rename an expense category. Only `name` is accepted; any other key, `archived_at` among them, is rejected with 400 `parameter_unknown`. Archiving and restoring have their own operations.
+ */
+export type UpdateExpenseCategoryRequest = {
+    /**
+     * New name of the expense category, from 1 to 100 characters once trimmed. It cannot repeat another category of the company, ignoring case and counting the archived ones (422 `expense_category_name_taken`); changing only its own capitalization is accepted.
+     */
+    name: string;
+};
+
+/**
+ * UpdateFixedAssetRequest
+ *
+ * Partially update a fixed asset: only the keys sent change. `origin` cannot be changed after creation. Only `already_amortized_amount` and `already_amortized_until` accept `null` (both `null` removes the amount); any other key sent as `null` is rejected with 422. Unknown keys are rejected with 400 `parameter_unknown`.
+ */
+export type UpdateFixedAssetRequest = {
+    /**
+     * New name of the fixed asset, from 1 to 150 characters. Cannot be `null`.
+     */
+    name?: string;
+    /**
+     * New type of fixed asset. A value outside the catalogue is rejected with 422 `fixed_asset_type_invalid`, and a rate above the maximum of the new type with 422 `fixed_asset_rate_exceeds_type_maximum`. Cannot be `null`.
+     */
+    asset_type?: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+    /**
+     * New date the asset starts to be used (`YYYY-MM-DD`). With quotas already declared in a filed modelo 130 it cannot change (422 `fixed_asset_in_service_date_locked`). Cannot be `null`.
+     */
+    in_service_from?: string;
+    /**
+     * New straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals. It cannot exceed the maximum of the type. Only the quotas not yet declared are recalculated. Cannot be `null`.
+     */
+    depreciation_rate?: number | string;
+    /**
+     * New share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals. Only the quotas not yet declared are recalculated. Cannot be `null`.
+     */
+    business_use_percent?: number | string;
+    /**
+     * New amortizable value in euros, above zero and with at most two decimals. Only the quotas not yet declared are recalculated. Cannot be `null`.
+     */
+    amortizable_value?: number | string;
+    /**
+     * Amount already amortized before Factuarea, in euros with at most two decimals. Sent with `already_amortized_until`; both `null` remove it. With quotas already declared it cannot change (422 `fixed_asset_previously_amortized_invalid`).
+     */
+    already_amortized_amount?: number | string | null;
+    /**
+     * Year (`YYYY`, from 1000 to 9999) whose 31 December `already_amortized_amount` reaches. Sent with `already_amortized_amount`; both `null` remove it.
+     */
+    already_amortized_until?: number | null;
 };
 
 /**
@@ -26836,6 +27525,9 @@ export type UpdatePurchaseInvoiceRequest = {
     }> | null;
     is_reverse_charge?: boolean | null;
     deductible_percentage?: number | null;
+    /**
+     * Classifies the origin of the expense for the input VAT of Modelo 303 (boxes [28]-[39]). Closed set. Partial update: when omitted, the stored class and its `operation_class_source` do not change; an explicit class is stored as given (`explicit`); an explicit `operation_class: null` sets `corriente` with source `default`, it does not propose a class from the supplier.
+     */
     operation_class?: 'corriente' | 'bien_inversion' | 'importacion' | 'intracomunitaria' | 'isp' | null;
     exclude_347?: boolean;
     lines?: Array<{
@@ -26893,6 +27585,35 @@ export type UpdatePurchaseInvoiceRequest = {
         regular_unit_price?: number | null;
         sold_on?: string | null;
         channel?: 'documents' | 'web' | null;
+        /**
+         * Optional. Makes the line an investment good (bien de inversión), as on create. Sending `lines` replaces the lines AND their assets: resend the block of an existing asset WITH its `id` to keep and update it (even if its line moved); a block without `id` creates a new asset, and an asset whose block is not resent is removed (422 `purchase_invoice_has_declared_fixed_asset_quotas` when it already has quotas declared in a filed modelo 130). Omitting `lines` leaves every asset untouched. An empty object is rejected with 422.
+         */
+        fixed_asset?: {
+            /**
+             * Identifier (UUID v7) of the asset already linked to this expense, as returned in `lines[].fixed_asset.id`. Send it to keep updating the same asset; one that is not an asset of THIS expense is rejected with 422 `fixed_asset_block_not_of_this_invoice`, the same answer whether it does not exist, belongs to another expense or to another company.
+             */
+            id?: string | null;
+            /**
+             * Type of fixed asset (the "Tipo de bien" of the AEAT investment-goods book): `it_equipment`, `software`, `tools`, `furniture`, `installations`, `machinery`, `vehicles`, `buildings`, `other_tangible`, `cattle_swine_sheep_goats`, `equine_non_citrus_fruit`, `citrus_vineyards` or `olive_grove`. A value outside the catalogue is rejected with 422 `fixed_asset_type_invalid`.
+             */
+            asset_type: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+            /**
+             * Name of the fixed asset, up to 150 characters. Optional: by default it is the description of the line.
+             */
+            name?: string | null;
+            /**
+             * Date the asset starts to be used (`YYYY-MM-DD`): the first day of its amortization plan.
+             */
+            in_service_from: string;
+            /**
+             * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot (`"25.00"`). It cannot exceed the maximum of the type (422 `fixed_asset_rate_exceeds_type_maximum`).
+             */
+            depreciation_rate: number | string;
+            /**
+             * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized.
+             */
+            business_use_percent: number | string;
+        } | null;
     }>;
 };
 
@@ -27035,6 +27756,9 @@ export type UpdateRecurringInvoiceRequest = {
     holiday_handling?: string;
     start_on?: string;
     end_on?: string | null;
+    /**
+     * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+     */
     notes?: string | null;
     metadata?: Metadata;
     tags?: Array<string> | null;
@@ -27061,11 +27785,23 @@ export type UpdateRecurringInvoiceRequest = {
         send_automatically?: boolean | null;
         recipients?: Array<string> | null;
         cc?: Array<string> | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         subject?: string | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         body?: string | null;
     } | null;
     lines?: Array<{
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         description?: string | null;
+        /**
+         * Accepts period variables, replaced when each invoice is generated using its date and the issuing language: `{mes}`, `{mesAnterior}`, `{mesSiguiente}`, `{anio}`, `{anioMesAnterior}`, `{anioMesSiguiente}`, `{trimestre}`, `{trimestreAnterior}` and `{anioTrimestreAnterior}`. A capitalised first letter (for example `{Mes}`) capitalises the value. On save each variable counts as its longest value (month 10 characters, year 4, quarter 14) against the field limit; a 422 is returned if it does not fit.
+         */
         additional_description?: string | null;
         quantity: number;
         /**
@@ -27742,6 +28478,113 @@ export type UserList = {
      * Value to pass as `starting_after` to get the next page (the `id` of the last object), or `null` when `has_more` is `false`.
      */
     next_cursor: string | null;
+};
+
+/**
+ * VatRegisterSummary
+ *
+ * Summary of one VAT register book for a period: how many entries and invoices it holds, its totals and the warnings of the book, without the rows. The period is the one you asked for (a single quarter, an accumulated range or the whole year); the export file is always accumulated from 1 January.
+ */
+export type VatRegisterSummary = {
+    /**
+     * Object type, always `vat_register_summary`.
+     */
+    object: 'vat_register_summary';
+    /**
+     * Book summarised: `issued` (invoices issued), `received` (invoices received) or `investment_goods` (investment goods).
+     */
+    book: 'issued' | 'received' | 'investment_goods';
+    /**
+     * Period the summary covers.
+     */
+    period: {
+        /**
+         * Fiscal year.
+         */
+        year: number;
+        /**
+         * First quarter covered. It is 1 for the whole year and for an accumulated period.
+         */
+        quarter_from: number;
+        /**
+         * Last quarter covered. It is 4 for the whole year.
+         */
+        quarter_to: number;
+        /**
+         * Whether the period was requested as accumulated from 1 January.
+         */
+        accumulated: boolean;
+    };
+    /**
+     * Number of entries (rows) of the book. One invoice can produce several entries, one per tax rate or operation.
+     */
+    entries_count: number;
+    /**
+     * Number of distinct invoices behind the entries.
+     */
+    invoices_count: number;
+    /**
+     * Total taxable base of the book. A decimal string with two decimals, in euros.
+     */
+    base_amount: string;
+    /**
+     * Total VAT of the book (output VAT in `issued`, input VAT in `received`). A decimal string with two decimals, in euros.
+     */
+    tax_amount: string;
+    /**
+     * Deductible part of the VAT. In `issued` it equals `tax_amount`. A decimal string with two decimals, in euros.
+     */
+    deductible_amount: string;
+    /**
+     * VAT without right to deduction: `tax_amount` minus `deductible_amount`. A decimal string with two decimals, in euros.
+     */
+    non_deductible_amount: string;
+    /**
+     * Breakdown of the `received` book by origin of the operation, in this order: `interior`, `intra_community` and `reverse_charge`. Origins without entries are omitted. Empty in the other books.
+     */
+    origins: Array<{
+        /**
+         * Origin of the operation.
+         */
+        origin: 'interior' | 'intra_community' | 'reverse_charge';
+        /**
+         * Distinct invoices of the origin.
+         */
+        invoices_count: number;
+        /**
+         * Entries of the origin.
+         */
+        entries_count: number;
+        /**
+         * Taxable base of the origin. A decimal string with two decimals, in euros.
+         */
+        base_amount: string;
+        /**
+         * VAT of the origin. A decimal string with two decimals, in euros.
+         */
+        tax_amount: string;
+        /**
+         * Deductible VAT of the origin. A decimal string with two decimals, in euros.
+         */
+        deductible_amount: string;
+    }>;
+    /**
+     * Issues the book needs you to review. Decide on `code`, which is stable; `message` is a Spanish explanation for people.
+     */
+    warnings: Array<{
+        /**
+         * Stable warning code: an import purchase without customs document, a simplified purchase with deductible VAT, an investment good without origin invoice, a counterparty recorded as not registered that is written as another proof document, or an investment good that does not fit the VAT-only investment book.
+         */
+        code: 'import_purchase_without_customs_document' | 'simplified_purchase_with_deductible_vat' | 'investment_good_without_origin_invoice' | 'counterparty_not_registered_review' | 'investment_good_excluded_from_vat_book';
+        /**
+         * Explanation of the warning, in Spanish.
+         */
+        message: string;
+        /**
+         * How many entries, invoices or goods the warning affects.
+         */
+        count: number;
+    }>;
 };
 
 /**
@@ -36124,6 +36967,26 @@ export type InvoiceWritable = {
     series: SeriesRef;
     client: ClientRef;
     /**
+     * Recipient of a complete invoice issued WITHOUT the recipient's tax ID (article 6.1.d of Royal Decree 1619/2012): name, address and country only, copied onto the invoice when it was issued. When it is present the invoice has no contact, so `client.id` is `null` and `client.name` repeats `recipient.name`. `null` on every invoice that has a client, which is the common case. Only the account's automatic invoicing creates this kind of invoice, and its VeriFactu record is `F2` (`R5` for its corrective).
+     */
+    recipient: {
+        /**
+         * Name of the recipient.
+         */
+        name: string;
+        /**
+         * Street address of the recipient.
+         */
+        address: string | null;
+        postal_code: string | null;
+        city: string | null;
+        province: string | null;
+        /**
+         * ISO 3166-1 alpha-2 country code of the recipient, such as `US`.
+         */
+        country: string | null;
+    } | null;
+    /**
      * Public invoice status. `issued` means the invoice has been ISSUED (definitive number, VeriFactu record); it says nothing about delivery, which lives in `is_sent`/`sent_at`/`sent_via`. `paid` and `partially_paid` are derived from the payment ledger. Before API version `2026-10-01` the issued status is published as `sent` (that contract called issuing "sending"), so `sent` only appears for integrations pinned to an earlier version.
      */
     status: 'draft' | 'scheduled' | 'issued' | 'paid' | 'partially_paid' | 'overdue' | 'cancelled' | 'annulled' | 'sent';
@@ -36301,6 +37164,10 @@ export type InvoiceWritable = {
      * Where the invoice comes from: `native` (issued in Factuarea) or `historical_import` (a historical invoice registered by import: literal number from the file, no series counter and no VeriFactu record).
      */
     origin: 'native' | 'historical_import';
+    /**
+     * Own language of the invoice (`es`, `en` or `ca`): fixed when the account's automatic invoicing creates it and read-only, so no write operation accepts it. `null` when the invoice has no language of its own, which is the common case: its PDF and its email then come out in the company's issuing language.
+     */
+    document_language: 'es' | 'en' | 'ca' | null;
     pdf_output_state: DocumentPdfOutputState;
     presentation: DocumentPresentationState | null;
     created_at: string;
@@ -40127,6 +40994,73 @@ export type PublicApiV1PdfCommercialIdentitiesArchiveResponses = {
 };
 
 export type PublicApiV1PdfCommercialIdentitiesArchiveResponse = PublicApiV1PdfCommercialIdentitiesArchiveResponses[keyof PublicApiV1PdfCommercialIdentitiesArchiveResponses];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the expense category.
+         */
+        expense_category: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/expense-categories/{expense_category}/archive';
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveError = PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveErrors];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses = {
+    200: {
+        data: ExpenseCategory;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses];
 
 export type PublicApiV1PacksArchiveData = {
     body?: never;
@@ -49012,6 +49946,298 @@ export type PublicApiV1EmployeesCreateResponses = {
 
 export type PublicApiV1EmployeesCreateResponse = PublicApiV1EmployeesCreateResponses[keyof PublicApiV1EmployeesCreateResponses];
 
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Which categories to list: `active` (the default), `archived` or `all`. Any other value returns 422 on `status`.
+         */
+        status?: 'active' | 'archived' | 'all';
+    };
+    url: '/companies/{company}/purchase-invoices/expense-categories';
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesError = PublicApiV1PurchaseInvoicesExpenseCategoriesErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesErrors];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesResponses = {
+    200: {
+        data: ExpenseCategoryList;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesResponses];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData = {
+    body: CreateExpenseCategoryRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/expense-categories';
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesCreateError = PublicApiV1PurchaseInvoicesExpenseCategoriesCreateErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesCreateErrors];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses = {
+    /**
+     * Expense category created successfully. The `Location` header contains the canonical URL of the newly created resource.
+     */
+    201: {
+        data: ExpenseCategory;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses];
+
+export type PublicApiV1FixedAssetsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: pass the `id` of the last object on the previous page (the `next_cursor` of the previous response).
+         */
+        starting_after?: string;
+        /**
+         * Effective status today: `draft`, `amortizing`, `amortized` or `disposed`. An asset whose plan has ended reads as `amortized`. Exact match on `status`.
+         */
+        status?: 'draft' | 'amortizing' | 'amortized' | 'disposed';
+        /**
+         * Comma-separated list of values (CSV).
+         */
+        'status[in]'?: string;
+        /**
+         * Type of fixed asset (the "Tipo de bien" of the AEAT investment-goods book). Exact match on `asset_type`.
+         */
+        asset_type?: 'it_equipment' | 'software' | 'tools' | 'furniture' | 'installations' | 'machinery' | 'vehicles' | 'buildings' | 'other_tangible' | 'cattle_swine_sheep_goats' | 'equine_non_citrus_fruit' | 'citrus_vineyards' | 'olive_grove';
+        /**
+         * Expense ID (UUID v7): the fixed assets whose origin is a line of that expense. Exact match on `purchase_invoice_id`.
+         */
+        purchase_invoice_id?: string;
+        /**
+         * Free-text search (max 100 characters), case-insensitive, over the asset name and the number and supplier of its origin expense. Combined with the other filters (AND).
+         */
+        search?: string;
+    };
+    url: '/companies/{company}/fixed-assets';
+};
+
+export type PublicApiV1FixedAssetsListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsListError = PublicApiV1FixedAssetsListErrors[keyof PublicApiV1FixedAssetsListErrors];
+
+export type PublicApiV1FixedAssetsListResponses = {
+    200: PaginatedList & {
+        data?: Array<FixedAsset>;
+    };
+};
+
+export type PublicApiV1FixedAssetsListResponse = PublicApiV1FixedAssetsListResponses[keyof PublicApiV1FixedAssetsListResponses];
+
+export type PublicApiV1FixedAssetsCreateData = {
+    body: CreateFixedAssetRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/fixed-assets';
+};
+
+export type PublicApiV1FixedAssetsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsCreateError = PublicApiV1FixedAssetsCreateErrors[keyof PublicApiV1FixedAssetsCreateErrors];
+
+export type PublicApiV1FixedAssetsCreateResponses = {
+    /**
+     * Fixed asset created successfully. The `Location` header contains the canonical URL of the newly created resource.
+     */
+    201: {
+        data: FixedAsset;
+    };
+};
+
+export type PublicApiV1FixedAssetsCreateResponse = PublicApiV1FixedAssetsCreateResponses[keyof PublicApiV1FixedAssetsCreateResponses];
+
 export type PublicApiV1InvoicesListData = {
     body?: never;
     headers?: {
@@ -51277,6 +52503,10 @@ export type PublicApiV1PurchaseInvoicesListData = {
          * Comma-separated list of values (CSV).
          */
         'supplier_id[in]'?: string;
+        /**
+         * Expense category ID (UUID v7), archived ones included, or `none` for expenses without a category. An unknown or foreign category returns an empty page. Exact match on `expense_category_id`.
+         */
+        expense_category_id?: string;
         /**
          * Creation date (ISO 8601). Greater than or equal to the given value.
          */
@@ -55120,6 +56350,200 @@ export type PublicApiV1DeliveryNotesUpdateResponses = {
 
 export type PublicApiV1DeliveryNotesUpdateResponse = PublicApiV1DeliveryNotesUpdateResponses[keyof PublicApiV1DeliveryNotesUpdateResponses];
 
+export type PublicApiV1FixedAssetsDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the fixed asset.
+         */
+        fixed_asset: string;
+    };
+    query?: never;
+    url: '/companies/{company}/fixed-assets/{fixed_asset}';
+};
+
+export type PublicApiV1FixedAssetsDeleteErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsDeleteError = PublicApiV1FixedAssetsDeleteErrors[keyof PublicApiV1FixedAssetsDeleteErrors];
+
+export type PublicApiV1FixedAssetsDeleteResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1FixedAssetsDeleteResponse = PublicApiV1FixedAssetsDeleteResponses[keyof PublicApiV1FixedAssetsDeleteResponses];
+
+export type PublicApiV1FixedAssetsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the fixed asset.
+         */
+        fixed_asset: string;
+    };
+    query?: never;
+    url: '/companies/{company}/fixed-assets/{fixed_asset}';
+};
+
+export type PublicApiV1FixedAssetsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsShowError = PublicApiV1FixedAssetsShowErrors[keyof PublicApiV1FixedAssetsShowErrors];
+
+export type PublicApiV1FixedAssetsShowResponses = {
+    200: {
+        data: FixedAsset;
+    };
+};
+
+export type PublicApiV1FixedAssetsShowResponse = PublicApiV1FixedAssetsShowResponses[keyof PublicApiV1FixedAssetsShowResponses];
+
+export type PublicApiV1FixedAssetsUpdateData = {
+    body?: UpdateFixedAssetRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the fixed asset.
+         */
+        fixed_asset: string;
+    };
+    query?: never;
+    url: '/companies/{company}/fixed-assets/{fixed_asset}';
+};
+
+export type PublicApiV1FixedAssetsUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsUpdateError = PublicApiV1FixedAssetsUpdateErrors[keyof PublicApiV1FixedAssetsUpdateErrors];
+
+export type PublicApiV1FixedAssetsUpdateResponses = {
+    200: {
+        data: FixedAsset;
+    };
+};
+
+export type PublicApiV1FixedAssetsUpdateResponse = PublicApiV1FixedAssetsUpdateResponses[keyof PublicApiV1FixedAssetsUpdateResponses];
+
 export type PublicApiV1InvoicesDeleteData = {
     body?: never;
     headers: {
@@ -57627,7 +59051,7 @@ export type PublicApiV1PurchaseInvoicesUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -60423,6 +61847,73 @@ export type PublicApiV1StoresUpdateResponses = {
 
 export type PublicApiV1StoresUpdateResponse = PublicApiV1StoresUpdateResponses[keyof PublicApiV1StoresUpdateResponses];
 
+export type PublicApiV1FixedAssetsDisposeData = {
+    body: DisposeFixedAssetRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the fixed asset.
+         */
+        fixed_asset: string;
+    };
+    query?: never;
+    url: '/companies/{company}/fixed-assets/{fixed_asset}/dispose';
+};
+
+export type PublicApiV1FixedAssetsDisposeErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1FixedAssetsDisposeError = PublicApiV1FixedAssetsDisposeErrors[keyof PublicApiV1FixedAssetsDisposeErrors];
+
+export type PublicApiV1FixedAssetsDisposeResponses = {
+    200: {
+        data: FixedAsset;
+    };
+};
+
+export type PublicApiV1FixedAssetsDisposeResponse = PublicApiV1FixedAssetsDisposeResponses[keyof PublicApiV1FixedAssetsDisposeResponses];
+
 export type PublicApiV1ContactsImportsErrorsData = {
     body?: never;
     headers?: {
@@ -62506,6 +63997,71 @@ export type PublicApiV1ProjectsTasksExportResponses = {
 };
 
 export type PublicApiV1ProjectsTasksExportResponse = PublicApiV1ProjectsTasksExportResponses[keyof PublicApiV1ProjectsTasksExportResponses];
+
+export type PublicApiV1VatRegistersExportData = {
+    body: ExportVatRegisterV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * VAT register book: `issued`, `received` or `investment_goods`.
+         */
+        book: string;
+    };
+    query?: never;
+    url: '/companies/{company}/vat-registers/{book}/export';
+};
+
+export type PublicApiV1VatRegistersExportErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VatRegistersExportError = PublicApiV1VatRegistersExportErrors[keyof PublicApiV1VatRegistersExportErrors];
+
+export type PublicApiV1VatRegistersExportResponses = {
+    200: Blob | File;
+};
+
+export type PublicApiV1VatRegistersExportResponse = PublicApiV1VatRegistersExportResponses[keyof PublicApiV1VatRegistersExportResponses];
 
 export type PublicApiV1ContactsFindByExternalIdData = {
     body: FindBusinessContactByExternalIdV1Request;
@@ -70529,6 +72085,82 @@ export type PublicApiV1TransportDocumentsStatusesResponses = {
 
 export type PublicApiV1TransportDocumentsStatusesResponse = PublicApiV1TransportDocumentsStatusesResponses[keyof PublicApiV1TransportDocumentsStatusesResponses];
 
+export type PublicApiV1VatRegistersSummaryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * VAT register book: `issued`, `received` or `investment_goods`.
+         */
+        book: string;
+    };
+    query: {
+        /**
+         * Fiscal year of the register, for example `2026`. An integer; a year outside the supported window returns 422 `invalid_period`.
+         */
+        year: number;
+        /**
+         * Quarter of the summary, from 1 to 4. Omit it to summarise the whole year.
+         */
+        quarter?: number;
+        /**
+         * With `true` the summary runs from 1 January to the end of `quarter`, as the export file does; with `false` or omitted it covers only that quarter. Accepts `true` and `false` as text.
+         */
+        accumulated?: boolean;
+    };
+    url: '/companies/{company}/vat-registers/{book}/summary';
+};
+
+export type PublicApiV1VatRegistersSummaryErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VatRegistersSummaryError = PublicApiV1VatRegistersSummaryErrors[keyof PublicApiV1VatRegistersSummaryErrors];
+
+export type PublicApiV1VatRegistersSummaryResponses = {
+    200: {
+        data: VatRegisterSummary;
+    };
+};
+
+export type PublicApiV1VatRegistersSummaryResponse = PublicApiV1VatRegistersSummaryResponses[keyof PublicApiV1VatRegistersSummaryResponses];
+
 export type PublicApiV1VerifactuRecordsActivitiesData = {
     body?: never;
     headers?: {
@@ -73718,61 +75350,6 @@ export type PublicApiV1EventsListResponses = {
 
 export type PublicApiV1EventsListResponse = PublicApiV1EventsListResponses[keyof PublicApiV1EventsListResponses];
 
-export type PublicApiV1PurchaseInvoicesExpenseCategoriesData = {
-    body?: never;
-    headers?: {
-        /**
-         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
-         */
-        'Factuarea-Version'?: string;
-    };
-    path: {
-        /**
-         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
-         */
-        company: string;
-    };
-    query?: never;
-    url: '/companies/{company}/purchase-invoices/expense-categories';
-};
-
-export type PublicApiV1PurchaseInvoicesExpenseCategoriesErrors = {
-    /**
-     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
-     */
-    400: Error;
-    /**
-     * Missing or invalid API key.
-     */
-    401: Error;
-    /**
-     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
-     */
-    403: Error;
-    /**
-     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
-     */
-    404: Error;
-    /**
-     * Rate limit exceeded. Retry after the duration in `Retry-After`.
-     */
-    429: Error;
-    /**
-     * Unexpected server error.
-     */
-    500: Error;
-};
-
-export type PublicApiV1PurchaseInvoicesExpenseCategoriesError = PublicApiV1PurchaseInvoicesExpenseCategoriesErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesErrors];
-
-export type PublicApiV1PurchaseInvoicesExpenseCategoriesResponses = {
-    200: {
-        data: ExpenseCategoryList;
-    };
-};
-
-export type PublicApiV1PurchaseInvoicesExpenseCategoriesResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesResponses];
-
 export type PublicApiV1HolidaysListData = {
     body?: never;
     headers?: {
@@ -73899,7 +75476,7 @@ export type PublicApiV1IntegrationsEventsListData = {
         /**
          * Typed reason why the event was discarded, from the closed catalogue.
          */
-        discard_reason?: 'event_not_normalizable' | 'duplicate_redelivery' | 'connected_account_missing' | 'connected_account_unknown' | 'spontaneous_payment_missing_id' | 'autoinvoicing_disabled' | 'unsupported_currency' | 'refund_without_items' | 'refund_autoinvoicing_disabled' | 'subscription_missing_invoice_id' | 'subscription_proration_review' | 'subscription_not_a_cycle' | 'subscription_trial_skipped' | 'subscription_autoinvoicing_disabled' | 'subscription_already_invoiced' | 'payout_missing_id' | 'payout_connected_account_missing' | 'payment_failed' | 'event_type_not_covered' | 'checkout_lines_retrieve_failed' | 'reversal_payment_not_found' | 'reversal_already_applied' | 'dispute_in_progress' | 'dispute_resolved' | 'test_mode_event' | 'order_event_not_covered' | 'store_not_found' | 'store_environment_test' | 'refund_before_order' | 'refund_reason_unmapped' | 'recurring_invoice_overlap' | 'series_date_clamped' | 'store_autoinvoicing_disabled' | 'vat_residual_out_of_tolerance' | 'simplified_absolute_limit_exceeded' | 'simplified_threshold_exceeded_without_recipient' | 'store_requires_tax_id' | 'order_line_amount_exceeds_column' | 'order_status_unknown' | 'refund_not_settled' | 'protected_customer_data_unavailable' | 'excluded_by_charge_rule' | 'handled_by_stripe_invoice' | 'stripe_authorization_required' | 'stripe_app_uninstalled' | 'refund_of_non_invoiced_charge' | 'stripe_invoice_without_amount' | 'deauthorization_not_applicable';
+        discard_reason?: 'event_not_normalizable' | 'duplicate_redelivery' | 'connected_account_missing' | 'connected_account_unknown' | 'spontaneous_payment_missing_id' | 'autoinvoicing_disabled' | 'unsupported_currency' | 'refund_without_items' | 'refund_autoinvoicing_disabled' | 'subscription_missing_invoice_id' | 'subscription_proration_review' | 'subscription_not_a_cycle' | 'subscription_trial_skipped' | 'subscription_autoinvoicing_disabled' | 'subscription_already_invoiced' | 'payout_missing_id' | 'payout_connected_account_missing' | 'payment_failed' | 'event_type_not_covered' | 'checkout_lines_retrieve_failed' | 'reversal_payment_not_found' | 'reversal_already_applied' | 'dispute_in_progress' | 'dispute_resolved' | 'test_mode_event' | 'order_event_not_covered' | 'store_not_found' | 'store_environment_test' | 'refund_before_order' | 'refund_reason_unmapped' | 'recurring_invoice_overlap' | 'series_date_clamped' | 'store_autoinvoicing_disabled' | 'vat_residual_out_of_tolerance' | 'simplified_absolute_limit_exceeded' | 'simplified_threshold_exceeded_without_recipient' | 'store_requires_tax_id' | 'order_line_amount_exceeds_column' | 'order_status_unknown' | 'refund_not_settled' | 'protected_customer_data_unavailable' | 'excluded_by_charge_rule' | 'handled_by_stripe_invoice' | 'stripe_authorization_required' | 'stripe_app_uninstalled' | 'refund_of_non_invoiced_charge' | 'stripe_invoice_without_amount' | 'deauthorization_not_applicable' | 'stripe_tax_rate_unresolved' | 'stripe_taxability_reason_unsupported' | 'stripe_foreign_vat' | 'stripe_tax_jurisdiction_unknown' | 'reverse_charge_without_vat_id' | 'recipient_details_required' | 'recipient_tax_id_required' | 'subscription_credit_to_balance' | 'customer_balance_applied' | 'withholding_with_stripe_tax';
         /**
          * Whether the event was parked with its content so it can be replayed.
          */
@@ -76666,7 +78243,7 @@ export type PublicApiV1StripeAutoinvoicingPaymentsListData = {
     };
     query?: {
         /**
-         * Only payments of this origin: `subscription` or `oneshot`.
+         * Only payments of this origin: `subscription` (sign-up, renewal, plan change or threshold charge of a subscription) or `oneshot`.
          */
         origin?: 'subscription' | 'oneshot';
     };
@@ -77064,6 +78641,74 @@ export type PublicApiV1TasksLinkedResponses = {
 };
 
 export type PublicApiV1TasksLinkedResponse = PublicApiV1TasksLinkedResponses[keyof PublicApiV1TasksLinkedResponses];
+
+export type PublicApiV1TaxReportsFilingsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Only the filing marks of this fiscal year. An integer from 2024 up to the year after the current one. Omit it to list the marks of every year.
+         */
+        year?: number;
+        /**
+         * Only the filing mark of this quarter, from 1 to 4. Omit it to list the marks of every quarter. Combined with `year` it returns at most one mark.
+         */
+        quarter?: number;
+    };
+    url: '/companies/{company}/tax-reports/filings';
+};
+
+export type PublicApiV1TaxReportsFilingsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed for the tax report request — e.g. an invalid period (Modelo 303 requires a quarter, Modelo 347 does not admit one, or the year is out of range), no invoices in the period, or an unsupported output format. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TaxReportsFilingsError = PublicApiV1TaxReportsFilingsErrors[keyof PublicApiV1TaxReportsFilingsErrors];
+
+export type PublicApiV1TaxReportsFilingsResponses = {
+    200: {
+        data: Array<TaxReportFiling>;
+    };
+};
+
+export type PublicApiV1TaxReportsFilingsResponse = PublicApiV1TaxReportsFilingsResponses[keyof PublicApiV1TaxReportsFilingsResponses];
 
 export type PublicApiV1TaxReportsHistoryData = {
     body?: never;
@@ -78172,6 +79817,76 @@ export type PublicApiV1SeriesSetDefaultResponses = {
 };
 
 export type PublicApiV1SeriesSetDefaultResponse = PublicApiV1SeriesSetDefaultResponses[keyof PublicApiV1SeriesSetDefaultResponses];
+
+export type PublicApiV1TaxReportsMarkFiledData = {
+    body: MarkTaxReportFiledV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/tax-reports/130/filing';
+};
+
+export type PublicApiV1TaxReportsMarkFiledErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * Validation failed for the tax report request — e.g. an invalid period (Modelo 303 requires a quarter, Modelo 347 does not admit one, or the year is out of range), no invoices in the period, or an unsupported output format. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TaxReportsMarkFiledError = PublicApiV1TaxReportsMarkFiledErrors[keyof PublicApiV1TaxReportsMarkFiledErrors];
+
+export type PublicApiV1TaxReportsMarkFiledResponses = {
+    /**
+     * Filing mark created successfully. The `Location` header contains the URL of the filings list narrowed to the marked period (`year` and `quarter` query parameters).
+     */
+    201: {
+        data: TaxReportFiling;
+    };
+};
+
+export type PublicApiV1TaxReportsMarkFiledResponse = PublicApiV1TaxReportsMarkFiledResponses[keyof PublicApiV1TaxReportsMarkFiledResponses];
 
 export type PublicApiV1SeriesShowData = {
     body?: never;
@@ -81227,6 +82942,70 @@ export type PublicApiV1MonthlyTimeRecordClosesReopenResponses = {
 
 export type PublicApiV1MonthlyTimeRecordClosesReopenResponse = PublicApiV1MonthlyTimeRecordClosesReopenResponses[keyof PublicApiV1MonthlyTimeRecordClosesReopenResponses];
 
+export type PublicApiV1TaxReportsReopenFiledData = {
+    body: ReopenTaxReportV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/tax-reports/130/filing/reopen';
+};
+
+export type PublicApiV1TaxReportsReopenFiledErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed for the tax report request — e.g. an invalid period (Modelo 303 requires a quarter, Modelo 347 does not admit one, or the year is out of range), no invoices in the period, or an unsupported output format. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TaxReportsReopenFiledError = PublicApiV1TaxReportsReopenFiledErrors[keyof PublicApiV1TaxReportsReopenFiledErrors];
+
+export type PublicApiV1TaxReportsReopenFiledResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1TaxReportsReopenFiledResponse = PublicApiV1TaxReportsReopenFiledResponses[keyof PublicApiV1TaxReportsReopenFiledResponses];
+
 export type PublicApiV1TransportDocumentsReopenData = {
     body: ReopenTransportDocumentRequest;
     headers?: {
@@ -82471,6 +84250,73 @@ export type PublicApiV1PdfCommercialIdentitiesRestoreResponses = {
 };
 
 export type PublicApiV1PdfCommercialIdentitiesRestoreResponse = PublicApiV1PdfCommercialIdentitiesRestoreResponses[keyof PublicApiV1PdfCommercialIdentitiesRestoreResponses];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the expense category.
+         */
+        expense_category: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/expense-categories/{expense_category}/restore';
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreError = PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreErrors];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses = {
+    200: {
+        data: ExpenseCategory;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses];
 
 export type PublicApiV1PacksRestoreData = {
     body?: never;
@@ -89881,6 +91727,73 @@ export type PublicApiV1ContactsUpdateCustomerProfileResponses = {
 };
 
 export type PublicApiV1ContactsUpdateCustomerProfileResponse = PublicApiV1ContactsUpdateCustomerProfileResponses[keyof PublicApiV1ContactsUpdateCustomerProfileResponses];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData = {
+    body: UpdateExpenseCategoryRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the expense category.
+         */
+        expense_category: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/expense-categories/{expense_category}';
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateError = PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateErrors[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateErrors];
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses = {
+    200: {
+        data: ExpenseCategory;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponse = PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses[keyof PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses];
 
 export type PublicApiV1ProductsUpdateStockData = {
     body: UpdateProductStockRequest;

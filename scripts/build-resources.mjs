@@ -75,9 +75,14 @@ const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 /**
  * Operations whose `text/csv` response is returned as a `BinaryResponse`. Other
  * operations that list `text/csv` keep their existing return type, so adding one
- * here is an explicit decision per operation.
+ * here is an explicit decision per operation. An operation that answers with a
+ * workbook (`xlsx`) or a CSV, like the VAT register export, goes here too: the
+ * CSV entry is what makes the whole response a file.
  */
-const BINARY_CSV_OPERATIONS = new Set(["public-api.v1.contacts.imports.errors"]);
+const BINARY_CSV_OPERATIONS = new Set([
+  "public-api.v1.contacts.imports.errors",
+  "public-api.v1.vat_registers.export",
+]);
 
 /**
  * Operations that must never be retried automatically, with the reason. The
@@ -99,7 +104,12 @@ const NO_RETRY_OPERATIONS = new Map([
 /** Header parameters the client already manages (version, idempotency, profile). */
 const MANAGED_HEADERS = new Set(["idempotency-key", "factuarea-version", "x-active-profile"]);
 
-const LEGACY_CONFIG_SECOND = new Set(["public-api.v1.invoices.pdf_link", "public-api.v1.series.active"]);
+const LEGACY_CONFIG_SECOND = new Set([
+  "public-api.v1.invoices.pdf_link",
+  "public-api.v1.series.active",
+  // The listing of expense categories gained its first query parameter, `status`.
+  "public-api.v1.purchase_invoices.expense_categories",
+]);
 
 function camel(segment) {
   const parts = segment.replace(/-/g, "_").split("_");
@@ -552,6 +562,52 @@ function methodSource(entry) {
 }
 
 /**
+ * A listing and a group of operations can share a name: `purchase_invoices.expense_categories`
+ * lists, and `purchase_invoices.expense_categories.create` belongs to the group of the same
+ * name. A class cannot declare a field and a method called the same (TS2300), and the listing
+ * was there first, so it keeps its name: the member is ONE callable. Calling it runs the
+ * listing (`purchaseInvoices.expenseCategories(company)`, as before) and the group's methods
+ * and namespaces hang from it (`purchaseInvoices.expenseCategories.create(company, body)`).
+ *
+ * The generated file declares it with three pieces, all emitted by `classSource` below:
+ * the group class (`…Resource`), a helper class (`…Call`) whose only method, `invoke`, is the
+ * listing, and the type of the member (`…Resource & …Call["invoke"]`, which keeps every
+ * overload of the listing). `callableGroup`, the runtime half, is copied into each file that
+ * needs it, so unrelated generated files stay byte-identical.
+ */
+const CALLABLE_GROUP_SOURCE = `/**
+ * A group of operations that is also callable: the listing and the group share
+ * their name, so \`parent.name(...)\` runs the listing and \`parent.name.method(...)\`
+ * the group's methods. Methods and namespaces of the group are bound to it.
+ */
+function callableGroup<G extends BaseResource, C extends { invoke(...args: never[]): unknown }>(
+  group: G,
+  caller: C,
+): G & C["invoke"] {
+  const callable = ((...args: unknown[]): unknown =>
+    (caller.invoke as (...args: unknown[]) => unknown).apply(caller, args)) as unknown as G & C["invoke"];
+  const names = new Set<string>(Object.keys(group));
+  for (
+    let proto = Object.getPrototypeOf(group) as object | null;
+    proto && proto !== BaseResource.prototype;
+    proto = Object.getPrototypeOf(proto) as object | null
+  ) {
+    for (const name of Object.getOwnPropertyNames(proto)) names.add(name);
+  }
+  names.delete("constructor");
+  const members = group as unknown as Record<string, unknown>;
+  for (const name of names) {
+    const member = members[name];
+    if (typeof member === "function") {
+      Object.defineProperty(callable, name, { value: member.bind(group), enumerable: true, configurable: true });
+    } else if (member instanceof BaseResource) {
+      Object.defineProperty(callable, name, { value: member, enumerable: true, configurable: true });
+    }
+  }
+  return callable;
+}`;
+
+/**
  * Emits the class of a namespace node and, recursively, of every descendant.
  * `nested` holds the descendant sources, which the file writes BEFORE this
  * class because the class references them. Class names concatenate the
@@ -563,13 +619,47 @@ function classSource(prefix, node) {
   const nested = [];
   const childFields = [];
 
+  // Operations whose name is also the name of a child group become that group's
+  // callable member (see CALLABLE_GROUP_SOURCE); the rest are plain methods.
+  const groupNames = new Set([...node.children.keys()].map(camel));
+  const listings = new Map(node.ops.filter((op) => groupNames.has(op.action)).map((op) => [op.action, op]));
+  const plainOps = node.ops.filter((op) => !groupNames.has(op.action));
+
   for (const [childName, child] of node.children) {
     const emitted = classSource(`${prefix}${pascal(childName)}`, child);
     nested.push(...emitted.nested, emitted.source);
-    childFields.push({ name: camel(childName), className: emitted.className });
+    const listing = listings.get(camel(childName));
+    if (!listing) {
+      childFields.push({
+        name: camel(childName),
+        className: emitted.className,
+        init: `new ${emitted.className}(client)`,
+      });
+      continue;
+    }
+    const memberType = `${prefix}${pascal(childName)}`;
+    const callClass = `${memberType}Call`;
+    nested.push(
+      [
+        `export class ${callClass} extends BaseResource {`,
+        methodSource({ ...listing, action: "invoke" }),
+        "}",
+      ].join("\n"),
+      [
+        "/**",
+        ` * \`${camel(childName)}(...)\` runs the operation ${listing.operationId}, and the methods of the group of the same name hang from the same member.`,
+        " */",
+        `export type ${memberType} = ${emitted.className} & ${callClass}["invoke"];`,
+      ].join("\n")
+    );
+    childFields.push({
+      name: camel(childName),
+      className: memberType,
+      init: `callableGroup(new ${emitted.className}(client), new ${callClass}(client))`,
+    });
   }
 
-  const methods = node.ops.map(methodSource).join("\n\n");
+  const methods = plainOps.map(methodSource).join("\n\n");
 
   const lines = [];
   lines.push(`export class ${className} extends BaseResource {`);
@@ -581,7 +671,7 @@ function classSource(prefix, node) {
     lines.push("  constructor(client: HttpClient) {");
     lines.push("    super(client);");
     for (const f of childFields) {
-      lines.push(`    this.${f.name} = new ${f.className}(client);`);
+      lines.push(`    this.${f.name} = ${f.init};`);
     }
     lines.push("  }");
     if (methods) lines.push("");
@@ -641,7 +731,9 @@ for (const top of sortedTops) {
   if (generatedTypes.length > 0) {
     fileHeader += `import type { ${generatedTypes.join(", ")} } from "../generated/types.gen.js";\n`;
   }
-  const parts = [fileHeader, ...body];
+  // The runtime half of a listing that is also a group, only where one exists.
+  const usesCallableGroup = body.some((source) => source.includes("callableGroup("));
+  const parts = [fileHeader, ...(usesCallableGroup ? [CALLABLE_GROUP_SOURCE] : []), ...body];
 
   const fileName = `${top}.ts`;
   writeFileSync(join(outDir, fileName), parts.join("\n\n") + "\n", "utf8");
