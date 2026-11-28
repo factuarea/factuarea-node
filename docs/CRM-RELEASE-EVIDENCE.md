@@ -8,7 +8,7 @@ Closes task 3.1 of `crm-node-sdk-delivery`. Nothing is published: no `npm publis
 - Contract: the frozen release export of the main repo (`backend/api.json`, `CRM_RATIFIED=true`, `CRM_CAPABILITIES=all`), copied to `spec/openapi.json` indented at 2.
 - Canonical digest (`canonicalize()` of `scripts/spec-sync.mjs`: no `x-codeSamples`, sorted keys, compact JSON), identical in the source and in `spec/openapi.json`:
 
-  `fda57836698a6175dfa37d24aa0f8535e63b2ba0a1c9394f883a5ccf54c18af5`
+  `9ab60e624e63fe8b9cfb9dab888681df062f03d9662a59f3ea4d13a4bd53a83e`
 
 - Operations: 736 before, 1144 after, +408 CRM, 0 removed, 0 with a changed method or path.
 

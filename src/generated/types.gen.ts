@@ -7891,7 +7891,7 @@ export type CrmAccessContext = {
     authorization_version: string;
     sandbox: boolean;
     availability: Array<{
-        operation: 'automation.crm_action_rule_activate' | 'automation.crm_action_rule_get' | 'automation.crm_action_rule_save' | 'automation.crm_rule_dry_run' | 'automation.crm_sequence_cancel' | 'automation.crm_sequence_enrol' | 'automation.crm_sequence_enrol_original' | 'automation.crm_sequence_get' | 'automation.crm_sequence_list' | 'automation.crm_sequence_pause' | 'automation.crm_sequence_preview' | 'automation.crm_sequence_recipe_get' | 'automation.crm_sequence_recipe_publish' | 'automation.crm_sequence_resume' | 'automation.crm_sequence_save' | 'automation.crm_sequence_save_original' | 'booking.cancel_public' | 'booking.create_public' | 'booking.expire_hold' | 'booking.get_public_availability' | 'booking.get_public_management' | 'booking.get_service' | 'booking.list_bookings' | 'booking.list_services' | 'booking.public_configuration' | 'booking.public_receipt' | 'booking.recover_projection' | 'booking.reschedule_public' | 'booking.save_service' | 'booking.sequence_stop_decision' | 'booking.service_receipt' | 'conversations.archive' | 'conversations.configure_mailbox' | 'conversations.get' | 'conversations.get_attachment' | 'conversations.ingest' | 'conversations.list' | 'conversations.mailbox_configuration_original' | 'conversations.save_draft' | 'conversations.send' | 'conversations.set_links' | 'conversations.upload_attachment' | 'conversations.writer_bootstrap' | 'crm_access_context.show' | 'crm_access_policies.index' | 'crm_access_policies.set' | 'crm_activities.comment' | 'crm_activities.configure_response_sla' | 'crm_activities.create' | 'crm_activities.delete_attachment' | 'crm_activities.download_attachment' | 'crm_activities.export' | 'crm_activities.index' | 'crm_activities.response_sla_policies' | 'crm_activities.show' | 'crm_activities.transition' | 'crm_activities.update' | 'crm_activities.upload_attachment' | 'crm_assignment_policies.create' | 'crm_assignment_policies.index' | 'crm_assignment_policies.preview' | 'crm_assignment_policies.show' | 'crm_assignment_policies.update' | 'crm_capture_forms.index' | 'crm_capture_forms.meta_reauthorize' | 'crm_capture_forms.metrics' | 'crm_capture_forms.prepare_save' | 'crm_capture_forms.publish' | 'crm_capture_forms.reauthorize' | 'crm_capture_forms.references' | 'crm_capture_forms.rotate' | 'crm_capture_forms.save' | 'crm_capture_forms.save_original' | 'crm_capture_forms.show' | 'crm_capture_submissions.create' | 'crm_capture_submissions.index' | 'crm_capture_submissions.meta_recover' | 'crm_capture_submissions.original' | 'crm_capture_submissions.replay' | 'crm_capture_submissions.show' | 'crm_configuration.apply_pack' | 'crm_configuration.archive_field_definition' | 'crm_configuration.create_scoring_policy' | 'crm_configuration.enable_contact_lifecycle' | 'crm_configuration.export_field_values' | 'crm_configuration.get_field_values' | 'crm_configuration.get_original_pack_receipt' | 'crm_configuration.get_pack_conflicts' | 'crm_configuration.get_pack_plan' | 'crm_configuration.index' | 'crm_configuration.list_packs' | 'crm_configuration.list_scoring_policies' | 'crm_configuration.options' | 'crm_configuration.preview_field_values' | 'crm_configuration.preview_pack' | 'crm_configuration.publish_scoring_policy' | 'crm_configuration.replace_field_values' | 'crm_configuration.save_field_definition' | 'crm_configuration.save_field_option' | 'crm_configuration.save_scoring_policy' | 'crm_configuration.save_taxonomy' | 'crm_configuration.save_taxonomy_term' | 'crm_configuration.simulate_scoring_policy' | 'crm_configuration.undo_pack_installation' | 'crm_connections.configure' | 'crm_connections.disconnect' | 'crm_connections.holded_disconnect' | 'crm_connections.holded_poll' | 'crm_connections.list' | 'crm_connections.microsoft365_disconnect' | 'crm_connections.microsoft365_install' | 'crm_connections.microsoft365_lifecycle_read' | 'crm_connections.microsoft365_renew' | 'crm_connections.sync_conflict_resolve' | 'crm_connections.sync_control' | 'crm_connections.sync_history' | 'crm_connections.sync_issues' | 'crm_connections.sync_issues_export' | 'crm_connections.sync_issues_export_download' | 'crm_connections.sync_pause' | 'crm_connections.sync_preview' | 'crm_connections.sync_resume' | 'crm_connections.sync_run' | 'crm_connections.sync_start' | 'crm_contact_people.archive' | 'crm_contact_people.create' | 'crm_contact_people.duplicates' | 'crm_contact_people.index' | 'crm_contact_people.merge' | 'crm_contact_people.merge_preview' | 'crm_contact_people.normalize' | 'crm_contact_people.options' | 'crm_contact_people.relationships' | 'crm_contact_people.show' | 'crm_contact_people.update' | 'crm_data_governance.approve_data_request' | 'crm_data_governance.cancel_data_request' | 'crm_data_governance.download_data_export' | 'crm_data_governance.execute_data_request' | 'crm_data_governance.get_contactability' | 'crm_data_governance.get_data_request' | 'crm_data_governance.list_data_request' | 'crm_data_governance.preview_data_request' | 'crm_data_governance.ratify_privacy_policy' | 'crm_data_governance.set_contactability' | 'crm_documents.archive' | 'crm_documents.download' | 'crm_documents.get' | 'crm_documents.invoice_original_get' | 'crm_documents.link' | 'crm_documents.list' | 'crm_documents.rename' | 'crm_documents.replace_version' | 'crm_documents.restore' | 'crm_documents.restore_original_get' | 'crm_documents.revoke_share' | 'crm_documents.share' | 'crm_documents.upload' | 'crm_field_access_policies.create' | 'crm_field_access_policies.index' | 'crm_field_access_policies.show' | 'crm_field_access_policies.update' | 'crm_forecast.capture_snapshot' | 'crm_forecast.change_definition_state' | 'crm_forecast.compare_snapshot' | 'crm_forecast.create_adjustment' | 'crm_forecast.create_definition' | 'crm_forecast.create_period_policy' | 'crm_forecast.export' | 'crm_forecast.forecast' | 'crm_forecast.get_period_policy' | 'crm_forecast.list_definitions' | 'crm_forecast.report_catalog' | 'crm_forecast.revise_adjustment' | 'crm_forecast.run_definition' | 'crm_forecast.sales_insights' | 'crm_forecast.save_definition' | 'crm_forecast.set_adjustment' | 'crm_forecast.set_period_policy' | 'crm_forecast.set_target' | 'crm_forecast.stalled' | 'crm_imports.apply' | 'crm_imports.export' | 'crm_imports.export_download' | 'crm_imports.export_original' | 'crm_imports.preview' | 'crm_imports.recovery_preview' | 'crm_imports.show' | 'crm_leads.apply_score_recalculation' | 'crm_leads.assign' | 'crm_leads.bulk_update' | 'crm_leads.consent' | 'crm_leads.contactability' | 'crm_leads.conversion_preview' | 'crm_leads.convert' | 'crm_leads.create' | 'crm_leads.delete' | 'crm_leads.disqualify' | 'crm_leads.duplicates' | 'crm_leads.erase' | 'crm_leads.erasure_preview' | 'crm_leads.export' | 'crm_leads.find_by_origin' | 'crm_leads.find_score_recalculation_run' | 'crm_leads.history' | 'crm_leads.index' | 'crm_leads.ingest' | 'crm_leads.preview_score_recalculation' | 'crm_leads.qualify' | 'crm_leads.record_subject_consent' | 'crm_leads.reopen' | 'crm_leads.resolve_reference' | 'crm_leads.score' | 'crm_leads.search' | 'crm_leads.show' | 'crm_leads.stage' | 'crm_leads.stats' | 'crm_leads.subject_contactability' | 'crm_leads.update' | 'crm_opportunities.bulk_update' | 'crm_opportunities.close' | 'crm_opportunities.create' | 'crm_opportunities.export' | 'crm_opportunities.list' | 'crm_opportunities.move_stage' | 'crm_opportunities.reopen' | 'crm_opportunities.set_participants' | 'crm_opportunities.show' | 'crm_opportunities.update' | 'crm_opportunity_line_items.add' | 'crm_opportunity_line_items.quote_preview' | 'crm_opportunity_line_items.remove' | 'crm_opportunity_line_items.replace' | 'crm_opportunity_line_items.totals' | 'crm_opportunity_line_items.update' | 'crm_opportunitydocuments.candidates' | 'crm_opportunitydocuments.convert_quote_to_invoice' | 'crm_opportunitydocuments.create_quote' | 'crm_opportunitydocuments.financial_summary' | 'crm_opportunitydocuments.link_document' | 'crm_opportunitydocuments.list' | 'crm_opportunitydocuments.unlink_document' | 'crm_opportunityproposal.link' | 'crm_opportunityproposal.list' | 'crm_opportunityproposal.unlink' | 'crm_pipelines.archive' | 'crm_pipelines.archive_stage' | 'crm_pipelines.create' | 'crm_pipelines.create_playbook' | 'crm_pipelines.find_playbook' | 'crm_pipelines.index' | 'crm_pipelines.preview_remap' | 'crm_pipelines.publish_playbook' | 'crm_pipelines.reorder_stages' | 'crm_pipelines.save_health_configuration' | 'crm_pipelines.save_loss_reason' | 'crm_pipelines.save_playbook' | 'crm_pipelines.save_stage' | 'crm_pipelines.show' | 'crm_pipelines.update' | 'crm_sales_goals.archive' | 'crm_sales_goals.bind_deal_type' | 'crm_sales_goals.create' | 'crm_sales_goals.drill_through' | 'crm_sales_goals.get_deal_type_binding' | 'crm_sales_goals.index' | 'crm_sales_goals.opportunity_health' | 'crm_sales_goals.progress' | 'crm_sales_goals.update' | 'crm_sales_teams.archive' | 'crm_sales_teams.create' | 'crm_sales_teams.index' | 'crm_sales_teams.member' | 'crm_sales_teams.show' | 'crm_sales_teams.update' | 'crm_saved_views.create' | 'crm_saved_views.delete' | 'crm_saved_views.evaluate' | 'crm_saved_views.export' | 'crm_saved_views.index' | 'crm_saved_views.update' | 'crm_task_links.availability' | 'crm_task_links.create' | 'crm_task_links.index' | 'crm_task_links.unlink' | 'crm_task_links.update' | 'customer_portal.create_ticket' | 'customer_portal.current_session' | 'customer_portal.download_attachment' | 'customer_portal.get_account_grant' | 'customer_portal.get_article' | 'customer_portal.get_created_ticket_receipt' | 'customer_portal.get_granted_account_access_receipt' | 'customer_portal.get_identity' | 'customer_portal.get_replied_ticket_receipt' | 'customer_portal.get_revoked_account_access_receipt' | 'customer_portal.get_ticket' | 'customer_portal.grant_account_access' | 'customer_portal.list_account_grants' | 'customer_portal.list_attachments' | 'customer_portal.list_identities' | 'customer_portal.list_tickets' | 'customer_portal.reply_ticket' | 'customer_portal.revoke_account_access' | 'customer_portal.revoke_session' | 'customer_service.add_note' | 'customer_service.add_watcher' | 'customer_service.apply_macro' | 'customer_service.archive' | 'customer_service.archive_macro' | 'customer_service.assign' | 'customer_service.attach_document' | 'customer_service.bind_mailbox' | 'customer_service.bulk_action' | 'customer_service.bulk_options' | 'customer_service.cancel_approval' | 'customer_service.close' | 'customer_service.create' | 'customer_service.decide_approval' | 'customer_service.detach_document' | 'customer_service.get' | 'customer_service.get_approval_request' | 'customer_service.ingest_email' | 'customer_service.link_parent' | 'customer_service.list' | 'customer_service.list_approval_requests' | 'customer_service.list_approval_rules' | 'customer_service.list_macros' | 'customer_service.list_quarantine' | 'customer_service.list_stages' | 'customer_service.macro_usage' | 'customer_service.mailbox_configuration' | 'customer_service.mailbox_configuration_original' | 'customer_service.merge' | 'customer_service.merge_receipt' | 'customer_service.move_to_stage' | 'customer_service.preview_mailbox' | 'customer_service.preview_merge' | 'customer_service.remove_watcher' | 'customer_service.render_macro' | 'customer_service.reopen' | 'customer_service.request_approval' | 'customer_service.resolve' | 'customer_service.routing_apply_escalation' | 'customer_service.routing_archive' | 'customer_service.routing_assign' | 'customer_service.routing_configure_capacity' | 'customer_service.routing_configure_escalation_policy' | 'customer_service.routing_configure_queue' | 'customer_service.routing_history' | 'customer_service.routing_index' | 'customer_service.routing_preview' | 'customer_service.routing_queue_options' | 'customer_service.routing_save' | 'customer_service.save_approval_rule' | 'customer_service.save_macro' | 'customer_service.send_reply' | 'customer_service.task_time_invoice' | 'customer_service.task_time_link' | 'customer_service.task_time_list' | 'customer_service.task_time_log' | 'customer_service.task_time_preview' | 'customer_service.task_time_start' | 'customer_service.task_time_stop' | 'customer_service.task_time_unlink' | 'customer_service.task_time_update' | 'customer_service.timeline' | 'customer_service.tree' | 'customer_service.unbind_mailbox' | 'customer_service.unlink_parent' | 'customer_service.unmerge' | 'customer_service.update' | 'customer_service.update_reopen_policy' | 'customer_service.update_stage' | 'knowledge_articles.approve' | 'knowledge_articles.archive' | 'knowledge_articles.categories' | 'knowledge_articles.category_receipt' | 'knowledge_articles.category_save' | 'knowledge_articles.create' | 'knowledge_articles.link' | 'knowledge_articles.publish' | 'knowledge_articles.receipt_approve' | 'knowledge_articles.receipt_archive' | 'knowledge_articles.receipt_create' | 'knowledge_articles.receipt_link' | 'knowledge_articles.receipt_publish' | 'knowledge_articles.receipt_save' | 'knowledge_articles.receipt_submit' | 'knowledge_articles.receipt_unpublish' | 'knowledge_articles.save' | 'knowledge_articles.search' | 'knowledge_articles.show' | 'knowledge_articles.submit' | 'knowledge_articles.suggest' | 'knowledge_articles.unpublish' | 'knowledge_articles.versions' | 'public_help_centers.administration_get' | 'public_help_centers.publish' | 'public_help_centers.publish_receipt' | 'public_help_centers.unpublish' | 'public_help_centers.unpublish_receipt' | 'service_insights.drill' | 'service_insights.export' | 'service_insights.issue_survey' | 'service_insights.metrics' | 'service_insights.request_export' | 'service_insights.requester_audience' | 'service_insights.service_metrics' | 'service_level.calendars' | 'service_level.configure' | 'service_level.history' | 'service_level.pause' | 'service_level.resume' | 'service_level.status' | 'service_level.update_calendar';
+        operation: 'automation.crm_action_rule_activate' | 'automation.crm_action_rule_get' | 'automation.crm_action_rule_save' | 'automation.crm_rule_dry_run' | 'automation.crm_sequence_cancel' | 'automation.crm_sequence_enrol' | 'automation.crm_sequence_enrol_original' | 'automation.crm_sequence_get' | 'automation.crm_sequence_list' | 'automation.crm_sequence_pause' | 'automation.crm_sequence_preview' | 'automation.crm_sequence_recipe_get' | 'automation.crm_sequence_recipe_publish' | 'automation.crm_sequence_resume' | 'automation.crm_sequence_save' | 'automation.crm_sequence_save_original' | 'booking.cancel_public' | 'booking.create_public' | 'booking.expire_hold' | 'booking.get_public_availability' | 'booking.get_public_management' | 'booking.get_service' | 'booking.list_bookings' | 'booking.list_services' | 'booking.public_configuration' | 'booking.public_receipt' | 'booking.recover_projection' | 'booking.reschedule_public' | 'booking.save_service' | 'booking.sequence_stop_decision' | 'booking.service_receipt' | 'conversations.archive' | 'conversations.configure_mailbox' | 'conversations.get' | 'conversations.get_attachment' | 'conversations.ingest' | 'conversations.list' | 'conversations.mailbox_configuration_original' | 'conversations.mailbox_configuration_original_native' | 'conversations.save_draft' | 'conversations.send' | 'conversations.set_links' | 'conversations.upload_attachment' | 'conversations.writer_bootstrap' | 'crm_access_context.show' | 'crm_access_policies.index' | 'crm_access_policies.set' | 'crm_activities.comment' | 'crm_activities.configure_response_sla' | 'crm_activities.create' | 'crm_activities.delete_attachment' | 'crm_activities.download_attachment' | 'crm_activities.export' | 'crm_activities.index' | 'crm_activities.response_sla_policies' | 'crm_activities.show' | 'crm_activities.transition' | 'crm_activities.update' | 'crm_activities.upload_attachment' | 'crm_assignment_policies.create' | 'crm_assignment_policies.index' | 'crm_assignment_policies.preview' | 'crm_assignment_policies.show' | 'crm_assignment_policies.update' | 'crm_capture_forms.index' | 'crm_capture_forms.meta_reauthorize' | 'crm_capture_forms.metrics' | 'crm_capture_forms.prepare_save' | 'crm_capture_forms.publish' | 'crm_capture_forms.reauthorize' | 'crm_capture_forms.references' | 'crm_capture_forms.rotate' | 'crm_capture_forms.save' | 'crm_capture_forms.save_original' | 'crm_capture_forms.show' | 'crm_capture_submissions.create' | 'crm_capture_submissions.index' | 'crm_capture_submissions.meta_recover' | 'crm_capture_submissions.original' | 'crm_capture_submissions.replay' | 'crm_capture_submissions.show' | 'crm_configuration.apply_pack' | 'crm_configuration.archive_field_definition' | 'crm_configuration.create_scoring_policy' | 'crm_configuration.enable_contact_lifecycle' | 'crm_configuration.export_field_values' | 'crm_configuration.get_field_values' | 'crm_configuration.get_original_pack_receipt' | 'crm_configuration.get_pack_conflicts' | 'crm_configuration.get_pack_plan' | 'crm_configuration.index' | 'crm_configuration.list_packs' | 'crm_configuration.list_scoring_policies' | 'crm_configuration.options' | 'crm_configuration.preview_field_values' | 'crm_configuration.preview_pack' | 'crm_configuration.publish_scoring_policy' | 'crm_configuration.replace_field_values' | 'crm_configuration.save_field_definition' | 'crm_configuration.save_field_option' | 'crm_configuration.save_scoring_policy' | 'crm_configuration.save_taxonomy' | 'crm_configuration.save_taxonomy_term' | 'crm_configuration.simulate_scoring_policy' | 'crm_configuration.undo_pack_installation' | 'crm_connections.configure' | 'crm_connections.disconnect' | 'crm_connections.holded_disconnect' | 'crm_connections.holded_poll' | 'crm_connections.list' | 'crm_connections.microsoft365_disconnect' | 'crm_connections.microsoft365_install' | 'crm_connections.microsoft365_lifecycle_read' | 'crm_connections.microsoft365_renew' | 'crm_connections.sync_conflict_resolve' | 'crm_connections.sync_control' | 'crm_connections.sync_history' | 'crm_connections.sync_issues' | 'crm_connections.sync_issues_export' | 'crm_connections.sync_issues_export_download' | 'crm_connections.sync_issues_native' | 'crm_connections.sync_pause' | 'crm_connections.sync_preview' | 'crm_connections.sync_resume' | 'crm_connections.sync_run' | 'crm_connections.sync_start' | 'crm_contact_people.archive' | 'crm_contact_people.create' | 'crm_contact_people.duplicates' | 'crm_contact_people.index' | 'crm_contact_people.merge' | 'crm_contact_people.merge_preview' | 'crm_contact_people.normalize' | 'crm_contact_people.options' | 'crm_contact_people.relationships' | 'crm_contact_people.show' | 'crm_contact_people.update' | 'crm_data_governance.approve_data_request' | 'crm_data_governance.cancel_data_request' | 'crm_data_governance.download_data_export' | 'crm_data_governance.execute_data_request' | 'crm_data_governance.get_contactability' | 'crm_data_governance.get_data_request' | 'crm_data_governance.list_data_request' | 'crm_data_governance.preview_data_request' | 'crm_data_governance.ratify_privacy_policy' | 'crm_data_governance.set_contactability' | 'crm_documents.archive' | 'crm_documents.download' | 'crm_documents.get' | 'crm_documents.hierarchy_transfer' | 'crm_documents.import_source_native' | 'crm_documents.invoice_original_get' | 'crm_documents.link' | 'crm_documents.list' | 'crm_documents.rename' | 'crm_documents.replace_version' | 'crm_documents.restore' | 'crm_documents.restore_original_get' | 'crm_documents.revoke_share' | 'crm_documents.share' | 'crm_documents.upload' | 'crm_field_access_policies.create' | 'crm_field_access_policies.index' | 'crm_field_access_policies.show' | 'crm_field_access_policies.update' | 'crm_forecast.capture_snapshot' | 'crm_forecast.change_definition_state' | 'crm_forecast.compare_snapshot' | 'crm_forecast.create_adjustment' | 'crm_forecast.create_definition' | 'crm_forecast.create_period_policy' | 'crm_forecast.export' | 'crm_forecast.forecast' | 'crm_forecast.get_period_policy' | 'crm_forecast.list_definitions' | 'crm_forecast.report_catalog' | 'crm_forecast.revise_adjustment' | 'crm_forecast.run_definition' | 'crm_forecast.sales_insights' | 'crm_forecast.save_definition' | 'crm_forecast.set_adjustment' | 'crm_forecast.set_period_policy' | 'crm_forecast.set_target' | 'crm_forecast.stalled' | 'crm_imports.apply' | 'crm_imports.export' | 'crm_imports.export_download' | 'crm_imports.export_original' | 'crm_imports.preview' | 'crm_imports.recovery_preview' | 'crm_imports.show' | 'crm_leads.apply_score_recalculation' | 'crm_leads.assign' | 'crm_leads.bulk_update' | 'crm_leads.consent' | 'crm_leads.contactability' | 'crm_leads.conversion_preview' | 'crm_leads.convert' | 'crm_leads.create' | 'crm_leads.delete' | 'crm_leads.disqualify' | 'crm_leads.duplicates' | 'crm_leads.erase' | 'crm_leads.erasure_preview' | 'crm_leads.export' | 'crm_leads.find_by_origin' | 'crm_leads.find_score_recalculation_run' | 'crm_leads.history' | 'crm_leads.index' | 'crm_leads.ingest' | 'crm_leads.preview_score_recalculation' | 'crm_leads.qualify' | 'crm_leads.record_subject_consent' | 'crm_leads.reopen' | 'crm_leads.resolve_reference' | 'crm_leads.score' | 'crm_leads.search' | 'crm_leads.show' | 'crm_leads.stage' | 'crm_leads.stats' | 'crm_leads.subject_contactability' | 'crm_leads.update' | 'crm_opportunities.bulk_update' | 'crm_opportunities.close' | 'crm_opportunities.create' | 'crm_opportunities.export' | 'crm_opportunities.list' | 'crm_opportunities.move_stage' | 'crm_opportunities.reopen' | 'crm_opportunities.set_participants' | 'crm_opportunities.show' | 'crm_opportunities.update' | 'crm_opportunity_line_items.add' | 'crm_opportunity_line_items.quote_preview' | 'crm_opportunity_line_items.remove' | 'crm_opportunity_line_items.replace' | 'crm_opportunity_line_items.totals' | 'crm_opportunity_line_items.update' | 'crm_opportunitydocuments.candidates' | 'crm_opportunitydocuments.convert_quote_to_invoice' | 'crm_opportunitydocuments.create_quote' | 'crm_opportunitydocuments.financial_summary' | 'crm_opportunitydocuments.link_document' | 'crm_opportunitydocuments.list' | 'crm_opportunitydocuments.unlink_document' | 'crm_opportunityproposal.link' | 'crm_opportunityproposal.list' | 'crm_opportunityproposal.unlink' | 'crm_pipelines.archive' | 'crm_pipelines.archive_stage' | 'crm_pipelines.create' | 'crm_pipelines.create_playbook' | 'crm_pipelines.find_playbook' | 'crm_pipelines.index' | 'crm_pipelines.preview_remap' | 'crm_pipelines.publish_playbook' | 'crm_pipelines.reorder_stages' | 'crm_pipelines.save_health_configuration' | 'crm_pipelines.save_loss_reason' | 'crm_pipelines.save_playbook' | 'crm_pipelines.save_stage' | 'crm_pipelines.show' | 'crm_pipelines.update' | 'crm_sales_goals.archive' | 'crm_sales_goals.bind_deal_type' | 'crm_sales_goals.create' | 'crm_sales_goals.drill_through' | 'crm_sales_goals.get_deal_type_binding' | 'crm_sales_goals.index' | 'crm_sales_goals.opportunity_health' | 'crm_sales_goals.progress' | 'crm_sales_goals.update' | 'crm_sales_teams.archive' | 'crm_sales_teams.create' | 'crm_sales_teams.index' | 'crm_sales_teams.member' | 'crm_sales_teams.show' | 'crm_sales_teams.update' | 'crm_saved_views.create' | 'crm_saved_views.delete' | 'crm_saved_views.evaluate' | 'crm_saved_views.export' | 'crm_saved_views.index' | 'crm_saved_views.update' | 'crm_task_links.availability' | 'crm_task_links.create' | 'crm_task_links.index' | 'crm_task_links.unlink' | 'crm_task_links.update' | 'customer_portal.create_ticket' | 'customer_portal.current_session' | 'customer_portal.download_attachment' | 'customer_portal.get_account_grant' | 'customer_portal.get_article' | 'customer_portal.get_created_ticket_receipt' | 'customer_portal.get_granted_account_access_receipt' | 'customer_portal.get_identity' | 'customer_portal.get_replied_ticket_receipt' | 'customer_portal.get_revoked_account_access_receipt' | 'customer_portal.get_ticket' | 'customer_portal.grant_account_access' | 'customer_portal.list_account_grants' | 'customer_portal.list_attachments' | 'customer_portal.list_identities' | 'customer_portal.list_tickets' | 'customer_portal.reply_ticket' | 'customer_portal.revoke_account_access' | 'customer_portal.revoke_session' | 'customer_service.add_note' | 'customer_service.add_watcher' | 'customer_service.apply_macro' | 'customer_service.archive' | 'customer_service.archive_macro' | 'customer_service.assign' | 'customer_service.attach_document' | 'customer_service.bind_mailbox' | 'customer_service.bulk_action' | 'customer_service.bulk_options' | 'customer_service.cancel_approval' | 'customer_service.close' | 'customer_service.create' | 'customer_service.decide_approval' | 'customer_service.detach_document' | 'customer_service.get' | 'customer_service.get_approval_request' | 'customer_service.ingest_email' | 'customer_service.link_parent' | 'customer_service.list' | 'customer_service.list_approval_requests' | 'customer_service.list_approval_rules' | 'customer_service.list_macros' | 'customer_service.list_quarantine' | 'customer_service.list_stages' | 'customer_service.macro_usage' | 'customer_service.mailbox_configuration' | 'customer_service.mailbox_configuration_original' | 'customer_service.merge' | 'customer_service.merge_receipt' | 'customer_service.move_to_stage' | 'customer_service.preview_mailbox' | 'customer_service.preview_merge' | 'customer_service.remove_watcher' | 'customer_service.render_macro' | 'customer_service.reopen' | 'customer_service.request_approval' | 'customer_service.resolve' | 'customer_service.routing_apply_escalation' | 'customer_service.routing_archive' | 'customer_service.routing_assign' | 'customer_service.routing_assign_native' | 'customer_service.routing_configure_capacity' | 'customer_service.routing_configure_escalation_policy' | 'customer_service.routing_configure_queue' | 'customer_service.routing_history' | 'customer_service.routing_index' | 'customer_service.routing_index_native' | 'customer_service.routing_preview' | 'customer_service.routing_queue_options' | 'customer_service.routing_save' | 'customer_service.save_approval_rule' | 'customer_service.save_macro' | 'customer_service.send_reply' | 'customer_service.task_time_invoice' | 'customer_service.task_time_link' | 'customer_service.task_time_list' | 'customer_service.task_time_log' | 'customer_service.task_time_preview' | 'customer_service.task_time_start' | 'customer_service.task_time_stop' | 'customer_service.task_time_unlink' | 'customer_service.task_time_update' | 'customer_service.timeline' | 'customer_service.tree' | 'customer_service.unbind_mailbox' | 'customer_service.unlink_parent' | 'customer_service.unmerge' | 'customer_service.update' | 'customer_service.update_reopen_policy' | 'customer_service.update_stage' | 'knowledge_articles.approve' | 'knowledge_articles.archive' | 'knowledge_articles.categories' | 'knowledge_articles.category_receipt' | 'knowledge_articles.category_save' | 'knowledge_articles.create' | 'knowledge_articles.link' | 'knowledge_articles.publish' | 'knowledge_articles.receipt_approve' | 'knowledge_articles.receipt_archive' | 'knowledge_articles.receipt_create' | 'knowledge_articles.receipt_link' | 'knowledge_articles.receipt_publish' | 'knowledge_articles.receipt_save' | 'knowledge_articles.receipt_submit' | 'knowledge_articles.receipt_unpublish' | 'knowledge_articles.save' | 'knowledge_articles.search' | 'knowledge_articles.show' | 'knowledge_articles.submit' | 'knowledge_articles.suggest' | 'knowledge_articles.unpublish' | 'knowledge_articles.versions' | 'public_help_centers.administration_get' | 'public_help_centers.publish' | 'public_help_centers.publish_receipt' | 'public_help_centers.unpublish' | 'public_help_centers.unpublish_receipt' | 'service_insights.drill' | 'service_insights.export' | 'service_insights.issue_survey' | 'service_insights.metrics' | 'service_insights.request_export' | 'service_insights.requester_audience' | 'service_insights.service_metrics' | 'service_level.calendars' | 'service_level.configure' | 'service_level.history' | 'service_level.pause' | 'service_level.resume' | 'service_level.status' | 'service_level.update_calendar';
         available: boolean;
         reason: null | 'unknown' | 'not_implemented' | 'unratified' | 'unreleased' | 'plan' | 'sandbox' | 'scope' | 'record_access' | 'revoked' | 'read_denied' | 'write_denied' | 'mandatory_field_hidden';
         eligible_plans: Array<string>;
@@ -9188,8 +9188,6 @@ export type CrmForecastPeriodPolicyResource = {
  * CrmImportRowsResponse
  */
 export type CrmImportRowsResponse = {
-    runUuid: string;
-    version: number;
     rows: Array<{
         source_row: number;
         entity_type: string;
@@ -9209,6 +9207,8 @@ export type CrmImportRowsResponse = {
         field: null;
         codes: Array<string>;
     }>;
+    runUuid: string;
+    version: number;
     hasMore: boolean;
     nextRow: number | null;
 };
@@ -27392,7 +27392,7 @@ export type SendInvoiceRequest = {
 /**
  * SendProformaRequest
  *
- * Email a proforma. Optional body: `to` (string), `cc[]` and `bcc[]` (arrays of emails), `subject` (max 200 characters), `body` (string) and, when revisioned presentation is enabled, `presentation_precondition` and `expected_presentation_uuid`. If the client has no email and `to` is absent, it returns 422 `missing_required_param`.
+ * Email a proforma. Optional body: `to` (string), `cc[]` and `bcc[]` (arrays of emails, at most 100 each; more returns 422), `subject` (max 200 characters), `body` (string) and, when revisioned presentation is enabled, `presentation_precondition` and `expected_presentation_uuid`. If the client has no email and `to` is absent, it returns 422 `missing_required_param`.
  */
 export type SendProformaRequest = {
     purpose_key?: string;
@@ -27417,7 +27417,7 @@ export type SendProformaRequest = {
 /**
  * SendQuoteRequest
  *
- * Email a quote. Optional body: `to` (string), `cc[]` and `bcc[]` (arrays of emails), `subject` (max 200 characters), `body` (string) and, when revisioned presentation is enabled, `presentation_precondition` and `expected_presentation_uuid`. If the client has no email and `to` is absent, it returns 422 `missing_required_param`. A draft quote is numbered (`draft` → `pending`) and then sent in one step: the reviewed `presentation_precondition` is checked by the numbering, which captures what was reviewed, and the email carries that capture.
+ * Email a quote. Optional body: `to` (string), `cc[]` and `bcc[]` (arrays of emails, at most 100 each; more returns 422), `subject` (max 200 characters), `body` (string) and, when revisioned presentation is enabled, `presentation_precondition` and `expected_presentation_uuid`. If the client has no email and `to` is absent, it returns 422 `missing_required_param`. A draft quote is numbered (`draft` → `pending`) and then sent in one step: the reviewed `presentation_precondition` is checked by the numbering, which captures what was reviewed, and the email carries that capture.
  */
 export type SendQuoteRequest = {
     purpose_key?: string;
@@ -48039,7 +48039,7 @@ export type CrmReplaceOpportunityLinesErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -48116,7 +48116,7 @@ export type CrmAddOpportunityLineErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -48193,7 +48193,7 @@ export type AddServiceNoteErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -48274,7 +48274,7 @@ export type AddServiceWatcherErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -48901,7 +48901,7 @@ export type CrmApplyLeadScoreRecalculationErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -49046,7 +49046,7 @@ export type ApplyServiceMacroErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -49204,7 +49204,7 @@ export type ApplyServiceTicketBulkActionErrors = {
      */
     401: Error;
     /**
-     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -49727,7 +49727,7 @@ export type CrmArchiveCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -49889,7 +49889,7 @@ export type CrmContactPeopleArchiveErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -49965,7 +49965,7 @@ export type ArchiveConversationV1ControllerarchiveErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50052,7 +50052,7 @@ export type CrmConfigurationArchiveFieldDefinitionErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50207,7 +50207,7 @@ export type ArchivePipelineStageErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50284,7 +50284,7 @@ export type ArchivePipelineErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50568,7 +50568,7 @@ export type CrmArchiveSalesGoalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50645,7 +50645,7 @@ export type CrmArchiveSalesTeamErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50789,7 +50789,7 @@ export type ArchiveServiceMacroErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -50929,7 +50929,7 @@ export type ArchiveServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -52039,7 +52039,7 @@ export type CrmAssignLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -52347,7 +52347,7 @@ export type AssignServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -52702,7 +52702,7 @@ export type AttachServiceTicketDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -52771,7 +52771,7 @@ export type CrmGetSalesGoalDealTypeBindingErrors = {
      */
     401: Error;
     /**
-     * Current authority, scope or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, scope or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -52854,7 +52854,7 @@ export type CrmBindSalesGoalDealTypeErrors = {
      */
     401: Error;
     /**
-     * Current authority, scope or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, scope or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -55016,7 +55016,7 @@ export type CrmBulkUpdateLeadsErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -55089,7 +55089,7 @@ export type CrmBulkUpdateOpportunitiesErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -55747,7 +55747,7 @@ export type V1CrmSequencesCancelErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -56483,7 +56483,7 @@ export type CancelServiceApprovalErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -56657,7 +56657,7 @@ export type CaptureCrmForecastSnapshotErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope, record or field authority denies capture or Original recovery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope, record or field authority denies capture or Original recovery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -57069,7 +57069,7 @@ export type CrmChangeLeadStageErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -57747,7 +57747,7 @@ export type CrmCloseOpportunityErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -57824,7 +57824,7 @@ export type CloseServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -57972,7 +57972,7 @@ export type CrmCommentCrmActivityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -58047,7 +58047,7 @@ export type CompareCrmForecastSnapshotErrors = {
      */
     401: Error;
     /**
-     * Current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -58126,7 +58126,7 @@ export type CompleteCrmMetaOAuthErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -58338,7 +58338,7 @@ export type CrmConfigureActivityResponseSlaErrors = {
      */
     401: Error;
     /**
-     * Insufficient capability authorization, scope or mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient capability authorization, scope or mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -58406,7 +58406,7 @@ export type GetServiceSlaStatusErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -58483,7 +58483,7 @@ export type ConfigureServiceSlaErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -59134,7 +59134,7 @@ export type CrmConvertLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -59215,7 +59215,7 @@ export type CrmConvertOpportunityQuoteToInvoiceErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61017,7 +61017,7 @@ export type CrmContactPeopleIndexErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61096,7 +61096,7 @@ export type CrmContactPeopleCreateErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61260,7 +61260,7 @@ export type CrmListCrmActivitiesErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61333,7 +61333,7 @@ export type CrmCreateCrmActivityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61421,7 +61421,7 @@ export type CrmListCrmAssignmentPoliciesErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61494,7 +61494,7 @@ export type CrmCreateCrmAssignmentPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61573,7 +61573,7 @@ export type CrmListCrmFieldAccessPoliciesErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61646,7 +61646,7 @@ export type CrmCreateCrmFieldAccessPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61733,7 +61733,7 @@ export type CreateCrmForecastAdjustmentErrors = {
      */
     401: Error;
     /**
-     * Current operation, source, record or required field authority denies create or delivery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, source, record or required field authority denies create or delivery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61874,7 +61874,7 @@ export type ListCrmReportDefinitionsErrors = {
      */
     401: Error;
     /**
-     * Current operation, scope, record or field authority denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, scope, record or field authority denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -61958,7 +61958,7 @@ export type CreateCrmReportDefinitionErrors = {
      */
     401: Error;
     /**
-     * Current operation, source, record or required field authority denies create or delivery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, source, record or required field authority denies create or delivery. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -62037,7 +62037,7 @@ export type CrmConfigurationListCrmScoringPoliciesErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -62108,7 +62108,7 @@ export type CrmConfigurationCreateCrmScoringPolicyErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -62183,7 +62183,7 @@ export type FindCrmStagePlaybookErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -62260,7 +62260,7 @@ export type SaveCrmStagePlaybookErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -62337,7 +62337,7 @@ export type CreateCrmStagePlaybookErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63317,7 +63317,7 @@ export type CrmListLeadsErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63390,7 +63390,7 @@ export type CrmCreateLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63479,7 +63479,7 @@ export type CrmListLinkedCrmTasksErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63552,7 +63552,7 @@ export type CrmCreateLinkedCrmTaskErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63820,7 +63820,7 @@ export type CrmCreateOpportunityQuoteErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63903,7 +63903,7 @@ export type CrmListOpportunitiesErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -63976,7 +63976,7 @@ export type CrmCreateOpportunityErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -64354,7 +64354,7 @@ export type ListPipelinesErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -64427,7 +64427,7 @@ export type CreatePipelineErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -66677,7 +66677,7 @@ export type CrmListSalesGoalsErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -66750,7 +66750,7 @@ export type CrmCreateSalesGoalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -66837,7 +66837,7 @@ export type CrmListSalesTeamsErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -66910,7 +66910,7 @@ export type CrmCreateSalesTeamErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -67190,7 +67190,7 @@ export type ListServiceTicketsErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -67267,7 +67267,7 @@ export type CreateServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70191,7 +70191,7 @@ export type CrmDeleteCrmActivityAttachmentErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70265,7 +70265,7 @@ export type CrmDownloadCrmActivityAttachmentErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70339,7 +70339,7 @@ export type CrmSavedViewsDeleteErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70409,7 +70409,7 @@ export type CrmSavedViewsGetErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70483,7 +70483,7 @@ export type CrmSavedViewsUpdateErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -70960,7 +70960,7 @@ export type CrmDeleteLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -71030,7 +71030,7 @@ export type CrmFindLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -71107,7 +71107,7 @@ export type CrmUpdateLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -75960,7 +75960,7 @@ export type DetachServiceTicketDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -76246,7 +76246,7 @@ export type PublicApiV1CrmCrmsyncDisconnectErrors = {
      */
     401: Error;
     /**
-     * Current CRM authorization and editable fields do not permit the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current CRM authorization and editable fields do not permit the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -76537,7 +76537,7 @@ export type CrmDisqualifyLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -76807,7 +76807,7 @@ export type CrmDownloadCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -76955,7 +76955,7 @@ export type PublicApiV1CrmEntityExportsDownloadErrors = {
      */
     401: Error;
     /**
-     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -77017,7 +77017,7 @@ export type PublicApiV1CrmInsightsExportDownloadErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope or owner authority denies this export ledger. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope or owner authority denies this export ledger. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -78852,7 +78852,7 @@ export type CrmConfigurationEnableContactLifecycleErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79006,7 +79006,7 @@ export type V1CrmSequencesEnrolErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79108,7 +79108,7 @@ export type CrmSavedViewsEvaluateErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79270,7 +79270,7 @@ export type CrmConfigurationExportCrmFieldValuesErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79341,7 +79341,7 @@ export type ExportCrmInsightsErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope, owner or selection field authority denies the original intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope, owner or selection field authority denies the original intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79421,7 +79421,7 @@ export type CrmSavedViewsExportErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79634,7 +79634,7 @@ export type CrmExportLeadDataErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -79713,7 +79713,7 @@ export type CrmExportOpportunitiesErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -80116,7 +80116,7 @@ export type CrmContactPeopleDuplicatesErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -80195,7 +80195,7 @@ export type CrmContactPeopleShowErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -80272,7 +80272,7 @@ export type CrmContactPeopleUpdateErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -80717,7 +80717,7 @@ export type CrmFindLeadDuplicatesErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -80796,7 +80796,7 @@ export type CrmFindLeadScoreRecalculationRunErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -82565,7 +82565,7 @@ export type CrmGetCrmActivityCreateOriginalErrors = {
      */
     401: Error;
     /**
-     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -82664,7 +82664,7 @@ export type CrmGetActivityResponseSlaErrors = {
      */
     401: Error;
     /**
-     * Insufficient capability authorization, scope or mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient capability authorization, scope or mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -82815,7 +82815,7 @@ export type CrmGetAddOpportunityLineOriginalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -83158,7 +83158,7 @@ export type PublicApiV1CrmSpreadsheetImportsApplyOriginalErrors = {
      */
     401: Error;
     /**
-     * Contract, identity, capability authorization or original producer not available. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Contract, identity, capability authorization or original producer not available. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -83416,7 +83416,7 @@ export type GetBookingSequenceStopDecisionErrors = {
      */
     401: Error;
     /**
-     * Permission, capability authorization or mask currently insufficient or revoked. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, capability authorization or mask currently insufficient or revoked. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -83518,7 +83518,7 @@ export type GetBookingServiceErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -83670,7 +83670,7 @@ export type SaveBookingServiceErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -84063,7 +84063,7 @@ export type CrmGetCaptureFormErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -84203,7 +84203,7 @@ export type CrmGetCaptureMetricsErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -84325,7 +84325,7 @@ export type CrmGetCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -84857,7 +84857,7 @@ export type CrmContactPeopleOptionsErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -84940,7 +84940,7 @@ export type GetConversationAttachmentOriginalV1ControllerattachmentsoriginalErro
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85023,7 +85023,7 @@ export type GetConversationAttachmentV1ControllerattachmentsgetErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85119,7 +85119,7 @@ export type GetConversationSendOriginalV1ControllerhumansendoriginalErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85215,7 +85215,7 @@ export type GetConversationWriteOriginalV1ControllerdraftsoriginalcreateErrors =
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85308,7 +85308,7 @@ export type GetConversationWriteOriginalV1ControllerdraftsoriginalupdateErrors =
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85397,7 +85397,7 @@ export type GetConversationWriteOriginalV1ControllerlinksoriginalErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85485,7 +85485,7 @@ export type GetConversationWriteOriginalV1ControllerarchiveoriginalErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85564,7 +85564,7 @@ export type CrmGetCrmAccessContextErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85634,7 +85634,7 @@ export type CrmGetCrmActivityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85711,7 +85711,7 @@ export type CrmUpdateCrmActivityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85781,7 +85781,7 @@ export type CrmGetCrmAssignmentPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -85858,7 +85858,7 @@ export type CrmSaveCrmAssignmentPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86188,7 +86188,7 @@ export type V1CrmSequencesOriginalEnrolErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86277,7 +86277,7 @@ export type PublicApiV1CrmEntityExportsShowErrors = {
      */
     401: Error;
     /**
-     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86357,7 +86357,7 @@ export type CrmGetCrmFieldAccessPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86434,7 +86434,7 @@ export type CrmSaveCrmFieldAccessPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86508,7 +86508,7 @@ export type CrmConfigurationGetCrmFieldValuesErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86586,7 +86586,7 @@ export type CrmConfigurationReplaceCrmFieldValuesErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86736,7 +86736,7 @@ export type GetCrmForecastErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86800,7 +86800,7 @@ export type PublicApiV1CrmInsightsExportStatusErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope or owner authority denies this export ledger. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope or owner authority denies this export ledger. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -86891,7 +86891,7 @@ export type CrmConfigurationGetCrmOptionsErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87397,7 +87397,7 @@ export type GetCrmSalesInsightsErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87471,7 +87471,7 @@ export type CrmSavedViewsGetExportErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87542,7 +87542,7 @@ export type CrmSavedViewsGetCreateReceiptErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87613,7 +87613,7 @@ export type CrmSavedViewsGetUpdateReceiptErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87684,7 +87684,7 @@ export type CrmSavedViewsGetDeleteReceiptErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87754,7 +87754,7 @@ export type V1CrmSequencesOriginalSaveErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -87942,7 +87942,7 @@ export type CrmGetCrmTaskActionAvailabilityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -89243,7 +89243,7 @@ export type CrmGetInvoiceConversionOriginalErrors = {
      */
     401: Error;
     /**
-     * Current authorization, scope or required fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authorization, scope or required fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -89747,7 +89747,7 @@ export type CrmGetLeadCreateOriginalErrors = {
      */
     401: Error;
     /**
-     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -89850,7 +89850,7 @@ export type CrmGetLeadHistoryErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -89925,7 +89925,7 @@ export type CrmGetLeadStatsErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -90767,7 +90767,7 @@ export type ListCrmMetaConnectionOptionsErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -90862,7 +90862,7 @@ export type GetCrmMetaMappingErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -91006,7 +91006,7 @@ export type PublishCrmMetaMappingErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -91121,7 +91121,7 @@ export type CrmGetOpportunityCreateOriginalErrors = {
      */
     401: Error;
     /**
-     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91215,7 +91215,7 @@ export type CrmGetOpportunityFinancialSummaryErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91289,7 +91289,7 @@ export type CrmGetOpportunityHealthErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91368,7 +91368,7 @@ export type CrmGetReplaceOpportunityLinesOriginalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91447,7 +91447,7 @@ export type CrmGetUpdateOpportunityLineOriginalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91526,7 +91526,7 @@ export type CrmGetRemoveOpportunityLineOriginalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91605,7 +91605,7 @@ export type CrmGetOpportunityLineTotalsErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91675,7 +91675,7 @@ export type CrmGetOpportunityQuotePreviewErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91754,7 +91754,7 @@ export type CrmGetOpportunityStageOriginalErrors = {
      */
     401: Error;
     /**
-     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current credential lineage, writer authority, record, Fields or C7 denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91848,7 +91848,7 @@ export type CrmGetOpportunityErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -91925,7 +91925,7 @@ export type CrmUpdateOpportunityErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -92102,7 +92102,7 @@ export type CrmGetOriginalCaptureFormSaveErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -92253,7 +92253,7 @@ export type GetOriginalServiceTicketBulkItemErrors = {
      */
     401: Error;
     /**
-     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -92360,7 +92360,7 @@ export type GetOriginalServiceTicketTaskLinkReceiptErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -92879,7 +92879,7 @@ export type GetOriginalServiceTimeInvoiceReceiptErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -92971,7 +92971,7 @@ export type CrmGetOriginalWebToTicketSubmissionErrors = {
      */
     401: Error;
     /**
-     * Current operation, credential or field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, credential or field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -93649,7 +93649,7 @@ export type GetPipelineErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -93726,7 +93726,7 @@ export type UpdatePipelineErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -94744,7 +94744,7 @@ export type CrmGetSalesGoalDrillThroughErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -94814,7 +94814,7 @@ export type CrmGetSalesGoalProgressErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -94884,7 +94884,7 @@ export type CrmGetSalesTeamErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -94961,7 +94961,7 @@ export type CrmUpdateSalesTeamErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95110,7 +95110,7 @@ export type V1CrmSequencesGetErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95250,7 +95250,7 @@ export type V1CrmSequencesSavePutErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95386,7 +95386,7 @@ export type V1CrmSequencesSaveExistingErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95603,7 +95603,7 @@ export type GetServiceApprovalRequestOriginalErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95696,7 +95696,7 @@ export type GetServiceApprovalCancelOriginalErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95794,7 +95794,7 @@ export type GetServiceBillableTimeErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95883,7 +95883,7 @@ export type CrmGetServiceFormReferencesErrors = {
      */
     401: Error;
     /**
-     * Current caller, C7, collection, source or mandatory field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current caller, C7, collection, source or mandatory field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -95990,7 +95990,7 @@ export type CrmGetServiceFormSubmissionErrors = {
      */
     401: Error;
     /**
-     * Current operation, credential or field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, credential or field access denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -96200,7 +96200,7 @@ export type GetOriginalSaveServiceMacroReceiptErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -96334,7 +96334,7 @@ export type GetOriginalArchiveServiceMacroReceiptErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -96468,7 +96468,7 @@ export type GetOriginalApplyServiceMacroReceiptErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -96604,7 +96604,7 @@ export type GetServiceMacroUsageErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -96909,7 +96909,7 @@ export type GetServiceReplyOriginalErrors = {
      */
     401: unknown;
     /**
-     * Permission, capability authorization or current fields revoked. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, capability authorization or current fields revoked. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: unknown;
     /**
@@ -96988,7 +96988,7 @@ export type GetServiceSlaHistoryErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97153,7 +97153,7 @@ export type GetOriginalServiceTicketTaskUnlinkReceiptErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97230,7 +97230,7 @@ export type GetServiceTicketBulkOptionsErrors = {
      */
     401: Error;
     /**
-     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Capability authorization, membership, scope or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97324,7 +97324,7 @@ export type GetServiceTicketParentLinkAdmissionErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97423,7 +97423,7 @@ export type GetServiceTicketParentUnlinkAdmissionErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97526,7 +97526,7 @@ export type GetServiceTicketMergeAdmissionErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97633,7 +97633,7 @@ export type GetServiceTicketUnmergeAdmissionErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97728,7 +97728,7 @@ export type GetServiceTicketParentLinkReceiptErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97821,7 +97821,7 @@ export type GetServiceTicketParentUnlinkReceiptErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -97915,7 +97915,7 @@ export type GetServiceTicketMergeReceiptErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98010,7 +98010,7 @@ export type GetServiceTicketUnmergeReceiptErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98099,7 +98099,7 @@ export type GetServiceTicketTimelineErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98173,7 +98173,7 @@ export type GetServiceTicketTreeErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98253,7 +98253,7 @@ export type GetServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98334,7 +98334,7 @@ export type UpdateServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -98417,7 +98417,7 @@ export type GetServiceTimesheetErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -100310,7 +100310,7 @@ export type InspectCrmMetaMappingErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -100652,7 +100652,7 @@ export type InvoiceServiceTicketTimeErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -100974,7 +100974,7 @@ export type CrmLinkCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101057,7 +101057,7 @@ export type CrmListOpportunityDocumentsErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101138,7 +101138,7 @@ export type CrmLinkOpportunityDocumentErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101225,7 +101225,7 @@ export type CrmListOpportunityProposalsErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101302,7 +101302,7 @@ export type CrmLinkOpportunityProposalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101385,7 +101385,7 @@ export type LinkServiceTicketParentErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -101482,7 +101482,7 @@ export type LinkServiceTicketTaskErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -102642,7 +102642,7 @@ export type ListBookingServicesErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -102801,7 +102801,7 @@ export type CreateBookingServiceErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -102935,7 +102935,7 @@ export type ListBookingsErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -103041,7 +103041,7 @@ export type CrmListCaptureFormsErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -103179,7 +103179,7 @@ export type CrmSaveCaptureFormErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -103323,7 +103323,7 @@ export type CrmListCaptureSubmissionsErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -103470,7 +103470,7 @@ export type CrmListCommercialDocumentsErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -103549,7 +103549,7 @@ export type CrmUploadCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -103979,7 +103979,7 @@ export type CrmListCrmAccessPoliciesErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104074,7 +104074,7 @@ export type CrmConfigurationListCrmConfigurationErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104465,7 +104465,7 @@ export type CrmSavedViewsListErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104535,7 +104535,7 @@ export type CrmSavedViewsSaveErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104614,7 +104614,7 @@ export type V1CrmSequencesListErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104784,7 +104784,7 @@ export type V1CrmSequencesSaveNewErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -104870,7 +104870,7 @@ export type PublicApiV1CrmCrmsyncProfilesErrors = {
      */
     401: Error;
     /**
-     * The current CRM Sync admission or capability authorization does not permit this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current CRM Sync admission or capability authorization does not permit this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109038,7 +109038,7 @@ export type ListServiceCalendarsErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109111,7 +109111,7 @@ export type UpdateServiceCalendarErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109204,7 +109204,7 @@ export type ListServiceMacrosErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109316,7 +109316,7 @@ export type SaveServiceMacroErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109532,7 +109532,7 @@ export type ListServiceTicketTasksErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -109636,7 +109636,7 @@ export type ListStalledOpportunitiesErrors = {
      */
     401: Error;
     /**
-     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current operation, scope, record or field authority denies the read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -111433,7 +111433,7 @@ export type CrmContactPeopleMergeErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -111517,7 +111517,7 @@ export type MergeServiceTicketsErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -111808,7 +111808,7 @@ export type CrmMoveOpportunityStageErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -111885,7 +111885,7 @@ export type MoveServiceTicketToStageErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -112644,7 +112644,7 @@ export type V1CrmSequencesPauseErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -112858,7 +112858,7 @@ export type PauseServiceSlaErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -113143,7 +113143,7 @@ export type PrepareCrmMetaOAuthErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -113339,7 +113339,7 @@ export type CrmPrepareCaptureFormSaveErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -113944,7 +113944,7 @@ export type CrmContactPeopleNormalizeErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -114013,7 +114013,7 @@ export type CrmContactPeopleMergePreviewErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -114086,7 +114086,7 @@ export type CrmPreviewCrmAssignmentPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -114258,7 +114258,7 @@ export type CrmConfigurationPreviewCrmFieldValuesErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -114620,7 +114620,7 @@ export type V1CrmSequencesPreviewErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -114933,7 +114933,7 @@ export type CrmPreviewLeadConversionErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115010,7 +115010,7 @@ export type CrmPreviewLeadErasureErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115083,7 +115083,7 @@ export type CrmPreviewLeadScoreRecalculationErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115541,7 +115541,7 @@ export type PreviewServiceTicketMergeErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115634,7 +115634,7 @@ export type PreviewServiceTimeInvoiceErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115746,7 +115746,7 @@ export type PreviewStageRemapErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -115954,7 +115954,7 @@ export type CrmPublishCaptureFormErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -116183,7 +116183,7 @@ export type CrmConfigurationPublishCrmScoringPolicyErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -116260,7 +116260,7 @@ export type PublishCrmStagePlaybookErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -116348,7 +116348,7 @@ export type PublishCrmMetaConsentErrors = {
      */
     401: Error;
     /**
-     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Original current authority, lineage or permission denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: 'meta_oauth_permission_missing' | 'meta_oauth_revoked' | 'crm_context_revoked' | 'crm_access_denied' | 'feature_not_available_in_plan' | 'module_not_available_in_sandbox';
@@ -116621,7 +116621,7 @@ export type CrmQualifyLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -117075,7 +117075,7 @@ export type CrmReauthorizeCaptureFormErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -117216,7 +117216,7 @@ export type CrmReauthorizeMetaCaptureErrors = {
      */
     401: Error;
     /**
-     * Current caller, source, C7, record or field access denies release. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current caller, source, C7, record or field access denies release. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: {
@@ -117314,7 +117314,7 @@ export type CrmRecalculateLeadScoreErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -117391,7 +117391,7 @@ export type CrmRecordLeadConsentErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -117540,7 +117540,7 @@ export type RecoverBookingServiceReceiptErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, company, capability authorization or field permissions. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -117654,7 +117654,7 @@ export type CrmSavedViewsRecoverExportErrors = {
      */
     401: Error;
     /**
-     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Permission, scope or fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -118505,7 +118505,7 @@ export type CrmRecoverMetaCaptureErrors = {
      */
     401: Error;
     /**
-     * Current caller, source, C7, record or field access denies release. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current caller, source, C7, record or field access denies release. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         error: {
@@ -119256,7 +119256,7 @@ export type CrmRemoveOpportunityLineErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119337,7 +119337,7 @@ export type CrmUpdateOpportunityLineErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119414,7 +119414,7 @@ export type RemoveServiceWatcherErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119570,7 +119570,7 @@ export type CrmRenameCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119731,7 +119731,7 @@ export type RenderServiceMacroErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119828,7 +119828,7 @@ export type CrmReopenLeadErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -119972,7 +119972,7 @@ export type CrmReopenOpportunityErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -120049,7 +120049,7 @@ export type ReopenServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -120267,7 +120267,7 @@ export type ReorderPipelineStagesErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -120414,7 +120414,7 @@ export type CrmReplaceCommercialDocumentVersionErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -120491,7 +120491,7 @@ export type CrmContactPeopleRelationshipsErrors = {
      */
     401: Error;
     /**
-     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, module capability, membership, record or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -120803,7 +120803,7 @@ export type CrmReplayCaptureSubmissionErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -121078,7 +121078,7 @@ export type PublicApiV1CrmEntityExportsRequestErrors = {
      */
     401: Error;
     /**
-     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current company, actor, scopes, capability authorization or masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -121178,7 +121178,7 @@ export type RequestServiceApprovalErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, capability or current fields denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -121884,7 +121884,7 @@ export type ResolveServiceTicketErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -122038,7 +122038,7 @@ export type CrmRestoreCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -122419,7 +122419,7 @@ export type V1CrmSequencesResumeErrors = {
      */
     401: Error;
     /**
-     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, Company/realm, actor, capability authorization, field mask or approved policy no longer permits the operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -122637,7 +122637,7 @@ export type ResumeServiceSlaErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership, plan, capability authorization or field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -123913,7 +123913,7 @@ export type CrmRevokeCommercialDocumentShareErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124273,7 +124273,7 @@ export type CrmRotateCaptureAccessErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -124487,7 +124487,7 @@ export type RunCrmReportDefinitionErrors = {
      */
     401: Error;
     /**
-     * Current operation, scope, record or field authority denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, scope, record or field authority denies this read. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124577,7 +124577,7 @@ export type SaveConversationDraftV1ControllerdraftscreateErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124685,7 +124685,7 @@ export type SaveConversationDraftV1ControllerdraftsupdateErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124850,7 +124850,7 @@ export type CrmConfigurationSaveCrmScoringPolicyErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124920,7 +124920,7 @@ export type CrmConfigurationSaveFieldDefinitionErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -124996,7 +124996,7 @@ export type CrmConfigurationSaveFieldOptionErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125158,7 +125158,7 @@ export type SaveLossReasonErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125235,7 +125235,7 @@ export type SavePipelineStageErrors = {
      */
     401: Error;
     /**
-     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, membership or record access denies this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125398,7 +125398,7 @@ export type UpdateServiceMacroErrors = {
      */
     401: Error;
     /**
-     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, capability authorization, membership or current field denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125543,7 +125543,7 @@ export type SaveStageHealthConfigurationErrors = {
      */
     401: Error;
     /**
-     * Current scope, administration rights or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, administration rights or field masks denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125623,7 +125623,7 @@ export type CrmConfigurationSaveTaxonomyTermErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -125699,7 +125699,7 @@ export type CrmConfigurationSaveTaxonomyErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -126230,7 +126230,7 @@ export type CrmSearchLeadsErrors = {
      */
     401: Error;
     /**
-     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, scopes or field policies deny access; revoked context never becomes a successful receipt. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -126801,7 +126801,7 @@ export type SendConversationMessageV1ControllerhumansendErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -127302,7 +127302,7 @@ export type SendServiceReplyErrors = {
      */
     401: Error;
     /**
-     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, membership, plan, relationship or current mask denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -127625,7 +127625,7 @@ export type SetConversationLinksV1ControllerlinksupdateErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -127715,7 +127715,7 @@ export type CrmSetCrmAccessPolicyErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -127792,7 +127792,7 @@ export type SetCrmForecastAdjustmentErrors = {
      */
     401: Error;
     /**
-     * Current operation, scope, record or required read/write field authority denies the intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, scope, record or required read/write field authority denies the intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -127939,7 +127939,7 @@ export type SetCrmSalesTargetErrors = {
      */
     401: Error;
     /**
-     * Current operation, scope, record or required read/write field authority denies this intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current operation, scope, record or required read/write field authority denies this intent. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -128016,7 +128016,7 @@ export type CrmSetOpportunityParticipantsErrors = {
      */
     401: Error;
     /**
-     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current access, scope, plan, field or membership does not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -128168,7 +128168,7 @@ export type CrmSetSalesTeamMemberErrors = {
      */
     401: Error;
     /**
-     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The current scope, membership or field policy denies access (crm_access_denied or crm_context_revoked). Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -128456,7 +128456,7 @@ export type CrmShareCommercialDocumentErrors = {
      */
     401: Error;
     /**
-     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -130642,7 +130642,7 @@ export type CrmConfigurationSimulateCrmScoringPolicyErrors = {
      */
     401: Error;
     /**
-     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current native authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -131076,7 +131076,7 @@ export type CrmSubmitAuthenticatedCaptureErrors = {
         [key: string]: unknown;
     };
     /**
-     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current membership, release, plan, scope or authority denies access. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: {
         message?: string;
@@ -131920,7 +131920,7 @@ export type CrmTransitionCrmActivityErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -132719,7 +132719,7 @@ export type CrmUnlinkCrmTaskErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -132800,7 +132800,7 @@ export type CrmUnlinkOpportunityDocumentErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -132885,7 +132885,7 @@ export type CrmUnlinkOpportunityProposalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field mask or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -132968,7 +132968,7 @@ export type UnlinkServiceTicketParentErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -133062,7 +133062,7 @@ export type UnlinkServiceTicketTaskErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, capability authorization, Company scope or current mask. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -133239,7 +133239,7 @@ export type UnmergeServiceTicketsErrors = {
      */
     401: Error;
     /**
-     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current authority, operation, record access or field permissions deny disclosure. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -133738,7 +133738,7 @@ export type CrmUpdateLinkedCrmTaskErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -133949,7 +133949,7 @@ export type CrmUpdateSalesGoalErrors = {
      */
     401: Error;
     /**
-     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Current scope, plan, field or membership denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -134249,7 +134249,7 @@ export type UploadBinaryConversationAttachmentV1ControllerErrors = {
      */
     401: Error;
     /**
-     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * Scope, actor, capability authorization, provider permission or field currently denied. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
@@ -134341,7 +134341,11 @@ export type CrmUploadCrmActivityAttachmentErrors = {
      */
     401: Error;
     /**
-     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox).
+     * The operation requires a payment that could not be completed: either no payment method is on file (`error.details.payment_setup_url` links to the Billing Portal where it can be set up), the immediate charge was declined by the payment provider, the account lacks the plan or add-on this operation bills against, the annual document limit is reached (`plan_limit_exceeded`, with `error.details.period_end` indicating the end of the period — wait until it has ended or upgrade the plan to continue now), or the account has reached its maximum usage (`storage_quota_exceeded`, raised by upload operations such as signing a delivery note or attaching a file to an expense — contact support before retrying). Nothing was created or modified — resolve the cause and retry the same request. Version note: `error.type` is `payment_required_error` from `Factuarea-Version: 2026-09-01` onwards; earlier versions receive `invalid_request_error` for the three codes that predate that cut (`payment_method_required`, `employee_seat_payment_method_required` and `employee_seat_charge_failed`; every other 402 code, such as `addon_required`, `plan_limit_exceeded` or the additional tax ID codes, is newer and always carries `payment_required_error`). `error.code` is stable across every version.
+     */
+    402: Error;
+    /**
+     * Insufficient scope, plan, membership, field access or current global authorization. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
     403: Error;
     /**
