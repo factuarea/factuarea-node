@@ -59,8 +59,9 @@ on:
   repository_dispatch:
     types: [spec-updated]
   workflow_dispatch:
-  schedule:
-    - cron: "17 6 * * *" # daily at 06:17 UTC
+  # PAUSED schedule since 2026-11-15; reactivate when: node scripts/spec-sync.mjs check contra https://docs.factuarea.com/api/openapi responde changed=false
+  # schedule:
+  #   - cron: "17 6 * * *" # daily at 06:17 UTC
 
 permissions:
   contents: write # create the sync branch
