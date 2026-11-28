@@ -5924,19 +5924,19 @@ export type CreateFixedAssetRequest = {
     /**
      * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot, as a number or a string (`"25.00"`). It cannot exceed the maximum of the type (422 `fixed_asset_rate_exceeds_type_maximum`).
      */
-    depreciation_rate: number;
+    depreciation_rate: number | string;
     /**
      * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized: the yearly quota is amortizable value × rate × business use.
      */
-    business_use_percent: number;
+    business_use_percent: number | string;
     /**
      * Amortizable value in euros, above zero and with at most two decimals (`"1557.20"`). REQUIRED when `origin` is not sent. With `origin` it is DERIVED by the server from the expense line (base after discount plus the VAT that is not deductible) and any value sent is ignored.
      */
-    amortizable_value?: number | null;
+    amortizable_value?: number | string | null;
     /**
      * Amount already amortized before the asset entered Factuarea, in euros with at most two decimals; it cannot exceed the amortizable value. Sent together with `already_amortized_until`, or not at all.
      */
-    already_amortized_amount?: number | null;
+    already_amortized_amount?: number | string | null;
     /**
      * Year (`YYYY`, from 1000 to 9999) whose 31 December `already_amortized_amount` reaches; it cannot precede the year the asset started to be used. Sent together with `already_amortized_amount`, or not at all.
      */
@@ -6889,11 +6889,11 @@ export type CreatePurchaseInvoiceRequest = {
             /**
              * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot (`"25.00"`). It cannot exceed the maximum of the type, for example 26 % for `it_equipment` (422 `fixed_asset_rate_exceeds_type_maximum`).
              */
-            depreciation_rate: number;
+            depreciation_rate: number | string;
             /**
              * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized.
              */
-            business_use_percent: number;
+            business_use_percent: number | string;
         } | null;
     }>;
 };
@@ -8163,7 +8163,7 @@ export type DisposeFixedAssetRequest = {
     /**
      * Sale price in euros, with at most two decimals. REQUIRED when `reason` is `sale` and must be omitted when it is `disposal` (422 `fixed_asset_disposal_invalid`).
      */
-    sale_amount?: number | null;
+    sale_amount?: number | string | null;
 };
 
 /**
@@ -26717,19 +26717,19 @@ export type UpdateFixedAssetRequest = {
     /**
      * New straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals. It cannot exceed the maximum of the type. Only the quotas not yet declared are recalculated. Cannot be `null`.
      */
-    depreciation_rate?: number;
+    depreciation_rate?: number | string;
     /**
      * New share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals. Only the quotas not yet declared are recalculated. Cannot be `null`.
      */
-    business_use_percent?: number;
+    business_use_percent?: number | string;
     /**
      * New amortizable value in euros, above zero and with at most two decimals. Only the quotas not yet declared are recalculated. Cannot be `null`.
      */
-    amortizable_value?: number;
+    amortizable_value?: number | string;
     /**
      * Amount already amortized before Factuarea, in euros with at most two decimals. Sent with `already_amortized_until`; both `null` remove it. With quotas already declared it cannot change (422 `fixed_asset_previously_amortized_invalid`).
      */
-    already_amortized_amount?: number | null;
+    already_amortized_amount?: number | string | null;
     /**
      * Year (`YYYY`, from 1000 to 9999) whose 31 December `already_amortized_amount` reaches. Sent with `already_amortized_amount`; both `null` remove it.
      */
@@ -27608,11 +27608,11 @@ export type UpdatePurchaseInvoiceRequest = {
             /**
              * Straight-line yearly depreciation rate in percent, above 0 and up to 100, with at most two decimals and a dot (`"25.00"`). It cannot exceed the maximum of the type (422 `fixed_asset_rate_exceeds_type_maximum`).
              */
-            depreciation_rate: number;
+            depreciation_rate: number | string;
             /**
              * Share of the asset assigned to the activity in percent, above 0 and up to 100, with at most two decimals and a dot (`"100.00"`). Only that share is amortized.
              */
-            business_use_percent: number;
+            business_use_percent: number | string;
         } | null;
     }>;
 };
@@ -50104,7 +50104,7 @@ export type PublicApiV1FixedAssetsListData = {
          */
         starting_after?: string;
         /**
-         * Effective status of the fixed asset today: `draft`, `amortizing`, `amortized` or `disposed`. An asset whose plan has ended is `amortized` even before it is stored as such. Exact match on `status`.
+         * Effective status today: `draft`, `amortizing`, `amortized` or `disposed`. An asset whose plan has ended reads as `amortized`. Exact match on `status`.
          */
         status?: 'draft' | 'amortizing' | 'amortized' | 'disposed';
         /**
@@ -50120,7 +50120,7 @@ export type PublicApiV1FixedAssetsListData = {
          */
         purchase_invoice_id?: string;
         /**
-         * Free-text search (max 100 characters), case-insensitive, over the name of the asset, the number of its origin expense and the name of that expense's supplier. Combined with the other filters (AND) and compatible with the cursor.
+         * Free-text search (max 100 characters), case-insensitive, over the asset name and the number and supplier of its origin expense. Combined with the other filters (AND).
          */
         search?: string;
     };
@@ -52504,7 +52504,7 @@ export type PublicApiV1PurchaseInvoicesListData = {
          */
         'supplier_id[in]'?: string;
         /**
-         * Expense category ID (UUID v7) — archived categories included — or the literal `none` for the expenses without a category. An unknown category, or one of another company, returns an empty page, never an error. Exact match on `expense_category_id`.
+         * Expense category ID (UUID v7), archived ones included, or `none` for expenses without a category. An unknown or foreign category returns an empty page. Exact match on `expense_category_id`.
          */
         expense_category_id?: string;
         /**
@@ -59051,7 +59051,7 @@ export type PublicApiV1PurchaseInvoicesUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -79857,6 +79857,10 @@ export type PublicApiV1TaxReportsMarkFiledErrors = {
      * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
      */
     404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
     /**
      * Validation failed for the tax report request — e.g. an invalid period (Modelo 303 requires a quarter, Modelo 347 does not admit one, or the year is out of range), no invoices in the period, or an unsupported output format. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
      */

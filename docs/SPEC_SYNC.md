@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                          | SHA256                                                             |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| expense categories, investment goods, Modelo 130 filing mark and VAT registers (751 operations) | `1c3c1e0e85f7bba92b1c2025e808e93983809047e719899f7da7e44f4f6edeea` |
+| expense categories, investment goods, Modelo 130 filing mark and VAT registers (751 operations) | `42b1c9c815400456801fe957a8b571118b7bce62d33a37398e95cbc6faa84e1a` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`7b59dae382b7e724663fb55777cbef631ec0ed721b452911fbb3c66b455b1f16`.
+`aba3af7b83046499eeb7008c3392bdd9904538428d9dc434eada1e9768c8d698`.
 
 Check it with `sha256sum spec/openapi.json`. To pin a newer export by hand:
 
