@@ -5022,6 +5022,14 @@ export type ConnectedAccount = {
      * Whether the complete invoices auto-created from this account carry the default withholding (IRPF) of the customer contact. It applies only to a customer with a default withholding above 0 and when no line carries a Stripe Tax breakdown. Defaults to `false`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`.
      */
     apply_customer_withholding: boolean;
+    /**
+     * UUID v7 of the document series used to number the corrective invoices that auto-invoicing creates from this account when a charge invoiced with a complete invoice is refunded, or `null` when none is configured (the default): they are then numbered in the company default series for corrective invoices. It is always a series of corrective invoices (`invoice_kind` `corrective`) of your company. A PDF template assigned to the series applies to those corrective invoices. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`; `null` goes back to the default.
+     */
+    corrective_series_id: string | null;
+    /**
+     * UUID v7 of the document series used to number the corrective invoices (`R5`) that auto-invoicing creates from this account when a charge invoiced with a simplified invoice is refunded, or `null` when none is configured (the default): they are then numbered in the company default series for corrective invoices of simplified invoices. It is always a series of `invoice_kind` `simplified_corrective` of your company. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`; `null` goes back to the default.
+     */
+    simplified_corrective_series_id: string | null;
 };
 
 /**
@@ -15019,7 +15027,7 @@ export type MarkInvoicePaidRequest = {
  */
 export type MarkPurchaseInvoicePaidRequest = {
     paid_on?: string | null;
-    payment_method?: 'bank_transfer' | 'direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'other' | null;
+    payment_method?: 'bank_transfer' | 'direct_debit' | 'sepa_direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'bizum' | 'other' | null;
     notes?: string | null;
 };
 
@@ -26415,7 +26423,7 @@ export type UpdateCompanyV1Request = {
 /**
  * UpdateConnectedAccountRequest
  *
- * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge), and the document settings `simplified_series_id` (series that numbers the simplified invoices; `null` clears it back to the company default series), `document_language` (`es`, `en` or `ca`; `null` clears it back to the company language), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding` (applies the withholding of the customer). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`, and so is a `cross_border_supply` outside its catalog (`param` `cross_border_supply`); a `simplified_series_id` that is not a series of simplified invoices is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`. The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).
+ * Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge), and the document settings `simplified_series_id` (series that numbers the simplified invoices; `null` clears it back to the company default series), `document_language` (`es`, `en` or `ca`; `null` clears it back to the company language), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding` (applies the withholding of the customer), and the series of the corrective invoices created when a charge is refunded, `corrective_series_id` and `simplified_corrective_series_id` (`null` clears them back to the company default series). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`, and so is a `cross_border_supply` outside its catalog (`param` `cross_border_supply`); a `simplified_series_id` that is not a series of simplified invoices is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`, and so are `corrective_series_id` and `simplified_corrective_series_id` with a series of another kind (`param` the field name). The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).
  */
 export type UpdateConnectedAccountRequest = {
     name?: string;
@@ -26447,6 +26455,14 @@ export type UpdateConnectedAccountRequest = {
      * Series that numbers the simplified invoices (`F2`) auto-created from this account: the UUID v7 of a series of your company whose `invoice_kind` is `simplified`. Three states: omitted leaves it unchanged, `null` clears it (simplified invoices go back to the company default series for simplified invoices, which is created when missing) and a UUID sets it. A series that is not a series of simplified invoices (complete, corrective, simplified corrective or of another document type) is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`; one that does not exist or belongs to another company, with 422. Complete invoices keep using `series_id`.
      */
     simplified_series_id?: string | null;
+    /**
+     * Series that numbers the corrective invoices auto-created from this account when a charge invoiced with a complete invoice is refunded: the UUID v7 of a series of your company whose `invoice_kind` is `corrective`. Three states: omitted leaves it unchanged, `null` clears it (those corrective invoices go back to the company default series for corrective invoices, which is created when missing) and a UUID sets it. A series of another kind is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `corrective_series_id`; one that does not exist or belongs to another company, with 422. If the stored series later stops being a series of corrective invoices, refunds are still corrected in the default series.
+     */
+    corrective_series_id?: string | null;
+    /**
+     * Series that numbers the corrective invoices (`R5`) auto-created from this account when a charge invoiced with a simplified invoice is refunded: the UUID v7 of a series of your company whose `invoice_kind` is `simplified_corrective`. Three states: omitted leaves it unchanged, `null` clears it (those corrective invoices go back to the company default series for corrective invoices of simplified invoices, which is created when missing) and a UUID sets it. A series of another kind is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_corrective_series_id`; one that does not exist or belongs to another company, with 422.
+     */
+    simplified_corrective_series_id?: string | null;
     /**
      * Language of the documents auto-created from this account: `es`, `en` or `ca`. Each invoice the account issues is born with it, and its PDF and email follow it. Three states: omitted leaves it unchanged, `null` clears it (new invoices carry no language of their own and the company issuing language applies, which is the default) and a language sets it. A value outside the catalog is rejected with 422 on `document_language`. Invoices already issued keep the language they were born with.
      */
@@ -27493,6 +27509,16 @@ export type UpdatePromotionV1Request = {
 };
 
 /**
+ * UpdatePurchaseInvoicePaymentRequest
+ */
+export type UpdatePurchaseInvoicePaymentRequest = {
+    paid_on?: string;
+    payment_method?: 'bank_transfer' | 'direct_debit' | 'sepa_direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'bizum' | 'other';
+    reference?: string | null;
+    notes?: string | null;
+};
+
+/**
  * UpdatePurchaseInvoiceRequest
  */
 export type UpdatePurchaseInvoiceRequest = {
@@ -27504,6 +27530,9 @@ export type UpdatePurchaseInvoiceRequest = {
      */
     external_id?: string | null;
     internal_code?: string | null;
+    /**
+     * Issue date (`YYYY-MM-DD`), applied only when sent. It is a fiscal field: its quarter is the one modelo 130 aggregates the expense in, so changing it while the quarter of the current or the new date is filed returns 422 `purchase_invoice_fiscal_period_filed`.
+     */
     issued_on?: string;
     received_on?: string | null;
     due_on?: string | null;
@@ -91861,6 +91890,80 @@ export type PublicApiV1ProductsUpdateStockResponses = {
 };
 
 export type PublicApiV1ProductsUpdateStockResponse = PublicApiV1ProductsUpdateStockResponses[keyof PublicApiV1ProductsUpdateStockResponses];
+
+export type PublicApiV1PurchaseInvoicesUpdatePaymentData = {
+    body?: UpdatePurchaseInvoicePaymentRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase invoice.
+         */
+        purchase_invoice: string;
+        /**
+         * Public identifier (UUID v7) of the invoice payment.
+         */
+        payment: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment}';
+};
+
+export type PublicApiV1PurchaseInvoicesUpdatePaymentErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesUpdatePaymentError = PublicApiV1PurchaseInvoicesUpdatePaymentErrors[keyof PublicApiV1PurchaseInvoicesUpdatePaymentErrors];
+
+export type PublicApiV1PurchaseInvoicesUpdatePaymentResponses = {
+    /**
+     * The purchase-invoice payment after the edit.
+     */
+    200: {
+        data: PurchaseInvoicePayment;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesUpdatePaymentResponse = PublicApiV1PurchaseInvoicesUpdatePaymentResponses[keyof PublicApiV1PurchaseInvoicesUpdatePaymentResponses];
 
 export type PublicApiV1ContactsUpdateSupplierProfileData = {
     body?: UpdateSupplierProfileV1Request;

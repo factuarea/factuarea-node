@@ -7,7 +7,7 @@
 import { BaseResource, splitQueryAndConfig, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdatePaymentData, PublicApiV1PurchaseInvoicesUpdatePaymentResponses, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
 
 
 /**
@@ -201,5 +201,11 @@ export class PurchaseInvoicesResource extends BaseResource {
   async markPaid(company: string, purchaseInvoice: string, body?: PublicApiV1PurchaseInvoicesMarkPaidData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMarkPaidResponses[200]> {
     const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/mark-paid", { "company": company, "purchase_invoice": purchaseInvoice });
     return this._send<PublicApiV1PurchaseInvoicesMarkPaidResponses[200]>("POST", path, body, config);
+  }
+
+  /** Edit an expense payment */
+  async updatePayment(company: string, purchaseInvoice: string, payment: string, body?: PublicApiV1PurchaseInvoicesUpdatePaymentData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesUpdatePaymentResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment}", { "company": company, "purchase_invoice": purchaseInvoice, "payment": payment });
+    return this._send<PublicApiV1PurchaseInvoicesUpdatePaymentResponses[200]>("PATCH", path, body, config);
   }
 }

@@ -122099,7 +122099,7 @@
       },
       "patch": {
         "operationId": "public-api.v1.purchase_invoices.update",
-        "description": "Update an expense.\n- Sending `lines` replaces the lines, and so the fixed assets: resend the `fixed_asset` block of an asset WITH its `id` to keep it; a line without the block or its `id` creates a new asset or removes the old one. Omitting `lines` keeps every asset.\n- An asset with quotas declared in a filed modelo 130 cannot be removed (422 `purchase_invoice_has_declared_fixed_asset_quotas`).\n- A `fixed_asset.id` of another expense is rejected with 422 `fixed_asset_block_not_of_this_invoice`.",
+        "description": "Update an expense in `draft`, `pending` or `paid` status (a cancelled one returns 422).\n- Fiscal fields are locked when the quarter of `issued_on` is filed in modelo 130 (422 `purchase_invoice_fiscal_period_filed`). A total below what is already paid is 422 `purchase_invoice_total_below_paid_amount`.\n- Sending `lines` replaces the lines, and so the fixed assets: resend the `fixed_asset` block of an asset WITH its `id` to keep it. Omitting `lines` keeps every asset (the 422 codes of the assets are described on `lines[].fixed_asset`).",
         "summary": "Update an expense",
         "tags": [
           "Purchase Invoices"
@@ -139097,7 +139097,9 @@
                         "simplified_series_id": null,
                         "document_language": null,
                         "cross_border_supply": "services",
-                        "apply_customer_withholding": false
+                        "apply_customer_withholding": false,
+                        "corrective_series_id": null,
+                        "simplified_corrective_series_id": null
                       }
                     }
                   }
@@ -139408,7 +139410,7 @@
       },
       "patch": {
         "operationId": "public-api.v1.stripe_autoinvoicing.accounts.update",
-        "description": "Updates a connected Stripe account; omitted fields keep their value.\n- Editable: `name`, `series_id` (`null` uses the company default series) and the per-account fiscal policy.\n- `invoice_note` (up to 500 characters) goes in auto-created invoices; `null` clears it.\n- `email_invoice_to_payer` emails each auto-created invoice to the address that comes with the charge.\n- Document settings: `simplified_series_id` and `document_language` (`null` clears them), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding`.",
+        "description": "Updates a connected Stripe account; omitted fields keep their value.\n- Editable: `name`, `series_id` (`null` uses the company default series) and the per-account fiscal policy.\n- `invoice_note` (up to 500 characters) goes in auto-created invoices; `null` clears it.\n- `email_invoice_to_payer` emails each auto-created invoice to the address that comes with the charge.\n- Document settings: `simplified_series_id`, `corrective_series_id`, `simplified_corrective_series_id` and `document_language` (`null` clears them), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding`.",
         "summary": "Update a connected Stripe account",
         "tags": [
           "Stripe"
@@ -139504,7 +139506,9 @@
                         "simplified_series_id": null,
                         "document_language": null,
                         "cross_border_supply": "services",
-                        "apply_customer_withholding": false
+                        "apply_customer_withholding": false,
+                        "corrective_series_id": null,
+                        "simplified_corrective_series_id": null
                       }
                     }
                   },
@@ -139536,7 +139540,9 @@
                         "simplified_series_id": null,
                         "document_language": null,
                         "cross_border_supply": "services",
-                        "apply_customer_withholding": false
+                        "apply_customer_withholding": false,
+                        "corrective_series_id": null,
+                        "simplified_corrective_series_id": null
                       }
                     }
                   }
@@ -217679,7 +217685,9 @@
                           "simplified_series_id": null,
                           "document_language": null,
                           "cross_border_supply": "services",
-                          "apply_customer_withholding": false
+                          "apply_customer_withholding": false,
+                          "corrective_series_id": null,
+                          "simplified_corrective_series_id": null
                         }
                       ]
                     }
@@ -328931,6 +328939,246 @@
         "x-required-scope": "products:write"
       }
     },
+    "/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment}": {
+      "patch": {
+        "operationId": "public-api.v1.purchase_invoices.update_payment",
+        "description": "Correct the `paid_on` date, `payment_method`, `reference` or `notes` of an active payment; the amount cannot be edited (reverse the payment and register another). Partial update: an explicit `null` clears `reference` or `notes`.\n- Returns `422` if `paid_on` is future, the payment is reversed (`payment_already_reversed`) or the expense is cancelled.\n- When the edited payment is the one that settled a paid expense, its payment date and method follow.",
+        "summary": "Edit an expense payment",
+        "tags": [
+          "Purchase Invoices"
+        ],
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "description": "Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "purchase_invoice",
+            "in": "path",
+            "required": true,
+            "description": "Public identifier (UUID v7) of the purchase invoice.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "payment",
+            "in": "path",
+            "required": true,
+            "description": "Public identifier (UUID v7) of the invoice payment.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/FactuareaVersion"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePurchaseInvoicePaymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The purchase-invoice payment after the edit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseInvoicePayment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                },
+                "examples": {
+                  "success": {
+                    "summary": "PATCH /v1/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment} · 200",
+                    "value": {
+                      "data": {
+                        "id": "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8e02",
+                        "object": "purchase_invoice_payment",
+                        "amount": "200.00",
+                        "paid_date": "2026-03-18",
+                        "payment_method": "cash",
+                        "bank_account_id": null,
+                        "reference": "TRF-PROV-2026-0007",
+                        "notes": "Fecha y método corregidos.",
+                        "is_reversed": false,
+                        "reversed_at": null,
+                        "reversal_reason": null,
+                        "reversal_reason_text": null,
+                        "reversal_note": null,
+                        "created_at": "2026-03-16T10:00:00Z"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identifier of this request (`req_` + ULID, or the value you sent, up to 40 characters). Quote it when contacting support.",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "req_01JQZP8K4M9N2T5V7X0Y3B6D8F"
+                  ]
+                }
+              },
+              "RateLimit-Limit": {
+                "description": "Canonical rate-limit field (RFC 9331): maximum number of requests allowed in the current rate limit window (60 seconds). Prefer this field over its legacy twin `X-RateLimit-Limit`, which carries the same value and is kept only for backwards compatibility.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Remaining": {
+                "description": "Canonical rate-limit field (RFC 9331): number of requests remaining in the current rate limit window before receiving a 429. Prefer this field over its legacy twin `X-RateLimit-Remaining`, which carries the same value and is kept only for backwards compatibility.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "RateLimit-Reset": {
+                "description": "Canonical rate-limit field (RFC 9331): SECONDS REMAINING until the rate limit window resets — a duration, not a clock reading. Its legacy twin `X-RateLimit-Reset` expresses the SAME instant as a Unix timestamp, so the two values are deliberately different and must not be swapped: read this one as a delay and that one as an epoch.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Legacy rate-limit header, kept for backwards compatibility; the canonical field is `RateLimit-Limit`. Maximum number of requests allowed in the current rate limit window (60 seconds).",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Legacy rate-limit header, kept for backwards compatibility; the canonical field is `RateLimit-Remaining`. Number of requests remaining in the current rate limit window before receiving a 429.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Legacy rate-limit header, kept for backwards compatibility; the canonical field is `RateLimit-Reset`. Unix timestamp (seconds) at which the rate limit window resets and the counter returns to its maximum. Careful: the canonical `RateLimit-Reset` publishes the same instant as SECONDS REMAINING, so the two values never match.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Factuarea-Version": {
+                "description": "Effective API version (`YYYY-MM-DD`, Stripe-style date versioning) resolved for this request: the `Factuarea-Version` request header if sent, otherwise the version pinned on the API key, otherwise the latest version. Present on every response.",
+                "schema": {
+                  "type": "string",
+                  "format": "date",
+                  "examples": [
+                    "2026-06-01"
+                  ]
+                }
+              },
+              "Idempotent-Replayed": {
+                "description": "Present with value `\"true\"` only when this response was replayed from the idempotency cache for a repeated `Idempotency-Key` (same key, same request fingerprint). Absent on the first, freshly executed request.",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "true"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestRequestHeadersOnly"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenCompanyAxis"
+          },
+          "404": {
+            "description": "The requested resource does not exist or belongs to another company.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "payment_not_found": {
+                    "summary": "PATCH /v1/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment} · 404 payment_not_found",
+                    "value": {
+                      "error": {
+                        "type": "not_found_error",
+                        "code": "resource_not_found",
+                        "subcode": "payment_not_found",
+                        "message": "Pago de gasto no encontrado.",
+                        "param": "payment_id",
+                        "doc_url": "https://docs.factuarea.com/guides/errors#resource_not_found",
+                        "request_id": "req_3b7d19e4a8c26f05d1e9a4b7c2"
+                      }
+                    }
+                  },
+                  "company_not_found": {
+                    "$ref": "#/components/examples/middleware_error_company_not_found"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identifier of this request (`req_` + ULID, or the value you sent, up to 40 characters). Quote it when contacting support.",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "req_01JQZP8K4M9N2T5V7X0Y3B6D8F"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntityPurchaseInvoiceIdempotentWrite"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "x-speakeasy-group": "purchaseInvoices",
+        "x-speakeasy-retries": {
+          "strategy": "backoff",
+          "backoff": {
+            "initialInterval": 500,
+            "maxInterval": 60000,
+            "maxElapsedTime": 3600000,
+            "exponent": 1.5
+          },
+          "statusCodes": [
+            "429",
+            "5XX"
+          ],
+          "retryConnectionErrors": true
+        },
+        "x-required-scope": "purchase_invoices:transition"
+      }
+    },
     "/companies/{company}/contacts/{contact}/supplier-profile": {
       "patch": {
         "operationId": "public-api.v1.contacts.update_supplier_profile",
@@ -345811,6 +346059,24 @@
             "type": "boolean",
             "example": false,
             "description": "Whether the complete invoices auto-created from this account carry the default withholding (IRPF) of the customer contact. It applies only to a customer with a default withholding above 0 and when no line carries a Stripe Tax breakdown. Defaults to `false`. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`."
+          },
+          "corrective_series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "0192e7b1-8f9a-7b3c-8d24-5e6f70819204",
+            "description": "UUID v7 of the document series used to number the corrective invoices that auto-invoicing creates from this account when a charge invoiced with a complete invoice is refunded, or `null` when none is configured (the default): they are then numbered in the company default series for corrective invoices. It is always a series of corrective invoices (`invoice_kind` `corrective`) of your company. A PDF template assigned to the series applies to those corrective invoices. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`; `null` goes back to the default."
+          },
+          "simplified_corrective_series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "0192e7b1-8f9a-7b3c-8d24-5e6f70819205",
+            "description": "UUID v7 of the document series used to number the corrective invoices (`R5`) that auto-invoicing creates from this account when a charge invoiced with a simplified invoice is refunded, or `null` when none is configured (the default): they are then numbered in the company default series for corrective invoices of simplified invoices. It is always a series of `invoice_kind` `simplified_corrective` of your company. Editable with `PATCH /v1/companies/{company}/connected-accounts/{account}`; `null` goes back to the default."
           }
         },
         "required": [
@@ -345838,7 +346104,9 @@
           "simplified_series_id",
           "document_language",
           "cross_border_supply",
-          "apply_customer_withholding"
+          "apply_customer_withholding",
+          "corrective_series_id",
+          "simplified_corrective_series_id"
         ],
         "title": "ConnectedAccount"
       },
@@ -375099,10 +375367,12 @@
             "enum": [
               "bank_transfer",
               "direct_debit",
+              "sepa_direct_debit",
               "cash",
               "credit_card",
               "check",
               "paypal",
+              "bizum",
               "other",
               null
             ]
@@ -413244,7 +413514,7 @@
       },
       "UpdateConnectedAccountRequest": {
         "type": "object",
-        "description": "Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge), and the document settings `simplified_series_id` (series that numbers the simplified invoices; `null` clears it back to the company default series), `document_language` (`es`, `en` or `ca`; `null` clears it back to the company language), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding` (applies the withholding of the customer). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`, and so is a `cross_border_supply` outside its catalog (`param` `cross_border_supply`); a `simplified_series_id` that is not a series of simplified invoices is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`. The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).",
+        "description": "Update a connected Stripe account (multi-store). All fields are optional with merge semantics (an omitted field is left unchanged): `name`, `series_id` (auto-invoicing series UUID; `null` clears it back to the company default), `simplified_threshold_cents` (0-300000), `autoinvoicing_enabled`, `require_nif`, `refunds_enabled`, `subscription_autoinvoicing_enabled`, `invoice_note` (up to 500 characters, written in the notes of the auto-created invoices; `null` clears it), the Stripe fee expense settings `fee_expenses_enabled`, `fee_expenses_tax_treatment` and `fee_expenses_since`, `email_invoice_to_payer` (emails each auto-created invoice to the address that comes with the charge), and the document settings `simplified_series_id` (series that numbers the simplified invoices; `null` clears it back to the company default series), `document_language` (`es`, `en` or `ca`; `null` clears it back to the company language), `cross_border_supply` (`services` or `goods`) and `apply_customer_withholding` (applies the withholding of the customer), and the series of the corrective invoices created when a charge is refunded, `corrective_series_id` and `simplified_corrective_series_id` (`null` clears them back to the company default series). Turning fee expenses on requires the purchases module of the plan (403 `feature_not_available_in_plan`) and a tax treatment and a first month, sent or already stored (400 `parameter_missing`). A treatment or month outside the catalog is rejected with 422 `parameter_invalid_value`, and so is a `cross_border_supply` outside its catalog (`param` `cross_border_supply`); a `simplified_series_id` that is not a series of simplified invoices is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`, and so are `corrective_series_id` and `simplified_corrective_series_id` with a series of another kind (`param` the field name). The company platform account does not accept `subscription_autoinvoicing_enabled`: its subscriptions are invoiced by Factuarea (422 `parameter_invalid_value`, subcode `platform_account_subscriptions_owned_by_billing`).",
         "properties": {
           "name": {
             "type": "string",
@@ -413312,6 +413582,20 @@
               "null"
             ],
             "description": "Series that numbers the simplified invoices (`F2`) auto-created from this account: the UUID v7 of a series of your company whose `invoice_kind` is `simplified`. Three states: omitted leaves it unchanged, `null` clears it (simplified invoices go back to the company default series for simplified invoices, which is created when missing) and a UUID sets it. A series that is not a series of simplified invoices (complete, corrective, simplified corrective or of another document type) is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_series_id`; one that does not exist or belongs to another company, with 422. Complete invoices keep using `series_id`."
+          },
+          "corrective_series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Series that numbers the corrective invoices auto-created from this account when a charge invoiced with a complete invoice is refunded: the UUID v7 of a series of your company whose `invoice_kind` is `corrective`. Three states: omitted leaves it unchanged, `null` clears it (those corrective invoices go back to the company default series for corrective invoices, which is created when missing) and a UUID sets it. A series of another kind is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `corrective_series_id`; one that does not exist or belongs to another company, with 422. If the stored series later stops being a series of corrective invoices, refunds are still corrected in the default series."
+          },
+          "simplified_corrective_series_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Series that numbers the corrective invoices (`R5`) auto-created from this account when a charge invoiced with a simplified invoice is refunded: the UUID v7 of a series of your company whose `invoice_kind` is `simplified_corrective`. Three states: omitted leaves it unchanged, `null` clears it (those corrective invoices go back to the company default series for corrective invoices of simplified invoices, which is created when missing) and a UUID sets it. A series of another kind is rejected with 422 `business_rule_violation`, subcode `series_invoice_kind_mismatch` and `param` `simplified_corrective_series_id`; one that does not exist or belongs to another company, with 422."
           },
           "document_language": {
             "type": [
@@ -416802,6 +417086,44 @@
         },
         "title": "UpdatePromotionV1Request"
       },
+      "UpdatePurchaseInvoicePaymentRequest": {
+        "type": "object",
+        "properties": {
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "bank_transfer",
+              "direct_debit",
+              "sepa_direct_debit",
+              "cash",
+              "credit_card",
+              "check",
+              "paypal",
+              "bizum",
+              "other"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          }
+        },
+        "title": "UpdatePurchaseInvoicePaymentRequest"
+      },
       "UpdatePurchaseInvoiceRequest": {
         "type": "object",
         "properties": {
@@ -416837,7 +417159,8 @@
           },
           "issued_on": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Issue date (`YYYY-MM-DD`), applied only when sent. It is a fiscal field: its quarter is the one modelo 130 aggregates the expense in, so changing it while the quarter of the current or the new date is filed returns 422 `purchase_invoice_fiscal_period_filed`."
           },
           "received_on": {
             "type": [
@@ -436446,6 +436769,81 @@
               },
               "idempotency_key_reused": {
                 "$ref": "#/components/examples/middleware_error_idempotency_key_reused"
+              }
+            }
+          }
+        },
+        "headers": {
+          "X-Request-Id": {
+            "description": "Identifier of this request (`req_` + ULID, or the value you sent, up to 40 characters). Quote it when contacting support.",
+            "schema": {
+              "type": "string",
+              "examples": [
+                "req_01JQZP8K4M9N2T5V7X0Y3B6D8F"
+              ]
+            }
+          }
+        }
+      },
+      "UnprocessableEntityPurchaseInvoiceIdempotentWrite": {
+        "description": "Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "examples": {
+              "parameter_invalid": {
+                "summary": "Parameter failed validation",
+                "value": {
+                  "error": {
+                    "type": "invalid_request_error",
+                    "code": "parameter_invalid",
+                    "message": "El campo `name` es obligatorio y no puede estar vacío.",
+                    "param": "name",
+                    "doc_url": "https://docs.factuarea.com/guides/errors#parameter_invalid",
+                    "request_id": "req_01HKQS5NGS8Z3T6Q1D2E7FYVSI"
+                  }
+                }
+              },
+              "invalid_idempotency_key_format": {
+                "summary": "Invalid Idempotency-Key format",
+                "value": {
+                  "error": {
+                    "type": "invalid_request_error",
+                    "code": "invalid_param_format",
+                    "message": "La Idempotency-Key debe tener entre 1 y 255 caracteres ASCII printable.",
+                    "param": "Idempotency-Key",
+                    "doc_url": "https://docs.factuarea.com/guides/errors#invalid_param_format",
+                    "request_id": "req_01HKQS5NIDEMPKEYFORMAT0007"
+                  }
+                }
+              },
+              "idempotency_key_reused": {
+                "summary": "Idempotency key reused with different body",
+                "value": {
+                  "error": {
+                    "type": "idempotency_error",
+                    "code": "idempotency_key_reused",
+                    "message": "La Idempotency-Key 'order-2026-0001' ya se usó con un payload distinto.",
+                    "param": "Idempotency-Key",
+                    "doc_url": "https://docs.factuarea.com/guides/errors#idempotency_key_reused",
+                    "request_id": "req_01HKQS5NHT9A4U7R2E3F8GZWTJ"
+                  }
+                }
+              },
+              "invalid_status_transition": {
+                "summary": "Invalid document status transition",
+                "value": {
+                  "error": {
+                    "type": "invalid_request_error",
+                    "code": "invalid_status_transition",
+                    "message": "No se puede marcar como recibido un gasto ya recibido.",
+                    "param": null,
+                    "doc_url": "https://docs.factuarea.com/guides/errors#invalid_status_transition",
+                    "request_id": "req_01HKQS5NJV0B5V8S3F4G9HAYUK"
+                  }
+                }
               }
             }
           }
