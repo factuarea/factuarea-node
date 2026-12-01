@@ -170,9 +170,31 @@ describe("original effect recovery", () => {
     expect(calls).toBe(0);
   });
 
-  it.each(["", "new\nkey", "á", "x".repeat(256)])("rejects a non-native original key %j before GET", async (key) => {
+  it.each(["", "new\nkey", "á", "x".repeat(256), " key", "key ", " "])("rejects a non-native original key %j before GET", async (key) => {
     const client = testClient({ fetch: async () => { throw new Error("Must not dispatch"); } });
     await expect(client.crm.publicHelpCenters.publishReceipt({ idempotencyKey: key })).rejects.toThrow("original Idempotency-Key");
+  });
+
+  it.each([" key", "key ", " "])("rejects a key that Fetch would normalize before a write: %j", async (key) => {
+    let calls = 0;
+    const client = testClient({ fetch: async () => { calls++; throw new Error("Must not dispatch"); } });
+    await expect(client.crm.knowledgeArticles.archive(id, { expected_version: 7 }, { idempotencyKey: key, humanConfirmed: true })).rejects.toThrow("boundary whitespace");
+    expect(calls).toBe(0);
+  });
+
+  it("retains internal spaces in the persisted key across an uncertain write and recovery", async () => {
+    const key = "persisted original intent";
+    const wireKeys: Array<string | null> = [];
+    const client = testClient({ fetch: async (_input, init) => {
+      wireKeys.push(new Headers(init?.headers).get("Idempotency-Key"));
+      if (init?.method !== "GET") throw new TypeError("Synthetic lost response");
+      return Response.json({ data: { operation: "knowledge_articles.archive", effect_id: otherId, expected_version: 7, article, confirmed: true } });
+    } });
+    const error = await client.crm.knowledgeArticles.archive(id, { expected_version: 7 }, { idempotencyKey: key, humanConfirmed: true }).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(CrmUnconfirmedWriteError);
+    expect(error).toMatchObject({ idempotencyKey: key });
+    await client.crm.knowledgeArticles.receiptArchive({ idempotencyKey: (error as CrmUnconfirmedWriteError).idempotencyKey });
+    expect(wireKeys).toEqual([key, key]);
   });
 
   it("requires local review for Knowledge writes without changing the native body", async () => {

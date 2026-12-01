@@ -37,8 +37,11 @@ export abstract class CrmBaseResource extends BaseResource {
   }
 
   protected requireOriginalKey(config: CrmOriginalKeyRequestConfig): void {
-    if (typeof config?.idempotencyKey !== "string" || !/^[ -~]{1,255}$/.test(config.idempotencyKey)) {
-      throw new TypeError("Factuarea: this CRM operation requires the original Idempotency-Key (1–255 printable ASCII characters).");
+    if (typeof config?.idempotencyKey !== "string" || !/^[ -~]{1,255}$/.test(config.idempotencyKey)
+      || config.idempotencyKey.trim() !== config.idempotencyKey) {
+      // Fetch normalizes boundary whitespace in headers, which would change the
+      // persisted identity used to reconcile an uncertain original effect.
+      throw new TypeError("Factuarea: this CRM operation requires the original Idempotency-Key (1–255 printable ASCII characters, without boundary whitespace).");
     }
   }
 

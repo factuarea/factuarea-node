@@ -6,6 +6,8 @@ This Source extension adds exactly 28 real operations: KnowledgeBase 23 and Publ
 
 All 11 new writes and their 11 GET receipt methods require a caller-supplied `idempotencyKey`. Persist the reviewed body, entity IDs, original CAS and key before dispatch. KnowledgeBase's nine closed write schemas have confirmation metadata but no `confirmed` field, so their configuration also requires local `humanConfirmed: true`; this acknowledgement never becomes a wire field or authority grant. PublicHelpCenter's two bodies require native `confirmed: true`. No wrapper assigns entity IDs, replaces versions, adds actor/Company values or generates a replacement key for these operations.
 
+Original keys contain 1–255 printable ASCII characters. Leading/trailing spaces are rejected before dispatch because Fetch normalizes header boundary whitespace; internal spaces are retained exactly during writes and GET recovery. Current private installed-package checks, including Node 20 runtime, are recorded in `CRM-RELEASE-EVIDENCE.md`; the earlier validation below remains historical.
+
 ```ts
 const originalKey = persistedIntent.idempotencyKey;
 try {
