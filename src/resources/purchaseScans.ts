@@ -18,9 +18,9 @@ export class PurchaseScansResource extends BaseResource {
   }
 
   /** Retrieve a purchase scan */
-  async show(company: string, purchaseScan: string, config?: RequestConfig): Promise<PublicApiV1PurchaseScansShowResponses[200]> {
+  async show(company: string, purchaseScan: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1PurchaseScansShowResponses[200]> {
     const path = this.buildPath("/companies/{company}/purchase-scans/{purchase_scan}", { "company": company, "purchase_scan": purchaseScan });
-    return this._get<PublicApiV1PurchaseScansShowResponses[200]>(path, undefined, config);
+    return this._get<PublicApiV1PurchaseScansShowResponses[200]>(path, params, config);
   }
 
   /** Create the expense from a scan */

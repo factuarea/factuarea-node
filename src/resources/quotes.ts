@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryOrJsonResponse, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1QuotesAcceptData, PublicApiV1QuotesAcceptResponses, PublicApiV1QuotesAssignPresentationData, PublicApiV1QuotesAssignPresentationResponses, PublicApiV1QuotesBulkDeleteData, PublicApiV1QuotesBulkDeleteResponses, PublicApiV1QuotesBulkPdfData, PublicApiV1QuotesBulkSendData, PublicApiV1QuotesBulkSendResponses, PublicApiV1QuotesBulkStatusData, PublicApiV1QuotesBulkStatusResponses, PublicApiV1QuotesConvertData, PublicApiV1QuotesConvertResponses, PublicApiV1QuotesCreateData, PublicApiV1QuotesCreateResponses, PublicApiV1QuotesDuplicateData, PublicApiV1QuotesDuplicateResponses, PublicApiV1QuotesFindByExternalIdData, PublicApiV1QuotesFindByExternalIdResponses, PublicApiV1QuotesGetPresentationResponses, PublicApiV1QuotesListPresentationsResponses, PublicApiV1QuotesPdfResponses, PublicApiV1QuotesPublicLinkGetResponses, PublicApiV1QuotesPublicLinkUpdateData, PublicApiV1QuotesPublicLinkUpdateResponses, PublicApiV1QuotesRejectData, PublicApiV1QuotesRejectResponses, PublicApiV1QuotesRevisePresentationData, PublicApiV1QuotesRevisePresentationResponses, PublicApiV1QuotesSendData, PublicApiV1QuotesSendResponses, PublicApiV1QuotesShowResponses, PublicApiV1QuotesStatsResponses, PublicApiV1QuotesStatusesResponses, PublicApiV1QuotesUpdateData, PublicApiV1QuotesUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1QuotesAcceptData, PublicApiV1QuotesAcceptResponses, PublicApiV1QuotesAssignPresentationData, PublicApiV1QuotesAssignPresentationResponses, PublicApiV1QuotesBulkDeleteData, PublicApiV1QuotesBulkDeleteResponses, PublicApiV1QuotesBulkPdfData, PublicApiV1QuotesBulkSendData, PublicApiV1QuotesBulkSendResponses, PublicApiV1QuotesBulkStatusData, PublicApiV1QuotesBulkStatusResponses, PublicApiV1QuotesConvertData, PublicApiV1QuotesConvertResponses, PublicApiV1QuotesConvertToSalesOrderData, PublicApiV1QuotesConvertToSalesOrderResponses, PublicApiV1QuotesCreateData, PublicApiV1QuotesCreateResponses, PublicApiV1QuotesDuplicateData, PublicApiV1QuotesDuplicateResponses, PublicApiV1QuotesFindByExternalIdData, PublicApiV1QuotesFindByExternalIdResponses, PublicApiV1QuotesGetPresentationResponses, PublicApiV1QuotesListPresentationsResponses, PublicApiV1QuotesPdfResponses, PublicApiV1QuotesPublicLinkGetResponses, PublicApiV1QuotesPublicLinkUpdateData, PublicApiV1QuotesPublicLinkUpdateResponses, PublicApiV1QuotesRejectData, PublicApiV1QuotesRejectResponses, PublicApiV1QuotesRevisePresentationData, PublicApiV1QuotesRevisePresentationResponses, PublicApiV1QuotesSendData, PublicApiV1QuotesSendResponses, PublicApiV1QuotesShowResponses, PublicApiV1QuotesStatsResponses, PublicApiV1QuotesStatusesResponses, PublicApiV1QuotesUpdateData, PublicApiV1QuotesUpdateResponses } from "../generated/types.gen.js";
 
 
 export class QuotesResource extends BaseResource {
@@ -60,6 +60,12 @@ export class QuotesResource extends BaseResource {
   async convert(company: string, quote: string, body?: PublicApiV1QuotesConvertData["body"], config?: RequestConfig): Promise<PublicApiV1QuotesConvertResponses[201]> {
     const path = this.buildPath("/companies/{company}/quotes/{quote}/convert", { "company": company, "quote": quote });
     return this._send<PublicApiV1QuotesConvertResponses[201]>("POST", path, body, config);
+  }
+
+  /** Convert quote to sales order */
+  async convertToSalesOrder(company: string, quote: string, body?: PublicApiV1QuotesConvertToSalesOrderData["body"], config?: RequestConfig): Promise<PublicApiV1QuotesConvertToSalesOrderResponses[201]> {
+    const path = this.buildPath("/companies/{company}/quotes/{quote}/convert-to-sales-order", { "company": company, "quote": quote });
+    return this._send<PublicApiV1QuotesConvertToSalesOrderResponses[201]>("POST", path, body, config);
   }
 
   /** Create a quote */

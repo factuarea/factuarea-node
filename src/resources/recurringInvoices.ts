@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1RecurringInvoicesActivateResponses, PublicApiV1RecurringInvoicesBulkDeleteData, PublicApiV1RecurringInvoicesBulkDeleteResponses, PublicApiV1RecurringInvoicesBulkStatusData, PublicApiV1RecurringInvoicesBulkStatusResponses, PublicApiV1RecurringInvoicesCancelResponses, PublicApiV1RecurringInvoicesCreateData, PublicApiV1RecurringInvoicesCreateResponses, PublicApiV1RecurringInvoicesFindByExternalIdData, PublicApiV1RecurringInvoicesFindByExternalIdResponses, PublicApiV1RecurringInvoicesGenerateResponses, PublicApiV1RecurringInvoicesPauseResponses, PublicApiV1RecurringInvoicesPreviewResponses, PublicApiV1RecurringInvoicesResumeResponses, PublicApiV1RecurringInvoicesShowResponses, PublicApiV1RecurringInvoicesSkipResponses, PublicApiV1RecurringInvoicesStatsResponses, PublicApiV1RecurringInvoicesUpdateData, PublicApiV1RecurringInvoicesUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1RecurringInvoicesActivateResponses, PublicApiV1RecurringInvoicesBulkDeleteData, PublicApiV1RecurringInvoicesBulkDeleteResponses, PublicApiV1RecurringInvoicesBulkStatusData, PublicApiV1RecurringInvoicesBulkStatusResponses, PublicApiV1RecurringInvoicesCancelResponses, PublicApiV1RecurringInvoicesCreateData, PublicApiV1RecurringInvoicesCreateResponses, PublicApiV1RecurringInvoicesFindByExternalIdData, PublicApiV1RecurringInvoicesFindByExternalIdResponses, PublicApiV1RecurringInvoicesGenerateResponses, PublicApiV1RecurringInvoicesPauseResponses, PublicApiV1RecurringInvoicesPreviewResponses, PublicApiV1RecurringInvoicesResumeResponses, PublicApiV1RecurringInvoicesShowResponses, PublicApiV1RecurringInvoicesSkipResponses, PublicApiV1RecurringInvoicesStatsResponses, PublicApiV1RecurringInvoicesUnskipResponses, PublicApiV1RecurringInvoicesUpdateData, PublicApiV1RecurringInvoicesUpdateResponses } from "../generated/types.gen.js";
 
 
 export class RecurringInvoicesResource extends BaseResource {
@@ -117,5 +117,11 @@ export class RecurringInvoicesResource extends BaseResource {
   async skip(company: string, recurringInvoice: string, config?: RequestConfig): Promise<PublicApiV1RecurringInvoicesSkipResponses[200]> {
     const path = this.buildPath("/companies/{company}/recurring-invoices/{recurring_invoice}/skip", { "company": company, "recurring_invoice": recurringInvoice });
     return this._send<PublicApiV1RecurringInvoicesSkipResponses[200]>("POST", path, undefined, config);
+  }
+
+  /** Undo the skip of a recurring invoice generation */
+  async unskip(company: string, recurringInvoice: string, config?: RequestConfig): Promise<PublicApiV1RecurringInvoicesUnskipResponses[200]> {
+    const path = this.buildPath("/companies/{company}/recurring-invoices/{recurring_invoice}/unskip", { "company": company, "recurring_invoice": recurringInvoice });
+    return this._send<PublicApiV1RecurringInvoicesUnskipResponses[200]>("POST", path, undefined, config);
   }
 }

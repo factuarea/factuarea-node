@@ -7,10 +7,10 @@ mapping.
 
 ## Two version axes
 
-| Axis                  | Looks like   | Owned by                                   |
-| --------------------- | ------------ | ------------------------------------------ |
-| **SDK version**       | `0.1.0`      | This package (npm `@factuarea/sdk`)        |
-| **`Factuarea-Version`** | `2026-06-04` | The API (sent as a header, Stripe-style) |
+| Axis                    | Looks like   | Owned by                                 |
+| ----------------------- | ------------ | ---------------------------------------- |
+| **SDK version**         | `0.1.0`      | This package (npm `@factuarea/sdk`)      |
+| **`Factuarea-Version`** | `2026-06-01` | The API (sent as a header, Stripe-style) |
 
 The API uses a flat `/v1` path plus an optional `Factuarea-Version: YYYY-MM-DD`
 header (versioning by date). **Each SDK release pins one `Factuarea-Version`
@@ -21,7 +21,7 @@ The pinned value is `DEFAULT_FACTUAREA_VERSION` in
 [`src/core/version.ts`](../src/core/version.ts). You can override it per client:
 
 ```ts
-new Factuarea({ apiKey, factuareaVersion: "2026-06-04" });
+new Factuarea({ apiKey, factuareaVersion: "2026-06-01" });
 ```
 
 ## SemVer rules for the SDK
@@ -41,9 +41,14 @@ the API's GA event** (no fixed date).
 
 ## `Factuarea-Version` ↔ SDK-version mapping
 
-| SDK version | `Factuarea-Version` | Notes                                    |
-| ----------- | ------------------- | ---------------------------------------- |
-| `0.1.0`     | `2026-06-04`        | Initial release. Spec frozen in P0.      |
+| SDK version      | `Factuarea-Version` | Notes                                                                              |
+| ---------------- | ------------------- | ---------------------------------------------------------------------------------- |
+| `0.1.0`–`0.6.0`  | `2026-06-04`        | Initial pin, the date of the spec export.                                          |
+| `0.7.0`–`0.18.0` | `2026-06-01`        | Pinned to a request version the API lists as supported (`0.7.0`; unchanged since). |
+
+The API also lists `2026-09-01`, `2026-10-01` and `2026-11-01`. `2026-11-01` adds
+the value `paused` to the `status` of a store; the SDK keeps `2026-06-01` as its
+default, so set `factuareaVersion: "2026-11-01"` to read it.
 
 Every release also records its pinned `Factuarea-Version` in the
 [CHANGELOG](../CHANGELOG.md). When a release adopts a newer `Factuarea-Version`,

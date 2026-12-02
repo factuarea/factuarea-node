@@ -90,7 +90,7 @@ describe("account webhook envelope", () => {
     id: "evt_account_1",
     object: "event",
     type: "account.nif_added",
-    api_version: "2026-06-04",
+    api_version: "2026-10-05",
     created: "2026-10-05T10:00:00Z",
     livemode: true,
     test: false,

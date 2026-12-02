@@ -10,6 +10,7 @@ import { AccountResource } from "./account.js";
 import { AdditionalNifSeatsResource } from "./additionalNifSeats.js";
 import { AgendaResource } from "./agenda.js";
 import { AutomationsResource } from "./automations.js";
+import { CarriersResource } from "./carriers.js";
 import { CompaniesResource } from "./companies.js";
 import { ContactsResource } from "./contacts.js";
 import { DeliveryNotesResource } from "./deliveryNotes.js";
@@ -26,6 +27,7 @@ import { FaceSubmissionsResource } from "./faceSubmissions.js";
 import { FixedAssetsResource } from "./fixedAssets.js";
 import { GestoriaResource } from "./gestoria.js";
 import { GestoriaSeatOfferRedemptionsResource } from "./gestoriaSeatOfferRedemptions.js";
+import { GoodsReceiptsResource } from "./goodsReceipts.js";
 import { HolidaysResource } from "./holidays.js";
 import { IntegrationsResource } from "./integrations.js";
 import { InvoicesResource } from "./invoices.js";
@@ -47,12 +49,22 @@ import { ProformasResource } from "./proformas.js";
 import { ProjectsResource } from "./projects.js";
 import { PromotionsResource } from "./promotions.js";
 import { PurchaseInvoicesResource } from "./purchaseInvoices.js";
+import { PurchaseOrdersResource } from "./purchaseOrders.js";
+import { PurchaseReorderSuggestionsResource } from "./purchaseReorderSuggestions.js";
 import { PurchaseScanEmailsResource } from "./purchaseScanEmails.js";
 import { PurchaseScansResource } from "./purchaseScans.js";
 import { QuotesResource } from "./quotes.js";
 import { RecurringInvoicesResource } from "./recurringInvoices.js";
+import { ReturnsResource } from "./returns.js";
+import { SalesOrdersResource } from "./salesOrders.js";
 import { SeriesResource } from "./series.js";
 import { ShopifyResource } from "./shopify.js";
+import { StockAvailabilityResource } from "./stockAvailability.js";
+import { StockMovementsResource } from "./stockMovements.js";
+import { StockReservationsResource } from "./stockReservations.js";
+import { StockTransfersResource } from "./stockTransfers.js";
+import { StorefrontResource } from "./storefront.js";
+import { StorefrontKeysResource } from "./storefrontKeys.js";
 import { StoresResource } from "./stores.js";
 import { StripeAutoinvoicingResource } from "./stripeAutoinvoicing.js";
 import { TaskLabelsResource } from "./taskLabels.js";
@@ -69,6 +81,8 @@ import { TransportDocumentsResource } from "./transportDocuments.js";
 import { UsersResource } from "./users.js";
 import { VatRegistersResource } from "./vatRegisters.js";
 import { VerifactuResource } from "./verifactu.js";
+import { WarehouseStockResource } from "./warehouseStock.js";
+import { WarehousesResource } from "./warehouses.js";
 import { WebhookEndpointsResource } from "./webhookEndpoints.js";
 import { WoocommerceResource } from "./woocommerce.js";
 import { WorkSchedulesResource } from "./workSchedules.js";
@@ -82,6 +96,7 @@ export { AccountResource } from "./account.js";
 export { AdditionalNifSeatsResource } from "./additionalNifSeats.js";
 export { AgendaResource } from "./agenda.js";
 export { AutomationsResource } from "./automations.js";
+export { CarriersResource } from "./carriers.js";
 export { CompaniesResource } from "./companies.js";
 export { ContactsResource } from "./contacts.js";
 export { DeliveryNotesResource } from "./deliveryNotes.js";
@@ -98,6 +113,7 @@ export { FaceSubmissionsResource } from "./faceSubmissions.js";
 export { FixedAssetsResource } from "./fixedAssets.js";
 export { GestoriaResource } from "./gestoria.js";
 export { GestoriaSeatOfferRedemptionsResource } from "./gestoriaSeatOfferRedemptions.js";
+export { GoodsReceiptsResource } from "./goodsReceipts.js";
 export { HolidaysResource } from "./holidays.js";
 export { IntegrationsResource } from "./integrations.js";
 export { InvoicesResource } from "./invoices.js";
@@ -119,12 +135,22 @@ export { ProformasResource } from "./proformas.js";
 export { ProjectsResource } from "./projects.js";
 export { PromotionsResource } from "./promotions.js";
 export { PurchaseInvoicesResource } from "./purchaseInvoices.js";
+export { PurchaseOrdersResource } from "./purchaseOrders.js";
+export { PurchaseReorderSuggestionsResource } from "./purchaseReorderSuggestions.js";
 export { PurchaseScanEmailsResource } from "./purchaseScanEmails.js";
 export { PurchaseScansResource } from "./purchaseScans.js";
 export { QuotesResource } from "./quotes.js";
 export { RecurringInvoicesResource } from "./recurringInvoices.js";
+export { ReturnsResource } from "./returns.js";
+export { SalesOrdersResource } from "./salesOrders.js";
 export { SeriesResource } from "./series.js";
 export { ShopifyResource } from "./shopify.js";
+export { StockAvailabilityResource } from "./stockAvailability.js";
+export { StockMovementsResource } from "./stockMovements.js";
+export { StockReservationsResource } from "./stockReservations.js";
+export { StockTransfersResource } from "./stockTransfers.js";
+export { StorefrontResource } from "./storefront.js";
+export { StorefrontKeysResource } from "./storefrontKeys.js";
 export { StoresResource } from "./stores.js";
 export { StripeAutoinvoicingResource } from "./stripeAutoinvoicing.js";
 export { TaskLabelsResource } from "./taskLabels.js";
@@ -141,6 +167,8 @@ export { TransportDocumentsResource } from "./transportDocuments.js";
 export { UsersResource } from "./users.js";
 export { VatRegistersResource } from "./vatRegisters.js";
 export { VerifactuResource } from "./verifactu.js";
+export { WarehouseStockResource } from "./warehouseStock.js";
+export { WarehousesResource } from "./warehouses.js";
 export { WebhookEndpointsResource } from "./webhookEndpoints.js";
 export { WoocommerceResource } from "./woocommerce.js";
 export { WorkSchedulesResource } from "./workSchedules.js";
@@ -155,6 +183,7 @@ export interface ResourceNamespaces {
   additionalNifSeats: AdditionalNifSeatsResource;
   agenda: AgendaResource;
   automations: AutomationsResource;
+  carriers: CarriersResource;
   companies: CompaniesResource;
   contacts: ContactsResource;
   deliveryNotes: DeliveryNotesResource;
@@ -171,6 +200,7 @@ export interface ResourceNamespaces {
   fixedAssets: FixedAssetsResource;
   gestoria: GestoriaResource;
   gestoriaSeatOfferRedemptions: GestoriaSeatOfferRedemptionsResource;
+  goodsReceipts: GoodsReceiptsResource;
   holidays: HolidaysResource;
   integrations: IntegrationsResource;
   invoices: InvoicesResource;
@@ -192,12 +222,22 @@ export interface ResourceNamespaces {
   projects: ProjectsResource;
   promotions: PromotionsResource;
   purchaseInvoices: PurchaseInvoicesResource;
+  purchaseOrders: PurchaseOrdersResource;
+  purchaseReorderSuggestions: PurchaseReorderSuggestionsResource;
   purchaseScanEmails: PurchaseScanEmailsResource;
   purchaseScans: PurchaseScansResource;
   quotes: QuotesResource;
   recurringInvoices: RecurringInvoicesResource;
+  returns: ReturnsResource;
+  salesOrders: SalesOrdersResource;
   series: SeriesResource;
   shopify: ShopifyResource;
+  stockAvailability: StockAvailabilityResource;
+  stockMovements: StockMovementsResource;
+  stockReservations: StockReservationsResource;
+  stockTransfers: StockTransfersResource;
+  storefront: StorefrontResource;
+  storefrontKeys: StorefrontKeysResource;
   stores: StoresResource;
   stripeAutoinvoicing: StripeAutoinvoicingResource;
   taskLabels: TaskLabelsResource;
@@ -214,6 +254,8 @@ export interface ResourceNamespaces {
   users: UsersResource;
   vatRegisters: VatRegistersResource;
   verifactu: VerifactuResource;
+  warehouseStock: WarehouseStockResource;
+  warehouses: WarehousesResource;
   webhookEndpoints: WebhookEndpointsResource;
   woocommerce: WoocommerceResource;
   workSchedules: WorkSchedulesResource;
@@ -230,6 +272,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     additionalNifSeats: new AdditionalNifSeatsResource(client),
     agenda: new AgendaResource(client),
     automations: new AutomationsResource(client),
+    carriers: new CarriersResource(client),
     companies: new CompaniesResource(client),
     contacts: new ContactsResource(client),
     deliveryNotes: new DeliveryNotesResource(client),
@@ -246,6 +289,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     fixedAssets: new FixedAssetsResource(client),
     gestoria: new GestoriaResource(client),
     gestoriaSeatOfferRedemptions: new GestoriaSeatOfferRedemptionsResource(client),
+    goodsReceipts: new GoodsReceiptsResource(client),
     holidays: new HolidaysResource(client),
     integrations: new IntegrationsResource(client),
     invoices: new InvoicesResource(client),
@@ -267,12 +311,22 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     projects: new ProjectsResource(client),
     promotions: new PromotionsResource(client),
     purchaseInvoices: new PurchaseInvoicesResource(client),
+    purchaseOrders: new PurchaseOrdersResource(client),
+    purchaseReorderSuggestions: new PurchaseReorderSuggestionsResource(client),
     purchaseScanEmails: new PurchaseScanEmailsResource(client),
     purchaseScans: new PurchaseScansResource(client),
     quotes: new QuotesResource(client),
     recurringInvoices: new RecurringInvoicesResource(client),
+    returns: new ReturnsResource(client),
+    salesOrders: new SalesOrdersResource(client),
     series: new SeriesResource(client),
     shopify: new ShopifyResource(client),
+    stockAvailability: new StockAvailabilityResource(client),
+    stockMovements: new StockMovementsResource(client),
+    stockReservations: new StockReservationsResource(client),
+    stockTransfers: new StockTransfersResource(client),
+    storefront: new StorefrontResource(client),
+    storefrontKeys: new StorefrontKeysResource(client),
     stores: new StoresResource(client),
     stripeAutoinvoicing: new StripeAutoinvoicingResource(client),
     taskLabels: new TaskLabelsResource(client),
@@ -289,6 +343,8 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     users: new UsersResource(client),
     vatRegisters: new VatRegistersResource(client),
     verifactu: new VerifactuResource(client),
+    warehouseStock: new WarehouseStockResource(client),
+    warehouses: new WarehousesResource(client),
     webhookEndpoints: new WebhookEndpointsResource(client),
     woocommerce: new WoocommerceResource(client),
     workSchedules: new WorkSchedulesResource(client),

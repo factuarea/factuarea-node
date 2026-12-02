@@ -113,12 +113,19 @@ writes it pretty-printed (`scripts/spec-sync.mjs apply`) and a hand pin may copy
 the export byte for byte (`cp`): the sync compares canonically, so neither form
 reads as a change. Currently pinned:
 
-| Export                                                                                          | SHA256                                                             |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| expense categories, investment goods, Modelo 130 filing mark and VAT registers (751 operations) | `42b1c9c815400456801fe957a8b571118b7bce62d33a37398e95cbc6faa84e1a` |
+| Export                                                                                                                                         | SHA256                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| omnichannel ERP: sales and purchase orders, warehouses and stock, shipments, returns and the storefront API (969 operations over 774 paths) | `a98bde4ca6f0655ac5881f9001486aa22561a0770818997e9416f3a7a6430ee4` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`aba3af7b83046499eeb7008c3392bdd9904538428d9dc434eada1e9768c8d698`.
+`48bc6beea682ea62900693aa13aef0569ab5e9e359d6642854ae39b741ed6c37`.
+
+The pin may be ahead of the document served at `SPEC_URL` while the portal has
+not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
+`changed=false` once both agree. A `spec-sync/update` pull request opened before
+that moment proposes to remove what the pin already has: close it without
+merging, and let the next run, after the portal serves the pinned document,
+find nothing to sync.
 
 Check it with `sha256sum spec/openapi.json`. To pin a newer export by hand:
 

@@ -56,6 +56,10 @@ export interface Factuarea extends Readonly<ResourceNamespaces> {}
  *
  * The environment (sandbox vs production) is selected by the key prefix
  * (`fact_test_` / `fact_live_`); no environment flag is needed.
+ *
+ * This client is for SERVERS. Its API key is a secret bound to the company and
+ * must never be shipped to a browser; the anonymous shopper lane has its own
+ * browser client with a publishable credential in `@factuarea/sdk/storefront`.
  */
 export class Factuarea {
   /** The environment derived from the API key prefix. */

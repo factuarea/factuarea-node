@@ -7,7 +7,7 @@
 import { BaseResource, splitQueryAndConfig, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1PurchaseInvoicesAttachFileResponses, PublicApiV1PurchaseInvoicesBulkDeleteData, PublicApiV1PurchaseInvoicesBulkDeleteResponses, PublicApiV1PurchaseInvoicesBulkStatusData, PublicApiV1PurchaseInvoicesBulkStatusResponses, PublicApiV1PurchaseInvoicesCreateData, PublicApiV1PurchaseInvoicesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesArchiveResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateData, PublicApiV1PurchaseInvoicesExpenseCategoriesCreateResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesRestoreResponses, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateData, PublicApiV1PurchaseInvoicesExpenseCategoriesUpdateResponses, PublicApiV1PurchaseInvoicesFindByExternalIdData, PublicApiV1PurchaseInvoicesFindByExternalIdResponses, PublicApiV1PurchaseInvoicesListPaymentsResponses, PublicApiV1PurchaseInvoicesMarkPaidData, PublicApiV1PurchaseInvoicesMarkPaidResponses, PublicApiV1PurchaseInvoicesMatchAcceptData, PublicApiV1PurchaseInvoicesMatchAcceptResponses, PublicApiV1PurchaseInvoicesMatchCandidatesResponses, PublicApiV1PurchaseInvoicesMatchLinkData, PublicApiV1PurchaseInvoicesMatchLinkResponses, PublicApiV1PurchaseInvoicesMatchRejectData, PublicApiV1PurchaseInvoicesMatchRejectResponses, PublicApiV1PurchaseInvoicesMatchShowResponses, PublicApiV1PurchaseInvoicesMatchUnlinkResponses, PublicApiV1PurchaseInvoicesRegisterPaymentData, PublicApiV1PurchaseInvoicesRegisterPaymentResponses, PublicApiV1PurchaseInvoicesShowResponses, PublicApiV1PurchaseInvoicesStatsResponses, PublicApiV1PurchaseInvoicesUpdateData, PublicApiV1PurchaseInvoicesUpdatePaymentData, PublicApiV1PurchaseInvoicesUpdatePaymentResponses, PublicApiV1PurchaseInvoicesUpdateResponses } from "../generated/types.gen.js";
 
 
 /**
@@ -40,6 +40,44 @@ function callableGroup<G extends BaseResource, C extends { invoke(...args: never
     }
   }
   return callable;
+}
+
+export class PurchaseInvoicesMatchResource extends BaseResource {
+  /** Accept the deviation of a purchase invoice match */
+  async accept(company: string, purchaseInvoice: string, body?: PublicApiV1PurchaseInvoicesMatchAcceptData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchAcceptResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match/accept", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._send<PublicApiV1PurchaseInvoicesMatchAcceptResponses[200]>("POST", path, body, config);
+  }
+
+  /** Get the three-way match of a purchase invoice */
+  async show(company: string, purchaseInvoice: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchShowResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._get<PublicApiV1PurchaseInvoicesMatchShowResponses[200]>(path, undefined, config);
+  }
+
+  /** Link a purchase invoice to a purchase order */
+  async link(company: string, purchaseInvoice: string, body?: PublicApiV1PurchaseInvoicesMatchLinkData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchLinkResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match/link", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._send<PublicApiV1PurchaseInvoicesMatchLinkResponses[200]>("POST", path, body, config);
+  }
+
+  /** List purchase orders a purchase invoice can be linked to */
+  async candidates(company: string, purchaseInvoice: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchCandidatesResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match/candidates", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._get<PublicApiV1PurchaseInvoicesMatchCandidatesResponses[200]>(path, undefined, config);
+  }
+
+  /** Reject a purchase invoice match */
+  async reject(company: string, purchaseInvoice: string, body?: PublicApiV1PurchaseInvoicesMatchRejectData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchRejectResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match/reject", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._send<PublicApiV1PurchaseInvoicesMatchRejectResponses[200]>("POST", path, body, config);
+  }
+
+  /** Unlink a purchase invoice from its purchase order */
+  async unlink(company: string, purchaseInvoice: string, config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMatchUnlinkResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/match/unlink", { "company": company, "purchase_invoice": purchaseInvoice });
+    return this._send<PublicApiV1PurchaseInvoicesMatchUnlinkResponses[200]>("POST", path, undefined, config);
+  }
 }
 
 export class PurchaseInvoicesExpenseCategoriesResource extends BaseResource {
@@ -85,10 +123,12 @@ export class PurchaseInvoicesExpenseCategoriesCall extends BaseResource {
 export type PurchaseInvoicesExpenseCategories = PurchaseInvoicesExpenseCategoriesResource & PurchaseInvoicesExpenseCategoriesCall["invoke"];
 
 export class PurchaseInvoicesResource extends BaseResource {
+  readonly match: PurchaseInvoicesMatchResource;
   readonly expenseCategories: PurchaseInvoicesExpenseCategories;
 
   constructor(client: HttpClient) {
     super(client);
+    this.match = new PurchaseInvoicesMatchResource(client);
     this.expenseCategories = callableGroup(new PurchaseInvoicesExpenseCategoriesResource(client), new PurchaseInvoicesExpenseCategoriesCall(client));
   }
 
@@ -201,5 +241,11 @@ export class PurchaseInvoicesResource extends BaseResource {
   async markPaid(company: string, purchaseInvoice: string, body?: PublicApiV1PurchaseInvoicesMarkPaidData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesMarkPaidResponses[200]> {
     const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/mark-paid", { "company": company, "purchase_invoice": purchaseInvoice });
     return this._send<PublicApiV1PurchaseInvoicesMarkPaidResponses[200]>("POST", path, body, config);
+  }
+
+  /** Edit an expense payment */
+  async updatePayment(company: string, purchaseInvoice: string, payment: string, body?: PublicApiV1PurchaseInvoicesUpdatePaymentData["body"], config?: RequestConfig): Promise<PublicApiV1PurchaseInvoicesUpdatePaymentResponses[200]> {
+    const path = this.buildPath("/companies/{company}/purchase-invoices/{purchase_invoice}/payments/{payment}", { "company": company, "purchase_invoice": purchaseInvoice, "payment": payment });
+    return this._send<PublicApiV1PurchaseInvoicesUpdatePaymentResponses[200]>("PATCH", path, body, config);
   }
 }

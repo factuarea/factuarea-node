@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryOrJsonResponse, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1ProformasAcceptData, PublicApiV1ProformasAcceptResponses, PublicApiV1ProformasAssignPresentationData, PublicApiV1ProformasAssignPresentationResponses, PublicApiV1ProformasBulkDeleteData, PublicApiV1ProformasBulkDeleteResponses, PublicApiV1ProformasBulkPdfData, PublicApiV1ProformasBulkSendData, PublicApiV1ProformasBulkSendResponses, PublicApiV1ProformasBulkStatusData, PublicApiV1ProformasBulkStatusResponses, PublicApiV1ProformasConvertData, PublicApiV1ProformasConvertResponses, PublicApiV1ProformasCreateData, PublicApiV1ProformasCreateResponses, PublicApiV1ProformasDuplicateData, PublicApiV1ProformasDuplicateResponses, PublicApiV1ProformasFindByExternalIdData, PublicApiV1ProformasFindByExternalIdResponses, PublicApiV1ProformasGetPresentationResponses, PublicApiV1ProformasListPresentationsResponses, PublicApiV1ProformasPdfResponses, PublicApiV1ProformasPublicLinkGetResponses, PublicApiV1ProformasPublicLinkUpdateData, PublicApiV1ProformasPublicLinkUpdateResponses, PublicApiV1ProformasRejectData, PublicApiV1ProformasRejectResponses, PublicApiV1ProformasRevisePresentationData, PublicApiV1ProformasRevisePresentationResponses, PublicApiV1ProformasSendData, PublicApiV1ProformasSendResponses, PublicApiV1ProformasShowResponses, PublicApiV1ProformasStatsResponses, PublicApiV1ProformasStatusesResponses, PublicApiV1ProformasUpdateData, PublicApiV1ProformasUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1ProformasAcceptData, PublicApiV1ProformasAcceptResponses, PublicApiV1ProformasAssignPresentationData, PublicApiV1ProformasAssignPresentationResponses, PublicApiV1ProformasBulkDeleteData, PublicApiV1ProformasBulkDeleteResponses, PublicApiV1ProformasBulkPdfData, PublicApiV1ProformasBulkSendData, PublicApiV1ProformasBulkSendResponses, PublicApiV1ProformasBulkStatusData, PublicApiV1ProformasBulkStatusResponses, PublicApiV1ProformasConvertData, PublicApiV1ProformasConvertResponses, PublicApiV1ProformasConvertToSalesOrderData, PublicApiV1ProformasConvertToSalesOrderResponses, PublicApiV1ProformasCreateData, PublicApiV1ProformasCreateResponses, PublicApiV1ProformasDuplicateData, PublicApiV1ProformasDuplicateResponses, PublicApiV1ProformasFindByExternalIdData, PublicApiV1ProformasFindByExternalIdResponses, PublicApiV1ProformasGetPresentationResponses, PublicApiV1ProformasListPresentationsResponses, PublicApiV1ProformasPdfResponses, PublicApiV1ProformasPublicLinkGetResponses, PublicApiV1ProformasPublicLinkUpdateData, PublicApiV1ProformasPublicLinkUpdateResponses, PublicApiV1ProformasRejectData, PublicApiV1ProformasRejectResponses, PublicApiV1ProformasRevisePresentationData, PublicApiV1ProformasRevisePresentationResponses, PublicApiV1ProformasSendData, PublicApiV1ProformasSendResponses, PublicApiV1ProformasShowResponses, PublicApiV1ProformasStatsResponses, PublicApiV1ProformasStatusesResponses, PublicApiV1ProformasUpdateData, PublicApiV1ProformasUpdateResponses } from "../generated/types.gen.js";
 
 
 export class ProformasResource extends BaseResource {
@@ -60,6 +60,12 @@ export class ProformasResource extends BaseResource {
   async convert(company: string, proforma: string, body?: PublicApiV1ProformasConvertData["body"], config?: RequestConfig): Promise<PublicApiV1ProformasConvertResponses[201]> {
     const path = this.buildPath("/companies/{company}/proformas/{proforma}/convert", { "company": company, "proforma": proforma });
     return this._send<PublicApiV1ProformasConvertResponses[201]>("POST", path, body, config);
+  }
+
+  /** Convert proforma to sales order */
+  async convertToSalesOrder(company: string, proforma: string, body?: PublicApiV1ProformasConvertToSalesOrderData["body"], config?: RequestConfig): Promise<PublicApiV1ProformasConvertToSalesOrderResponses[201]> {
+    const path = this.buildPath("/companies/{company}/proformas/{proforma}/convert-to-sales-order", { "company": company, "proforma": proforma });
+    return this._send<PublicApiV1ProformasConvertToSalesOrderResponses[201]>("POST", path, body, config);
   }
 
   /** Create a proforma */
