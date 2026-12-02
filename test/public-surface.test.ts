@@ -135,8 +135,30 @@ function collectMethods(prefix: string, node: BaseResource, out: Set<string>): v
     }
   }
   for (const [key, value] of Object.entries(node)) {
+    const path = prefix === "" ? key : `${prefix}.${key}`;
     if (value instanceof BaseResource) {
-      collectMethods(prefix === "" ? key : `${prefix}.${key}`, value, out);
+      collectMethods(path, value, out);
+    } else if (typeof value === "function") {
+      collectCallableGroup(path, value, out);
+    }
+  }
+}
+
+/**
+ * A group that is also callable (`purchaseInvoices.expenseCategories(company)`
+ * lists, `purchaseInvoices.expenseCategories.create(company, body)` writes): the
+ * member is a function that carries the methods and namespaces of the group as
+ * own properties, so neither an `instanceof BaseResource` check nor the
+ * prototype of the parent sees it. The call is the operation named like the
+ * group, and each own member is one more method of the group.
+ */
+function collectCallableGroup(path: string, callable: object, out: Set<string>): void {
+  out.add(path);
+  for (const [name, member] of Object.entries(callable)) {
+    if (typeof member === "function") {
+      out.add(`${path}.${name}`);
+    } else if (member instanceof BaseResource) {
+      collectMethods(`${path}.${name}`, member, out);
     }
   }
 }
