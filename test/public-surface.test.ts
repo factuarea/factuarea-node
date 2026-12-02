@@ -162,12 +162,13 @@ function resolveNamespace(segments: string[]): BaseResource | null {
 }
 
 // ---------------------------------------------------------------------------
-// The ERP universe of this wave, read from the frozen inventory of §1 (1.6/1.7)
-// rather than re-derived, so the test measures the same 166 operations the
-// wave declares. Tag names are the contract's own.
+// The ERP universe, read from the tags the contract introduced for it plus the
+// operations it added on tags that already existed, rather than re-derived, so
+// the test measures the same 212 operations the final contract declares. Tag
+// names are the contract's own.
 // ---------------------------------------------------------------------------
 
-/** Tags introduced by the ERP wave (1.6-tags-erp.json, measured 2026-09-18). */
+/** Tags introduced by the ERP surface (measured 2026-12-02 on the final contract). */
 const ERP_TAGS = [
   "Sales Orders",
   "Purchase Orders",
@@ -183,7 +184,7 @@ const ERP_TAGS = [
 ] as const;
 
 /**
- * ERP operations that landed on tags that already existed (1.7, 22 of them).
+ * ERP operations that landed on tags that already existed (22 of them).
  * Enumerated by operationId because their tag alone does not identify them.
  */
 const ERP_OPERATIONS_ON_PREEXISTING_TAGS = [
@@ -229,13 +230,13 @@ useMockServer();
 // ---------------------------------------------------------------------------
 
 describe("superficie pública del SDK contra el contrato fijado", () => {
-  it("declara la misma cifra de operaciones que el contrato congelado de la ola", () => {
-    // Guard on the fixture itself: if the pinned copy is not the frozen
+  it("declara la misma cifra de operaciones que el contrato final fijado", () => {
+    // Guard on the fixture itself: if the pinned copy is not the final
     // contract, every other assertion in this file is measuring the wrong
-    // document. 851 operations over 687 paths (the account/company axis contract
-    // with the ERP surfaces and the level-7 imports, digest 8b60f85a…fbf1).
-    expect(OPERATIONS).toHaveLength(851);
-    expect(Object.keys(SPEC.paths)).toHaveLength(687);
+    // document. 969 operations over 774 paths (the omnichannel ERP contract,
+    // sha256 a98bde4c…0ee4, canonical digest 48bc6bee…ed6c37 in docs/SPEC_SYNC.md).
+    expect(OPERATIONS).toHaveLength(969);
+    expect(Object.keys(SPEC.paths)).toHaveLength(774);
   });
 
   it("no publica ningún método sin operación detrás (superficie inventada)", () => {
@@ -266,7 +267,7 @@ describe("superficie pública del SDK contra el contrato fijado", () => {
     const published = [...publicMethodPaths()].sort();
     const declared = [...new Set(OPERATIONS.map((op) => op.methodPath))].sort();
     expect(published).toEqual(declared);
-    expect(published).toHaveLength(851);
+    expect(published).toHaveLength(969);
   });
 
   it("cada familia del contrato tiene su fichero de recurso instanciado", () => {
@@ -274,7 +275,7 @@ describe("superficie pública del SDK contra el contrato fijado", () => {
     const registry = resourceTree();
     const missing = [...tops].filter((top) => !(registry[top] instanceof BaseResource)).sort();
     expect(missing, `Familias del contrato sin recurso: ${missing.join(", ")}`).toEqual([]);
-    expect(tops.size).toBe(76); // 62 de la ola ERP + 12 del eje de cuenta y las demás superficies + warehouseStock y stockMovements (medido 2026-10-20)
+    expect(tops.size).toBe(85); // 76 del contrato del 2026-10-20 + 9 nuevos (plantillas de documento en cuatro espacios, packs, promociones, activos fijos, registros de IVA y plazas de NIF adicionales; medido 2026-12-02)
   });
 });
 
@@ -365,12 +366,12 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
   const readOnly = ERP_OPERATIONS.filter((op) => op.method === "GET");
 
   it("toda operación ERP marcada como irreversible declara la cabecera, y ninguna lectura", () => {
-    // `x-irreversible` del contrato (comprobado contra el inventario 1.7: las
-    // 166 operaciones ERP coinciden, 0 discrepancias, 2026-09-18). 45 son
-    // irreversibles — 38 POST y 7 DELETE — y las 45 declaran `Idempotency-Key`.
+    // `x-irreversible` del contrato final (medido 2026-12-02 sobre las 212
+    // operaciones ERP). 47 son irreversibles — 40 POST y 7 DELETE — y las 47
+    // declaran `Idempotency-Key`.
     const irreversible = ERP_OPERATIONS.filter((op) => op.irreversible);
-    expect(irreversible).toHaveLength(45);
-    expect(irreversible.filter((op) => op.method === "POST")).toHaveLength(38);
+    expect(irreversible).toHaveLength(47);
+    expect(irreversible.filter((op) => op.method === "POST")).toHaveLength(40);
     expect(irreversible.filter((op) => op.method === "DELETE")).toHaveLength(7);
     expect(
       irreversible.filter((op) => !op.declaresIdempotencyKey).map((op) => op.operationId),
@@ -380,7 +381,7 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
     expect(irreversible.filter((op) => op.method === "GET")).toHaveLength(0);
     // Ninguna operación de sólo lectura del ERP la declara.
     expect(ERP_OPERATIONS.filter((op) => op.method === "GET" && op.declaresIdempotencyKey)).toHaveLength(0);
-    expect(keyedPosts).toHaveLength(45); // 38 irreversibles + 7 POST reintentables
+    expect(keyedPosts).toHaveLength(47); // 40 irreversibles + 7 POST reintentables
   });
 
   it("toda escritura POST del ERP que declara la cabecera la recibe automáticamente", async () => {
@@ -429,7 +430,7 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
       `Lecturas del ERP que viajan con \`Idempotency-Key\`: la clave sólo tiene sentido en una ` +
         `escritura y aquí sólo sirve para romper la caché del borde.\n  ${withKey.join("\n  ")}`,
     ).toEqual([]);
-    expect(readOnly.length).toBe(81);
+    expect(readOnly.length).toBe(94);
   });
 
   it("los borrados irreversibles del ERP reciben clave automática y respetan la manual", async () => {
@@ -477,15 +478,17 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
 describe("descargas binarias del ERP", () => {
   const binaries = ERP_OPERATIONS.filter((op) => op.isBinary);
 
-  it("las SEIS descargas del ERP están declaradas como binarias en el contrato", () => {
-    // §1 cerró E-DEV1-2 declarando las cabeceras de las seis; si alguna
-    // perdiera su `application/pdf`, el generador emitiría un método que
-    // devuelve `unknown` (JSON) y el PDF llegaría como cadena rota.
+  it("las OCHO descargas del ERP están declaradas como binarias en el contrato", () => {
+    // El contrato declara las cabeceras de las ocho; si alguna perdiera su
+    // `application/pdf`, el generador emitiría un método que devuelve
+    // `unknown` (JSON) y el PDF llegaría como cadena rota.
     expect(binaries.map((op) => op.operationId).sort()).toEqual([
       "public-api.v1.delivery_notes.packing_list",
       "public-api.v1.delivery_notes.picking_list.pdf",
       "public-api.v1.delivery_notes.shipping_label",
+      "public-api.v1.goods_receipts.sheet",
       "public-api.v1.purchase_orders.pdf",
+      "public-api.v1.returns.pdf",
       "public-api.v1.sales_orders.pdf",
       "public-api.v1.stock_transfers.pdf",
     ]);
@@ -535,8 +538,8 @@ describe("descargas binarias del ERP", () => {
 describe("paginación por cursor de los listados del ERP", () => {
   const paginated = ERP_OPERATIONS.filter((op) => op.cursorParam !== null);
 
-  it("los quince listados ERP con cursor lo declaran con el nombre del contrato", () => {
-    expect(paginated).toHaveLength(15);
+  it("los dieciocho listados ERP con cursor lo declaran con el nombre del contrato", () => {
+    expect(paginated).toHaveLength(18);
     expect([...new Set(paginated.map((op) => op.cursorParam))]).toEqual(["starting_after"]);
   });
 
@@ -604,7 +607,7 @@ describe("paginación por cursor de los listados del ERP", () => {
 // ---------------------------------------------------------------------------
 
 describe("cableado de los espacios de nombres en el cliente público", () => {
-  it("`Factuarea` cablea los 76 espacios de nombres que `createResources()` construye", () => {
+  it("`Factuarea` cablea los 85 espacios de nombres que `createResources()` construye", () => {
     // HUECO CERRADO por §6 (task 6.27, 2026-09-18). `src/client.ts` enumeraba
     // sus campos a mano y se había quedado en 17 de 62 —45 inalcanzables,
     // entre ellos los TRECE del ERP: el comerciante no podía escribir
@@ -617,8 +620,8 @@ describe("cableado de los espacios de nombres en el cliente público", () => {
     const all = Object.keys(resourceTree());
     const unreachable = all.filter((name) => !wired.some(([field]) => field === name)).sort();
 
-    expect(all).toHaveLength(76);
-    expect(wired).toHaveLength(76);
+    expect(all).toHaveLength(85);
+    expect(wired).toHaveLength(85);
     expect(unreachable, `Espacios de nombres inalcanzables: ${unreachable.join(", ")}`).toEqual([]);
 
     const client = testClient() as unknown as Record<string, unknown>;
