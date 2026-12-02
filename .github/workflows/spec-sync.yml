@@ -9,12 +9,11 @@ name: Spec Sync
 #   • repository_dispatch (event_type: spec-updated) — pushed by the `factuarea`
 #     CI when the public spec is republished. The emitter is the `SDK Spec
 #     Dispatch` workflow in that repo (wired 2026-08-06); see docs/SPEC_SYNC.md.
-#     This trigger stays ACTIVE here, and the emitter's own tag trigger
-#     (`push: tags: v*`) is active again since 2026-10-17, so every release tag
-#     of that repo dispatches here (see the wave note below).
+#     It dispatches on every `v*` release tag of that repo, and whenever someone
+#     runs it by hand.
 #   • workflow_dispatch — manual trigger.
-#   • schedule (daily) — fallback if the dispatch never arrives. PAUSED on
-#     2026-09-22; the note below states the checkable condition to restore it.
+#   • schedule (daily at 06:17 UTC) — so a spec republished after a tag's run,
+#     or a missed dispatch, is still picked up within 24h.
 #
 # When the published spec differs CANONICALLY from the committed copy (parsed
 # JSON, key-order/whitespace-insensitive, x-codeSamples ignored — see
@@ -24,66 +23,44 @@ name: Spec Sync
 # `schedule` restored 2026-08-06: published spec 345 paths vs 192 pinned, which
 # satisfies the `docs == prod` condition it was paused under on 2026-06-07.
 #
-# `schedule` PAUSED again 2026-09-22 by the company-axis wave, which re-anchors
-# every company resource under /companies/{company}/… and pins a document that
-# production does not serve yet. With the schedule live, the daily run would
-# download the PRODUCTION document and open a pull request that UNDOES the axis
-# in this SDK, and no gate would notice.
+# `schedule` PAUSED again 2026-09-22 by the company-axis wave, which re-anchored
+# every company resource under /companies/{company}/… and pinned a document that
+# production did not serve yet: the daily run would have downloaded the
+# PRODUCTION document and opened a pull request that UNDID the axis in this SDK.
+# The emitter's tag trigger (factuarea .github/workflows/sdk-spec-dispatch.yml)
+# was paused with it on 2026-09-21 and restored on 2026-10-17 (factuarea commit
+# 3fcc433ed1), once production served the axis (v1.17.0).
 #
-# The reactivation condition is deliberately NOT an operation count: a condition
-# written as a number is false the day someone reads it. Identity of the two
-# documents is what decides.
+# `schedule` restored 2026-11-05: the spec published at $SPEC_URL and the copy
+# pinned in this repo are canonically identical (`node scripts/spec-sync.mjs
+# check` answers changed=false; its `canonicalize` digest is 88d74e59… on both
+# sides), which satisfies the condition it was paused under on 2026-09-22.
+# factuarea-php restored its `schedule` the same day, against the same condition.
 #
-# PAUSED schedule since 2026-09-22; reactivate when: the spec published at $SPEC_URL and the copy
-# pinned in this repo are CANONICALLY identical — parse both, sort object keys recursively, drop
-# x-codeSamples, serialize without whitespace (scripts/spec-sync.mjs `canonicalize`) and compare the two
-# sha256 digests; equal ⇒ restore the block verbatim, different ⇒ it stays paused.
-# The same pause, with this same condition word for word, is in force in factuarea-node (this
-# file) and in factuarea-php; the emitter in the private `factuarea` repo
-# (.github/workflows/sdk-spec-dispatch.yml), paused with them, was re-enabled on
-# 2026-10-17. Both receivers are restored together, and only against this condition.
-#
-# Anyone can check that with no context, because this repo ships the procedure:
+# The canonical comparison, which anyone can run without this context:
 #
 #   curl -fsSL "https://docs.factuarea.com/api/openapi" -o /tmp/published.json
-#   node scripts/spec-sync.mjs check /tmp/published.json   # changed=false ⇒ identical ⇒ restore
+#   node scripts/spec-sync.mjs check /tmp/published.json   # changed=false ⇒ identical
 #
 # Both sides must go through THAT procedure. A digest produced any other way —
 # raw bytes, or a sort that orders integer-like keys differently, as Python's
 # json.dumps(sort_keys=True) does — is not comparable, and reads as drift on a
 # document that is in fact identical.
 #
-# The pause was put in force in THREE places, because pausing only the two
-# receivers would not have been enough; the third was lifted on 2026-10-17:
-#   • factuarea-node — this file: `schedule`.
-#   • factuarea-php — .github/workflows/spec-sync.yml: the same `schedule`,
-#     carrying this same condition word for word.
-#   • factuarea (the private backend repo) — .github/workflows/sdk-spec-dispatch.yml:
-#     its `push: tags: v*` trigger, active again since 2026-10-17. It dispatches
-#     `spec-updated` to factuarea-node AND factuarea-php on every release tag, so
-#     a release unrelated to this work makes both receivers download the
-#     PRODUCTION document and open a `spec-sync/update` pull request that is not
-#     merged until the condition above holds.
-# `repository_dispatch` here stays ACTIVE on purpose: with `schedule` paused it
-# is the only unattended trigger left, and test/spec-sync.test.ts ("keeps at
-# least one unattended trigger active") fails if it goes too. Since 2026-10-17
-# the emitter fires it on every release tag.
-#
-# Condition met ⇒ put the block back under `on:`, exactly as it was:
-#
-#   schedule:
-#     - cron: "17 6 * * *" # daily at 06:17 UTC
-#
-# Condition not met ⇒ it stays paused. Nothing was disabled from the Actions
-# UI: that leaves no trace in the repo, is not reviewed in a PR and does not
-# survive a restore. Reactivating is the repository owner's call.
-#
-# Wave 2026-10-20: the `schedule` of this receiver is still paused. The emitter in the private repo (`push: tags: v*`) has been active since 2026-10-17, so a release tag dispatches `spec-updated` here. By decision of 2026-10-20 no `spec-sync/update` pull request is merged until the ERP is deployed and the document published at $SPEC_URL has the same canonical digest as the pinned copy.
+# To pause a trigger, comment out its block under `on:` and write next to it a
+# line `# PAUSED <trigger> since <YYYY-MM-DD>; reactivate when: <condition>`,
+# with a condition anyone can check without context: a criterion, never an
+# operation count, which is false the day someone reads it.
+# test/spec-sync.test.ts rejects a pause without one. Never disable the workflow
+# from the Actions UI: that leaves no trace in the repo, is not reviewed in a PR
+# and does not survive a restore.
 
 on:
   repository_dispatch:
     types: [spec-updated]
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *" # daily at 06:17 UTC
 
 permissions:
   contents: write # create the sync branch

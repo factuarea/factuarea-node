@@ -7,13 +7,14 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
+import type { PublicApiV1StockAvailabilityBatchData, PublicApiV1StockAvailabilityBatchResponses, PublicApiV1StockAvailabilityCommitmentsListResponses, PublicApiV1StockAvailabilityShowResponses } from "../generated/types.gen.js";
 
 
 export class StockAvailabilityCommitmentsResource extends BaseResource {
   /** List the commitments over an article */
-  async list(company: string, product: string, config?: RequestConfig): Promise<unknown> {
+  async list(company: string, product: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1StockAvailabilityCommitmentsListResponses[200]> {
     const path = this.buildPath("/companies/{company}/stock-availability/{product}/commitments", { "company": company, "product": product });
-    return this._get<unknown>(path, undefined, config);
+    return this._get<PublicApiV1StockAvailabilityCommitmentsListResponses[200]>(path, params, config);
   }
 }
 
@@ -26,9 +27,9 @@ export class StockAvailabilityResource extends BaseResource {
   }
 
   /** Retrieve stock availability in batch */
-  async batch(company: string, body?: unknown, config?: RequestConfig): Promise<unknown> {
+  async batch(company: string, body?: PublicApiV1StockAvailabilityBatchData["body"], config?: RequestConfig): Promise<PublicApiV1StockAvailabilityBatchResponses[200]> {
     const path = this.buildPath("/companies/{company}/stock-availability/batch", { "company": company });
-    return this._send<unknown>("POST", path, body, config);
+    return this._send<PublicApiV1StockAvailabilityBatchResponses[200]>("POST", path, body, config);
   }
 
   /** List stock availability */
@@ -38,8 +39,8 @@ export class StockAvailabilityResource extends BaseResource {
   }
 
   /** Retrieve the stock availability of an article */
-  async show(company: string, product: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<unknown> {
+  async show(company: string, product: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1StockAvailabilityShowResponses[200]> {
     const path = this.buildPath("/companies/{company}/stock-availability/{product}", { "company": company, "product": product });
-    return this._get<unknown>(path, params, config);
+    return this._get<PublicApiV1StockAvailabilityShowResponses[200]>(path, params, config);
   }
 }

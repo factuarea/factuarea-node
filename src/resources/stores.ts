@@ -7,6 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
+import type { PublicApiV1StoresCreateData, PublicApiV1StoresCreateResponses, PublicApiV1StoresProductLinksShowResponses, PublicApiV1StoresShowResponses, PublicApiV1StoresUpdateData, PublicApiV1StoresUpdateResponses } from "../generated/types.gen.js";
 
 
 export class StoresProductLinksResource extends BaseResource {
@@ -17,9 +18,9 @@ export class StoresProductLinksResource extends BaseResource {
   }
 
   /** Retrieve a product link of a store */
-  async show(company: string, store: string, link: string, config?: RequestConfig): Promise<unknown> {
+  async show(company: string, store: string, link: string, config?: RequestConfig): Promise<PublicApiV1StoresProductLinksShowResponses[200]> {
     const path = this.buildPath("/companies/{company}/stores/{store}/product-links/{link}", { "company": company, "store": store, "link": link });
-    return this._get<unknown>(path, undefined, config);
+    return this._get<PublicApiV1StoresProductLinksShowResponses[200]>(path, undefined, config);
   }
 }
 
@@ -32,9 +33,9 @@ export class StoresResource extends BaseResource {
   }
 
   /** Connect a store */
-  async create(company: string, body?: unknown, config?: RequestConfig): Promise<unknown> {
+  async create(company: string, body?: PublicApiV1StoresCreateData["body"], config?: RequestConfig): Promise<PublicApiV1StoresCreateResponses[201]> {
     const path = this.buildPath("/companies/{company}/stores", { "company": company });
-    return this._send<unknown>("POST", path, body, config);
+    return this._send<PublicApiV1StoresCreateResponses[201]>("POST", path, body, config);
   }
 
   /** List connected stores */
@@ -50,14 +51,14 @@ export class StoresResource extends BaseResource {
   }
 
   /** Retrieve a connected store */
-  async show(company: string, store: string, config?: RequestConfig): Promise<unknown> {
+  async show(company: string, store: string, config?: RequestConfig): Promise<PublicApiV1StoresShowResponses[200]> {
     const path = this.buildPath("/companies/{company}/stores/{store}", { "company": company, "store": store });
-    return this._get<unknown>(path, undefined, config);
+    return this._get<PublicApiV1StoresShowResponses[200]>(path, undefined, config);
   }
 
   /** Update store settings */
-  async update(company: string, store: string, body?: unknown, config?: RequestConfig): Promise<unknown> {
+  async update(company: string, store: string, body?: PublicApiV1StoresUpdateData["body"], config?: RequestConfig): Promise<PublicApiV1StoresUpdateResponses[200]> {
     const path = this.buildPath("/companies/{company}/stores/{store}", { "company": company, "store": store });
-    return this._send<unknown>("PATCH", path, body, config);
+    return this._send<PublicApiV1StoresUpdateResponses[200]>("PATCH", path, body, config);
   }
 }

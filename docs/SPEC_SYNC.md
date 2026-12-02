@@ -14,10 +14,11 @@ triggers:
   `factuarea` CI when the public spec is republished (the emitter is wired, see
   below).
 - **`workflow_dispatch`** — run it manually from the Actions tab.
-- **`schedule`** — a daily cron (`17 6 * * *` UTC) as a fallback in case a
-  dispatch is missed. **Currently PAUSED**, together with the emitter in the
-  `factuarea` repo; the reactivation condition is written in the workflow
-  itself.
+- **`schedule`** — a daily cron (`17 6 * * *` UTC), so a missed dispatch, or a
+  spec republished after a tag's run, is still caught within 24h. It was paused
+  from 2026-09-22 to 2026-11-05, together with factuarea-php's and, until
+  2026-10-17, with the emitter in the `factuarea` repo; the evidence of its
+  restoration is written in the workflow itself.
 
 What it does:
 
@@ -105,18 +106,38 @@ two months without a spec update.
 No secret is required on the **receiver** (this repo): the workflow uses the
 built-in `GITHUB_TOKEN` to open the PR.
 
-## Wave note — 2026-10-20
+## Pinned spec
 
-The pinned copy of this wave comes from the frozen contract of `backend/api.json`
-(851 operations over 687 paths, canonical digest
-`8b60f85a1ce019af80c1d577cff7cbea37ee09c1c5565f6a383c890631e8fbf1`), not from the
-document published at `$SPEC_URL`. The `schedule` stays paused. The emitter in the
-private repo (`push` of a `v*` tag) has been active since 2026-10-17, so a release
-tag sends `spec-updated` to this receiver; the risk is accepted. By decision of
-2026-10-20, no `spec-sync/update` pull request is merged until the ERP is deployed
-and the document published at `$SPEC_URL` has the same canonical digest as the
-pinned copy. The `schedule` is then reactivated by hand, replacing its pause note
-with that evidence.
+`spec/openapi.json` is the document exported by the private repo. The sync
+writes it pretty-printed (`scripts/spec-sync.mjs apply`) and a hand pin may copy
+the export byte for byte (`cp`): the sync compares canonically, so neither form
+reads as a change. Currently pinned:
+
+| Export                                                                                                                                         | SHA256                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| omnichannel ERP: sales and purchase orders, warehouses and stock, shipments, returns and the storefront API (969 operations over 774 paths) | `a98bde4ca6f0655ac5881f9001486aa22561a0770818997e9416f3a7a6430ee4` |
+
+Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
+`48bc6beea682ea62900693aa13aef0569ab5e9e359d6642854ae39b741ed6c37`.
+
+The pin may be ahead of the document served at `SPEC_URL` while the portal has
+not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
+`changed=false` once both agree. A `spec-sync/update` pull request opened before
+that moment proposes to remove what the pin already has: close it without
+merging, and let the next run, after the portal serves the pinned document,
+find nothing to sync.
+
+Check it with `sha256sum spec/openapi.json`. To pin a newer export by hand:
+
+```sh
+cp <export>/openapi.json spec/openapi.json   # byte for byte
+sha256sum spec/openapi.json                  # update the table above
+npm run generate                             # src/generated + src/resources
+npm run typecheck && npm test && npm run version:check
+```
+
+Fix the generator (`scripts/build-resources.mjs`), never the generated files,
+when a wrapper comes out wrong.
 
 ## Auditing the sync state
 

@@ -1,5 +1,183 @@
 # Changelog
 
+## 0.17.0
+
+### Minor Changes
+
+- [#47](https://github.com/factuarea/factuarea-node/pull/47) [`cf5160f`](https://github.com/factuarea/factuarea-node/commit/cf5160ff92824dbb0d17e22dd0c5112e3ffd761d) Thanks [@Chelu97](https://github.com/Chelu97)! - Expense categories you can manage, investment goods, the Modelo 130 filing mark and the VAT registers. The pinned contract grows from 736 to 751 operations (+15, none removed) and 16 existing operations change their documentation or their responses; in `0.x` a contract that grows is a `minor`.
+
+  - New resource `fixedAssets` for the investment goods (bienes de inversión) that an expense line creates: `list` (a `Page`, filtered by `status`, `asset_type`, `purchase_invoice_id` and `search`), `show`, `create`, `update`, `dispose` and `delete`. Reads need `purchase_invoices:read`, `create`, `update` and `dispose` need `purchase_invoices:write`, and `delete` needs `purchase_invoices:delete`. `dispose` and `delete` are irreversible: pin an `idempotencyKey` so a retry never repeats them. The rates and amounts of the request bodies are typed `number | string`: `depreciation_rate`, `business_use_percent`, `amortizable_value` and `already_amortized_amount` in `create` and `update`, `sale_amount` in `dispose`, and `depreciation_rate` and `business_use_percent` in the `lines[].fixed_asset` block of `purchaseInvoices.create` and `update`. Send a number or a decimal string such as `"25.00"`.
+  - Expense categories. `purchaseInvoices.expenseCategories(company)` keeps listing, with the same call shapes as before (`expenseCategories(company, config?)` and `expenseCategories(company, params?, config?)`), and now carries `create`, `update` (rename), `archive` and `restore`, all with the scope `purchase_invoices:write`. The member is one callable that also carries the methods of the group.
+
+    ```ts
+    await factuarea.purchaseInvoices.expenseCategories.create(company, {
+      name: "Software",
+    });
+    await factuarea.purchaseInvoices.expenseCategories.archive(
+      company,
+      categoryId
+    );
+    ```
+
+    - `ExpenseCategory` gains `archived_at` (`string | null`), always present. The list takes `status` in its params (`active` by default, `archived` or `all`), and `purchaseInvoices.list` takes `expense_category_id` (the category UUID, or `none` for the expenses without one; an unknown category, or one of another company, returns an empty page).
+    - A name that another category of the company already has, ignoring case and counting the archived ones, answers `422` `expense_category_name_taken`. Assigning an archived category to an expense answers `422` `expense_category_archived`. Both are thrown as `ValidationError`.
+
+  - Modelo 130 filing mark: `taxReports.markFiled`, `taxReports.reopenFiled` and `taxReports.filings` mark a quarter as filed, reopen it and list the marks (`year`, `quarter`). Marking and reopening need `tax_reports:write`, listing needs `tax_reports:read`. Marking declares the depreciation quotas of the quarter and freezes them; reopening makes them recalculable again. `422` answers carry `tax_report_already_filed`, `tax_report_filing_date_invalid`, `tax_report_not_fileable` or `tax_report_reopen_blocked` (`ValidationError`), and `tax_report_filing_not_found` is a `404` (`NotFoundError`).
+  - Modelo 303 and Modelo 130 figures. The `totals` of the Modelo 303 in `taxReports.preview` gain `baseInversion` and `cuotaInversion` (boxes [30] and [31], in cents). The Modelo 130 generated through the API keeps its fields, and its `[02]` now also adds the depreciation quotas of the assets used in the activity; the breakdown of that sum is shown in the Factuarea app, not in the API.
+  - New resource `vatRegisters` for the VAT registers. `book` is `issued`, `received` or `investment_goods`. `summary(company, book, params)` takes `year`, `quarter` and `accumulated`; `export(company, book, body)` takes `year`, `quarter` and `file_format`, and returns the file as a `BinaryResponse` (`contentType`, `toBuffer()`, `toBlob()`). Both need `tax_reports:read`. With `xlsx` (the default) the file is one workbook with the sheets `EXPEDIDAS`, `RECIBIDAS` and `BIENES-INVERSIÓN` (the last one only when it has rows) and `book` is only validated; with `csv` it holds the book named in the path.
+  - Expenses carry the classification and the assets of their lines. `PurchaseInvoice` gains `operation_class_source` (`'explicit' | 'supplier_country' | 'default' | null`; `null` on the expenses that already existed) and `PurchaseInvoiceLine` gains `fixed_asset` (`PurchaseInvoiceLineFixedAsset | null`). Both are always present, also in the `data.object` of the expense events and webhook deliveries.
+    - `purchaseInvoices.create` and `update` accept `lines[].fixed_asset`: the block creates, updates or deletes the asset of that line. Send the asset `id` back to keep updating the same asset; resending a line without the block removes its asset, and an update that sends no `lines` keeps them.
+    - When `operation_class` is omitted on creation, the class is no longer always `corriente`: it is proposed from the supplier's country and tax identification, and `operation_class_source` says where it came from. On update, omitting it keeps the stored class, and an explicit `null` stores `corriente` with the source `default`.
+    - A `422` about the `lines[].fixed_asset` block names the line in `error.line_index`, which every `FactuareaError` already exposes as `lineIndex` (zero-based); `error.param` names the field as before.
+    - Deleting, annulling, returning to draft or removing the line of an expense whose asset has quotas declared in a Modelo 130 answers `422` `purchase_invoice_has_declared_fixed_asset_quotas`. In the bulk delete it is one of the failed items.- `purchaseInvoices.update` and `taxReports.markFiled` document a `409` `resource_conflict` (thrown as `ConflictError`): another request was reserving identifiers for the same kind of record at that moment, nothing was written, and the request can be sent again after a few seconds.
+  - `invoices.exportExcel` adds four columns after the existing ones (per invoice, columns 14 to 17; per line, 18 to 21): «País», «Tipo de identificación», «NIF / identificador» and «Calificación del IVA». The amounts of the `xlsx` are numbers now; in `csv` they stay text with the Spanish format.
+  - Type level: `PurchaseInvoice` now requires `operation_class_source`, `PurchaseInvoiceLine` requires `fixed_asset` and `ExpenseCategory` requires `archived_at`. Code that builds those objects by hand (test fixtures, mocks) has to add them; code that only reads API responses is unaffected.
+
+## 0.16.0
+
+### Minor Changes
+
+- [#44](https://github.com/factuarea/factuarea-node/pull/44) [`0fcd5e3`](https://github.com/factuarea/factuarea-node/commit/0fcd5e30d7a6549c51837923e453e9b0f17c5485) Thanks [@github-actions](https://github.com/apps/github-actions)! - Stripe charge rules carry the cause of exemption, and an invoice reports its rectification chain. The pinned contract keeps its 736 operations (none added, none removed); in `0.x` a contract that grows is a `minor`.
+
+  - Stripe charge rules: a rule that invoices at a 0 % VAT rate can carry the cause of exemption (`E1` to `E6`) or non-subjection (`N1`, `N2`) that the invoice lines it produces will show.
+    - `ChargeRule` exposes `exemption_reason` (`'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'N1' | 'N2' | null`), always present in the responses of `stripeAutoinvoicing.accounts.chargeRules.list`, `create` and `update`.
+    - `ChargeRuleRequest`, the body of `chargeRules.create` and `update`, accepts `exemption_reason` (`string | null`), optional: only with `outcome` `invoice` and `vat_rate` 0. With any other VAT rate, without `vat_rate`, with `do_not_invoice` or with a value outside the list, the API answers `422` `charge_rule_invalid` with `error.param` = `exemption_reason`, thrown as `ValidationError`. Omitted or `null` means no cause. Replacing a rule sends every field again, so omitting `exemption_reason` clears the stored cause.
+  - Invoices follow their rectification chain. `Invoice` gains three fields, always present:
+    - `superseded_by` (`{ id: string; number: string } | null`, a new generated type `InvoiceSupersededBy`, reachable as `NonNullable<Invoice["superseded_by"]>`): the corrective invoice (corrective by substitution) that replaced this one for collection purposes. The original is not voided, but it no longer demands payment.
+    - `credited_amount` (`string`, two decimals, `"0.00"` when none applies): what the credit notes of the chain deduct from what the invoice demands.
+    - `inherited_paid_amount` (`string`, two decimals, `"0.00"` when none applies): payments registered on the original invoice that count towards a corrective invoice by substitution. It is included in `paid_amount`; the payments stay listed on the original.
+  - The meaning of `paid_amount` and `pending_amount` changes, not their type: they are now the amounts along the rectification chain. On a live invoice `pending_amount = total_to_pay - credited_amount - paid_amount`; an original replaced by a corrective invoice reports `0.00` for both. The old invariant `paid_amount + pending_amount === total` no longer holds when there are credit notes or a replacement. `payments.total` and `payments.pending` mirror them.
+  - New `422` answers, with no change to the signatures:
+    - `invoices.paymentsCreate` answers `business_rule_violation` with subcode `invoice_not_payable` (a status that takes no payments, such as a draft) or `invoice_superseded_by_corrective` (register the payment on the corrective invoice). Both are thrown as `ValidationError`; the `subcode` property of the error tells them apart.
+    - `invoices.reminderPreview` and `invoices.sendReminder` answer `reminder_not_applicable` when no reminder can be sent: the invoice was replaced by a corrective invoice (remind from the corrective) or nothing is outstanding after its corrective invoices.
+  - Type level: `Invoice` and `InvoiceWritable` now require `superseded_by`, `credited_amount` and `inherited_paid_amount`, and `ChargeRule` requires `exemption_reason`. Code that builds those objects by hand (test fixtures, mocks) has to add them; code that only reads API responses is unaffected.
+
+## 0.15.0
+
+### Minor Changes
+
+- [#42](https://github.com/factuarea/factuarea-node/pull/42) [`bb6773c`](https://github.com/factuarea/factuarea-node/commit/bb6773c8ad9d09f3ccc8d6f90dd6fab08eff5215) Thanks [@Chelu97](https://github.com/Chelu97)! - The legacy client events are retired and the contact types follow the contract. The pinned contract keeps its 736 operations (none added, none removed). In `0.x` a breaking change travels in a `minor`.
+
+  - Breaking: the four `client.*` events are gone. `client.created`, `client.updated`, `client.deleted` and `client.metadata_changed` leave `EventData`, `WebhookEventPayload` and every list of event names: the `enabled_events` of `webhookEndpoints.create`, `update`, `list`, `show` and `rotateSecret` and of `account.webhooks.create` and `update`, and the `type` of `webhookEndpoints.testEvent` and `account.webhooks.test`. Use `contact.created`, `contact.updated` and `contact.deleted`, with their `EventDataContact*` and `WebhookEventPayloadContact*` types. There is no `contact.metadata_changed`: a change of the metadata or notes of a contact arrives as `contact.updated`. The rest of the `contact.*` family (`archived`, `restored`, `role.*`, `customer_profile.updated`, `supplier_profile.updated`) does not change.
+  - Breaking: removed types. `Client`, which the package root exported, is replaced by `BusinessContact`. The generated `Address`, `BankAccount`, `BicString`, `IbanString`, `PaymentPreferences`, `EventDataClient{Created,Updated,Deleted,MetadataChanged}` and `WebhookEventPayloadClient{Created,Updated,Deleted,MetadataChanged}` go with it; none of them was exported from the package root.
+
+    ```ts
+    import type { BusinessContact } from "@factuarea/sdk";
+    ```
+
+  - Breaking, type level: `AlternativeId`, the `alternative_id` of a `BusinessContact`, no longer declares `object` and its `type` is one of `nif_iva`, `passport`, `country_id`, `residence_certificate`, `other_document` and `not_registered`. `tax_id_foreign` and `national_id` leave the union: they are accepted on input only. The API never returned `object` or those two values, so only code that read `alternative_id.object` or compared `type` with them stops compiling.
+  - `contacts.create`, `contacts.update` and `contacts.bulkCreate` accept `alternative_id` (`{ type, value, country_code }`), the shape `contacts.show` returns, so a foreign contact can be read and sent back unchanged. The flat `alternative_id_type`, `alternative_id_value` and `alternative_id_country_code` keep working.
+  - Published limits of a contact: `address.line_2` 100 (was 255), `address.postal_code` 10 (was 20), `alternative_id_value` 50 (was 100) and `bank_accounts[].bic` 11 (was 20; 8 or 11 characters). The server already enforced them and the SDK does not check lengths. A longer value answers `422` `invalid_param_value` with the field in `error.param`, thrown as `ValidationError`: `address.line_2` and `address.postal_code` used to answer `500` (`ServerError`), and `alternative_id_value` and the BIC used to answer `422` with another `code` and `subcode` (`alternative_id_value_invalid`, `bank_account_bic_invalid`), so a branch on that `subcode` must read `error.param` instead.
+  - `contacts.findByTaxId` accepts the tax ID with spaces, hyphens or dots. `contacts.import` and `contacts.previewImport` normalise the tax ID before looking for duplicates and report `value_too_long` with the new limits. The documentation of `quotes.accept` now says what the API already did: a quote whose `valid_until` has passed can still be accepted.
+  - Nine error codes leave the catalog: `client_has_documents`, `client_import_too_large`, `client_requires_tax_identity` and `supplier_has_documents` (they belonged to the `/v1/clients` and `/v1/suppliers` routes, retired on 2026-09-16) and `forge_webhook_signature_invalid`, `invalid_pdf_artifact_fingerprint`, `invalid_task_reference`, `quote_expired` and `webhook_endpoint_degraded`, which the API never returned. `FactuareaError.code` is a `string`: nothing changes at compile time.
+  - Also in this sync, from contract changes published since `0.14.0`:
+    - A promotion item carries `variant_id` (`string | null`): always present in `PromotionItem`, optional on the items of `promotions.create` and `promotions.update`.
+    - `NifTransfer` and `NifTransferWithSecret` gain `recipient_member` (`{ id } | null`).
+    - `environment` is typed `'production' | 'sandbox'` (was `string`) in `VeriFactuConfig` and `VeriFactuRecord`, and the `environment` and `auto_transmit` of `verifactu.settings.update` are marked deprecated.
+    - `warning_codes` in the response of `quotes.convert`, `proformas.convert` and `deliveryNotes.convert` is typed `Array<'zero_rate_line_without_exemption'>` (was `Array<string>`).
+    - Optional objects of request bodies also accept `null`: `customer_profile` and `supplier_profile` (`contacts.create`), `options` and `payment` (`invoices.create`), `channels` and `seo` (`products.create`, `products.update`), `auto_delivery` (`recurringInvoices.create` and `update`, `invoices.createRecurring`) and `carrier`, `shipper` and `vehicle` (`transportDocuments.create`, `update` and `modify`).
+    - The responses of `employees.stats`, `series.stats` and `workSchedules.stats` are the named generated types `EmployeeStats`, `SeriesStats` and `WorkScheduleStats`, with the same fields. `products.gallery.upload` documents `402` and `503`.
+    - Filters that take several values (`roles[]`, `direction[]`, `method[]`, `status_range[]`, `statuses[]`) are arrays in the generated query types. Resource methods take `params` untyped, so calls do not change.
+
+## 0.14.0
+
+### Minor Changes
+
+- [#38](https://github.com/factuarea/factuarea-node/pull/38) [`0cdbd8b`](https://github.com/factuarea/factuarea-node/commit/0cdbd8b2670df882c5f5b2363f40dec01f06f569) Thanks [@Chelu97](https://github.com/Chelu97)! - Every generated resource is a property of the client. The client listed its resources by hand, so 36 of the 69 resources the SDK generates were unreachable, among them the `packs`, `promotions` and `additionalNifSeats` announced in `0.13.0`. They are all reachable now, and a resource that a later spec sync adds is exposed as soon as it is generated:
+
+  `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `additionalNifSeats`, `automations`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `gestoria`, `gestoriaSeatOfferRedemptions`, `holidays`, `integrations`, `monthlyTimeRecordCloses`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `presence`, `priceLists`, `promotions`, `shopify`, `stores`, `stripeAutoinvoicing`, `taxCatalog`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `woocommerce` and `workSchedules`.
+
+  ```ts
+  await factuarea.packs.list(company);
+  await factuarea.employees.list(company);
+  ```
+
+## 0.13.0
+
+> The new resources of this release (`packs`, `promotions`, `additionalNifSeats`) are not properties of the client until `0.14.0`.
+
+### Minor Changes
+
+- [#35](https://github.com/factuarea/factuarea-node/pull/35) [`3c9c6bd`](https://github.com/factuarea/factuarea-node/commit/3c9c6bd1e59c43ce24a5f9f42631b4f15ab1ff9d) Thanks [@Chelu97](https://github.com/Chelu97)! - Packs, promotions, products on the web and account seats. The pinned contract grows from 714 to 736 operations (+22, none removed); it is the same document the PHP SDK pins since `0.9.0`.
+
+  - New resources on the client: `packs` (`list`, `show`, `create`, `update`, `archive`, `restore`, `delete` and `priceBreakdown`, plus `packs.images` with `upload`, `update` and `delete`) and `promotions` (`list`, `show`, `create`, `update`, `cancel` and `delete`). `products.bulkChannels` publishes or withdraws products on the web in bulk, `additionalNifSeats` (`status`, `preview`, `update`) manages the additional tax ID seats of an account, and `employeeSeats.update` sets the contracted employee seats.
+
+    ```ts
+    await factuarea.packs.list(company);
+    await factuarea.promotions.create(company, body);
+    ```
+
+  - Products on the web: `Product` gains `slug`, `summary`, `seo`, `channels`, `availability`, `previous_slugs`, `promotion`, `sale_price` and `sale_price_from`; variants, presentations and configurations gain the active `promotion` and `sale_price`, and resolved prices the `promotion` and the `regular_unit_price` it discounts. `products.list` and `products.show` accept `date` (the day the promotion is resolved for) and `view` (`storefront` returns only what a web shop may show) in their params; `products.list` also filters by `channel`, `slug` and `updated[gte]`/`updated[lte]`, and `date` reaches search, variants, presentations, configurations and the price resolution. The contract also documents a conditional `304` on both, which these JSON methods do not handle yet: do not pass `ifNoneMatch` to them.
+  - Document lines of invoices, quotes, proformas and delivery notes carry `pack_group` (the pack a line belongs to, or `null`); recurring invoice lines accept it. Price lists filter by `updated[gte]`/`updated[lte]` and document a `409` on update, delete and item writes. The seat charge previews and the employee batch quote gain the seats to buy, the free seats used and the pending reduction they cancel; offer quotes gain `minimum_quantity` and `target_quantity`. `ConnectedAccount` gains `email_invoice_to_payer`. `companies.deactivate` and `companies.delete` no longer document a `409`. New event types: `pack.*`, `promotion.*`, `price_list.*` and `product.deleted`.
+  - Breaking: `employeeSeats.cancel` gains an optional `body` before the request options, so a call that passed the options second must pass `undefined` first.
+  - Type-level changes, so code that compiled against `0.12.0` may need a fix:
+    - Request bodies: `quantity` is required on the lines of `invoices.update`, `quotes.update`, `proformas.update`, `deliveryNotes.update` and `recurringInvoices.update`; `quantity` and `tax_rate` on the lines of `purchaseInvoices.update`; `description`, `quantity` and `unit_price` on the lines of `invoices.corrective`; and `type` on the `declared_measure` of the shipments of `transportDocuments.create`, `update` and `modify`.
+    - `Product` fields that the `storefront` view omits are optional: `price`, `stock`, `is_active`, `is_in_stock`, `is_low_stock`, `low_stock_threshold`, `manage_stock`, `supplier_offer_count`, `supplier_offers`, `preferred_supplier_offer_id`, `catalog_availability_mode`, `presentations`, `variants`, `option_groups`, `configurations`, `metadata` and `created_at`.
+    - Some request fields stop being required (the `business_references` and `delivery_notes_references[].date` of invoice lines, the `publication_context` of the public link updates, the price resolution targets and the `package_quantity` of purchase measurements): code that sends them keeps compiling.
+
+## 0.12.0
+
+### Minor Changes
+
+- [#33](https://github.com/factuarea/factuarea-node/pull/33) [`4181200`](https://github.com/factuarea/factuarea-node/commit/418120062188849e49626334cd16c9192eab966c) Thanks [@Chelu97](https://github.com/Chelu97)! - Runtime support for conditional requests, asynchronous PDF output and non-retried operations.
+
+  - Request options `ifMatch` and `ifNoneMatch` (in `RequestConfig`) send `If-Match` / `If-None-Match` verbatim.
+  - New per-request `onResponse(meta)` callback exposes `status`, `headers`, `requestId`, `etag`, `retryAfter` and `idempotentReplayed` of the final response, successful or not. Errors now carry `headers` and `retryAfter` (also on 503).
+  - New `noRetry` request option, and operations that reach a third party (FACe submission and cancellation, or any operation the spec marks `x-no-retry`) are never retried automatically.
+  - Operations that answer with bytes, a JSON status document (`200`/`202`) or `304` (`invoices.pdf`, `quotes.pdf`, `proformas.pdf` and `deliveryNotes.pdf`) now return `BinaryOrJsonResponse`, a union to narrow on `kind` (`"binary"`, `"json"` or `"not_modified"`). Previously a `202` was returned as a `BinaryResponse` holding the JSON bytes.
+  - Request bodies are typed with the generated types instead of `unknown` (for example `series.update`). This is a type-level change: calls that passed a body the spec does not describe now need a cast.
+
+- [#33](https://github.com/factuarea/factuarea-node/pull/33) [`4181200`](https://github.com/factuarea/factuarea-node/commit/418120062188849e49626334cd16c9192eab966c) Thanks [@Chelu97](https://github.com/Chelu97)! - Document templates, per-document presentation and exact PDFs, on the company axis. The pinned contract grows from 664 to 714 operations (+50, none removed), and every new method takes the company `id` first, like the rest of the company resources since `0.11.0`.
+
+  - New resources on the client: `pdfTemplates` (library, revisions, impact, defaults, per-contact preferences and private images, with a bytes-or-JSON `assetGet`), `pdfCommercialIdentities` (shared brand), `pdfTemplatePreviews` and `pdfArtifacts` (`prepare`, `render`, `show` and a `download` that returns `BinaryOrJsonResponse`). `faceSubmissions` (`show`, `cancel`) is now a property of the client too.
+  - Shared brand for dark backgrounds and brand size: a `PdfCommercialIdentityRevision` carries `logo_dark_asset_id`, `brand_image_dark_asset_id` (`string | null`), `dark_background_fallback` (`"silhouette" | "plate"`) and `brand_size` (`"small" | "medium" | "large"`). The four fields are always present in responses and optional in `pdfCommercialIdentities.create`, `pdfCommercialIdentities.publishRevision` and the unsaved identity of `pdfTemplatePreviews.create`. In a template configuration, `branding.size` also accepts `"inherit"` (the default for new templates), which takes the `brand_size` of the commercial identity, or `medium` without one.
+  - `invoices`, `quotes`, `proformas` and `deliveryNotes` gain `getPresentation`, `listPresentations`, `assignPresentation` (conditional: pass the `ETag` as `ifMatch`) and `revisePresentation`. `series` gains `getPdfTemplate` and `assignPdfTemplate`, and `invoices.administrativeRevisions` gains `index` and `store` for the administrative centres.
+
+    ```ts
+    await factuarea.pdfTemplates.list(company);
+    await factuarea.invoices.getPresentation(company, invoiceId);
+    ```
+
+  - Layout options in the template `configuration` (schema_version 2): `typography.zone_scale` (`body`, `lines`, `legal`: `"s" | "m" | "l"`), `typography.highlight` (`"brand" | "ink"`), `surface`, `page.density` (`"standard" | "compact"`), `branding.size` also accepts `"xl"`, the `total_with_tax` column, `sections.privacy_text` and `sections.general_terms` per language, and the legal-notice placement: `legal_footer.notices_placement` (`"after_content" | "page_bottom"`, default `after_content`) and `sections.show_generic_privacy_notice` (`boolean`, `false` for a new template and `true` for an imported one; it is not printed when the template has its own `privacy_text`).
+  - Preview form: `PdfPreviewForm` accepts the invoice header `exemption_reason`, and its line `unit_price` also accepts a decimal string with up to 4 decimals. The writes that set the legacy `pdf_template` or `accent_color` on a company that already works with the template library document a `409` `pdf_main_template_required` (choose a main template in the library and repeat).
+  - Resource methods return the generated success type (`Promise<…Responses[200 | 201]>`) instead of `unknown`, and binary and multipart operations type their request body. This is a type-level change: code that cast the result keeps compiling, code that assigned it to an incompatible type needs a fix.
+  - Breaking: seven existing methods gain an optional argument before the request options, so a call that passed the options in third place must pass `undefined` first.
+
+    | Method                                                                                     | New argument                                                                                      |
+    | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+    | `invoices.duplicate`, `quotes.duplicate`, `proformas.duplicate`, `deliveryNotes.duplicate` | `body` (`pdf_template_id` of the copy; invoices also take the version checks of the presentation) |
+    | `invoices.issue`                                                                           | `body` (version checks of the presentation that is issued)                                        |
+    | `invoices.faceSubmissions.submit`                                                          | `body` (`submission_id`)                                                                          |
+    | `invoices.facturae`                                                                        | `params` (`submission_id`)                                                                        |
+
+  - `invoices.facturae` returns a `BinaryResponse` with the XML bytes and its mime type; it used to try to parse the XML as JSON.
+  - The create, update and duplicate bodies of invoices, quotes, proformas and delivery notes, the corrective invoice, the simplified-invoice substitution and series accept `pdf_template_id`. `SeriesPdfTemplate.document_type` includes `transport_document`.
+  - `quotes.accept` and `proformas.accept` take the reviewed presentation in their body: `presentation_precondition` for the first acceptance of a document that was never captured, and the optional `expected_presentation_uuid` to cite the retained capture you reviewed (a `409` if it is no longer the current one, with nothing written). Once a document has a retained capture, accepting it without either follows that capture.
+  - New error statuses on existing operations, mapped like any other: `428` when a write precondition is missing (for example `expected_payment_terms_version` on `invoices.update`, or the reviewed presentation on the first acceptance of a quote or proforma), `409` (`ConflictError`) on the writes and PDF reads whose presentation, legal source or version changed since it was checked, and `410` when a retained PDF was erased for privacy.
+  - An invoice with a payment schedule falls due on its last instalment. Issuing it (`invoices.issue`, or `invoices.create` when it issues) or scheduling it (`invoices.schedule`, `invoices.reschedule`) with a `due_on` that is missing or is not the date of the last entry of `payment_terms` answers `422` `invoice_due_date_not_last_instalment` (`ValidationError`), and nothing changes. A draft can still store a different `due_on`. `invoices.update` that replaces `payment_terms` without `due_on` moves `due_on` to the last instalment, and `invoices.duplicate` issues the copy today, moves every instalment by the days between both issue dates (amounts unchanged) and sets `due_on` to the last one.
+  - PDF downloads (`invoices.pdf`, `quotes.pdf`, `proformas.pdf`, `deliveryNotes.pdf`): a render that failed and can be retried is claimed again and answers another `202`. A terminal failure of a PDF download, render or preview is a `500` (`ServerError`) with its `code`, including the new `pdf_original_layout_unavailable` (the original is intact but its layout is no longer served).
+  - Request option `signal` (`AbortSignal`): no further attempt is made and a `ConnectionError` is thrown.
+  - Errors keep `error.errors[]` and `error.details` (`.errors`, `.details`, and every failed field in `ValidationError.fields`).
+  - Public types for the presentation, artifact, preview and library contracts are exported (`DocumentPresentationState`, `PdfTemplateRevision`, `PdfTemplateDefaults`, `PdfCommercialIdentity`, `PdfArtifact`, `PdfPreviewForm`, `InvoiceAdministrativeRevision` and their request types, among others).
+  - Already in `0.11.0`, missing from its notes: `invoices.paymentReceipt` and `purchaseInvoices.paymentReceipt` accept the optional `payment_id` query (`paymentReceipt(company, id, { payment_id }, config?)`) to download the receipt of one payment, and both document a `422` when there is no active payment or the requested one was reversed.
+
+  While the SDK is in `0.x` a breaking change stays a `minor`; `1.0.0` remains reserved for the API's GA (docs/VERSIONING.md).
+
+- [#33](https://github.com/factuarea/factuarea-node/pull/33) [`4181200`](https://github.com/factuarea/factuarea-node/commit/418120062188849e49626334cd16c9192eab966c) Thanks [@Chelu97](https://github.com/Chelu97)! - Re-pin the generated types to API contract changes that are already live in production, unrelated to document templates. They had not reached the SDK because `0.11.0` was generated before them.
+
+  - `ConnectedAccount` (connected Stripe accounts) gains `fee_expenses_enabled` (`boolean`), `fee_expenses_tax_treatment` (`"reverse_charge_eu" | "exempt" | null`) and `fee_expenses_since` (`YYYY-MM` or `null`), which record the Stripe fees of the account as a monthly purchase expense. The three fields are always present in the response, so they are required in the type. `connection_method` gains `"platform"`.
+  - `UpdateConnectedAccountRequest` accepts the same three fields. Turning `subscription_autoinvoicing_enabled` on for the `platform` account answers `422` `parameter_invalid_value` with subcode `platform_account_subscriptions_owned_by_billing`.
+  - `StripePayout.composition` gains `refunds_total`, `standalone_fee_total` and `other_total` (optional decimal strings), also in the `payout.reconciled` event payload. The `PurchaseInvoice` descriptions of `total` and `taxes_total` now cover self-assessed VAT.
+  - Type impact: the connected-account and payout resources are not properties of the client, so only code that types against their generated response types notices. Such code must add the three `fee_expenses_*` fields when it builds a `ConnectedAccount` by hand (a test fixture, for example), and an exhaustive `switch` over `connection_method` needs a `"platform"` case. Reading the fields, or ignoring them, needs no change.
+
+- [#33](https://github.com/factuarea/factuarea-node/pull/33) [`4181200`](https://github.com/factuarea/factuarea-node/commit/418120062188849e49626334cd16c9192eab966c) Thanks [@Chelu97](https://github.com/Chelu97)! - Template kind (`document_kind`) in the pinned contract. The same 714 operations and 572 paths, none added or removed, and no method signature changes.
+
+  - `TenantPdfTemplate` and `PdfTemplateRevision` carry `document_kind` (`"commercial" | "transport-document"`), always present in responses and in the 2xx examples. `pdfTemplates.create` accepts it in its body (`commercial` by default) and `pdfTemplates.list` accepts the `document_kind` filter in `params`. A template never changes kind. An unknown value is a `422` `invalid_pdf_template_configuration` (`ValidationError`) with `param` `document_kind`, in create, list and publish too, and a transport control template without the transport documents module in the plan is a `403` `feature_not_available_in_plan`.
+  - `pdfTemplates.duplicate` takes an optional `document_kind`. Omitted, the copy keeps the kind of its source. With `transport-document` on a commercial template it creates a new control template that copies only the design, the font (8 to 11 pt), the colors and the brand. Control to commercial, or an unknown value, is a `422` `invalid_pdf_template_configuration` with `param` `document_kind`, and without the module it is a `403` `feature_not_available_in_plan`.
+  - `pdfTemplates.defaultsSet` only accepts a template whose kind is `transport-document` for the `transport-document` entry of `type_defaults`. A template of another kind is a `422` `invalid_pdf_template_configuration` with `param` `type_defaults.N.template_id`.
+  - 13 operations declare a retryable `503` (a `ServerError` with `retryAfter`) when the PDF engine does not answer (`pdf_engine_unreachable`, nothing written): `invoices.issue`, `invoices.send`, `quotes.send`, `proformas.send`, `deliveryNotes.send`, `quotes.accept`, `proformas.accept`, `invoices.substituteSimplified`, `revisePresentation` of invoices, quotes, proformas and delivery notes, and the draft preview of an invoice. The first twelve need the engine only to check the reviewed presentation or to build the revision. Its terminal failures stay the `500` `pdf_engine_profile_unavailable`.
+  - Descriptions of `tax_rate` and `retention_rate` in document lines: the tax can be chosen with `tax_rate_id` or `retention_rate_id`, and a rate that differs from the chosen tax is a `422` `parameter_invalid_value` with subcode `tax_rate_mismatch`.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -2,23 +2,45 @@ import { HttpClient, type FactuareaConfig } from "./core/http-client.js";
 import type { Environment } from "./core/auth.js";
 import { Webhooks } from "./core/webhooks.js";
 import { createResources, type ResourceNamespaces } from "./resources/index.js";
+import type {
+  AccountResource,
+  CompaniesResource,
+  AgendaResource,
+  ContactsResource,
+  DeliveryNotesResource,
+  EventCatalogResource,
+  EventsResource,
+  FaceSubmissionsResource,
+  InvoicesResource,
+  ManagedAccountsResource,
+  NotificationsResource,
+  PdfArtifactsResource,
+  PdfCommercialIdentitiesResource,
+  PdfTemplatePreviewsResource,
+  PdfTemplatesResource,
+  ProductsResource,
+  ProformasResource,
+  ProjectsResource,
+  PurchaseInvoicesResource,
+  PurchaseScansResource,
+  PurchaseScanEmailsResource,
+  QuotesResource,
+  RecurringInvoicesResource,
+  SeriesResource,
+  TaskLabelsResource,
+  TaskTimersResource,
+  TasksResource,
+  TaxReportsResource,
+  TaxesResource,
+  TransportDocumentsResource,
+  UsersResource,
+  VerifactuResource,
+  WebhookEndpointsResource,
+} from "./resources/index.js";
 
 /**
- * Every namespace the generated registry builds is a field of the client.
- *
- * Declaration merging, and not a hand-written list of fields, because the list
- * is exactly what broke: `createResources()` has always built one namespace per
- * resource file, while this class enumerated its fields by hand and had drifted
- * to 17 of 62 — measured 2026-09-18 — so `factuarea.salesOrders.list(...)` and
- * the other 44 namespaces existed in the resource layer and were unreachable
- * from `new Factuarea(...)`. Neither `tsc --noEmit` nor `tsup` sees that: a
- * field nobody declared is simply a field nobody can use.
- *
- * Extending the registry's own interface makes the drift impossible instead of
- * merely caught: regenerating `src/resources/` with a new resource adds it to
- * `ResourceNamespaces`, and the client gains it in the same commit, in types
- * and at runtime. `Readonly` keeps the namespaces non-reassignable, as the
- * enumerated fields were.
+ * Every generated resource namespace is a property of the client, so an
+ * operation the spec adds is reachable as soon as `npm run generate` emits it.
  */
 export interface Factuarea extends Readonly<ResourceNamespaces> {}
 
@@ -43,6 +65,56 @@ export class Factuarea {
   /** The environment derived from the API key prefix. */
   readonly environment: Environment;
 
+  declare readonly account: AccountResource;
+  /** The account's NIF portfolio (`/v1/accounts/{account}/companies`). */
+  declare readonly companies: CompaniesResource;
+  /** Combined agenda of due tasks, document due dates, tax deadlines, absences and holidays. */
+  declare readonly agenda: AgendaResource;
+  /** Canonical identities with cumulative customer, supplier and lead roles. */
+  declare readonly contacts: ContactsResource;
+  declare readonly deliveryNotes: DeliveryNotesResource;
+  declare readonly eventCatalog: EventCatalogResource;
+  declare readonly events: EventsResource;
+  /** FACe attempts: read one and ask for its cancellation (never retried automatically). */
+  declare readonly faceSubmissions: FaceSubmissionsResource;
+  declare readonly invoices: InvoicesResource;
+  /** Accounts the caller provisions and manages, with their bulk import. */
+  declare readonly managedAccounts: ManagedAccountsResource;
+  /** Notifications of the API key owner. */
+  declare readonly notifications: NotificationsResource;
+  /** Prepare, read and download exact presentation PDFs. */
+  declare readonly pdfArtifacts: PdfArtifactsResource;
+  /** Commercial identities (shared brand) of the PDF library: revisions, impact, archive and restore. */
+  declare readonly pdfCommercialIdentities: PdfCommercialIdentitiesResource;
+  /** Previews of PDF templates and identities, from an example, a draft or an unsaved form. */
+  declare readonly pdfTemplatePreviews: PdfTemplatePreviewsResource;
+  /** PDF template library: revisions, defaults, per-contact preferences and private images. */
+  declare readonly pdfTemplates: PdfTemplatesResource;
+  declare readonly products: ProductsResource;
+  declare readonly proformas: ProformasResource;
+  /** Projects with their board columns, custom fields, time summary and time invoices. */
+  declare readonly projects: ProjectsResource;
+  declare readonly purchaseInvoices: PurchaseInvoicesResource;
+  declare readonly purchaseScans: PurchaseScansResource;
+  declare readonly purchaseScanEmails: PurchaseScanEmailsResource;
+  declare readonly quotes: QuotesResource;
+  declare readonly recurringInvoices: RecurringInvoicesResource;
+  declare readonly series: SeriesResource;
+  /** Company-wide task labels. */
+  declare readonly taskLabels: TaskLabelsResource;
+  /** The running task timer of the API key owner. */
+  declare readonly taskTimers: TaskTimersResource;
+  /** Tasks and their comments, relations, labels, attachments, time entries and links. */
+  declare readonly tasks: TasksResource;
+  declare readonly taxReports: TaxReportsResource;
+  declare readonly taxes: TaxesResource;
+  /** Transport control documents (DeCA) of Spanish road freight. */
+  declare readonly transportDocuments: TransportDocumentsResource;
+  /** Members of the company that can be assigned to tasks. */
+  declare readonly users: UsersResource;
+  declare readonly verifactu: VerifactuResource;
+  declare readonly webhookEndpoints: WebhookEndpointsResource;
+
   /** Webhook signature verification (stateless). */
   readonly webhooks: Webhooks;
 
@@ -54,7 +126,6 @@ export class Factuarea {
     this.environment = this.http.environment;
     this.webhooks = new Webhooks();
 
-    // Wires every namespace the registry builds — all of them, always.
     Object.assign(this, createResources(this.http));
   }
 }
