@@ -7695,7 +7695,7 @@ export type CreateInvoiceRequest = {
 /**
  * CreateNifTransferV1Request
  *
- * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. Nothing else is accepted — the issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
+ * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. `reduce_seats_on_accept` and `accept_offer_package_loss` are OPTIONAL and decide what happens to the seats the tax ID frees in your account once the transfer is accepted: by default your account reduces them at its next renewal and stops paying them, and `reduce_seats_on_accept: false` keeps them (and keeps paying them). If the reduction would end an offer package with minimums, the issuance is rejected with 422 `offer_package_loss_unconfirmed` until you confirm the loss with `accept_offer_package_loss: true` or keep the seats; nothing is created in that case. The issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
  */
 export type CreateNifTransferV1Request = {
     /**
@@ -7710,6 +7710,14 @@ export type CreateNifTransferV1Request = {
      * Public identifier (UUID v7) of the ONLY account that will be able to accept this transfer. Optional: without it, whoever holds the secret can accept it.
      */
     recipient_account_id?: string | null;
+    /**
+     * Whether your account reduces, at its next renewal, the contracted seats (additional tax IDs and employee seats) that the transfer frees once it is accepted. Optional and nullable: `true` when omitted or `null`. With `false` your account keeps those seats and keeps paying them. The reduction never goes below the seats still in use, composes with the reduction already pending, and is applied when the transfer is accepted, never when it is issued.
+     */
+    reduce_seats_on_accept?: boolean | null;
+    /**
+     * Confirms losing the applied offer package with minimums that the reduction breaks (default `false`). Optional and nullable. Without it, an issuance whose reduction would end the package is rejected with 422 `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`, `details` with the package and its lines) and no transfer is created. It is ignored when `reduce_seats_on_accept` is `false`.
+     */
+    accept_offer_package_loss?: boolean | null;
 };
 
 /**
@@ -7954,6 +7962,10 @@ export type CreateProductRequest = {
      * Stock keeping unit (your own product code), unique per company. Optional; up to 100 characters.
      */
     sku?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters; surrounding spaces are trimmed and an empty value means none. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     price: string;
     description?: string | null;
     tags?: Array<string> | null;
@@ -8061,6 +8073,9 @@ export type CreateProductVariantRequest = {
      */
     cost_override?: number | null;
     manage_stock: boolean;
+    /**
+     * Stock of the variant, in the product base unit (up to 4 decimals). With `manage_stock: true` it is its initial stock: the variant is created with zero and this quantity enters the stock ledger as a goods-in movement in the default warehouse, like any manual adjustment, so it shows up in the stock movements of the product. With `manage_stock: false` it must be `0`. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
+     */
     stock: number;
     low_stock_threshold?: number | null;
     /**
@@ -19877,6 +19892,14 @@ export type NifTransfer = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
 };
 
 /**
@@ -19950,6 +19973,14 @@ export type NifTransferWithSecret = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
     /**
      * The plaintext secret, returned ONCE and never again. Treat it as a credential: anyone holding it can take the NIF (or only the recipient account, when one is set). `null` only in an idempotent replay of the issuance, because the secret is never stored.
      */
@@ -22516,6 +22547,10 @@ export type Product = {
     object: 'product';
     name: string;
     sku: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology, up to 64 characters), as opposed to the ones of its variants and presentations. Unique in the catalog of your company together with those. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. `null` when the product has none. `all` view only.
+     */
+    barcode?: string | null;
     price?: Money;
     currency: string;
     /**
@@ -24453,7 +24488,7 @@ export type PurchaseInvoiceLine = {
     subtotal: string;
     taxes: string;
     /**
-     * Withholding amount of the line (`subtotal * retention_rate / 100`). The line total follows `subtotal + taxes − retention_amount + surcharge_amount`.
+     * Withholding amount of the line (`subtotal * retention_rate / 100`). It subtracts from the line `total`.
      */
     retention_amount: string;
     /**
@@ -24464,6 +24499,9 @@ export type PurchaseInvoiceLine = {
      * Whether the line VAT is deductible. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]).
      */
     vat_deductible: boolean;
+    /**
+     * Amount of the line that is paid to the supplier, so the line totals add up to the purchase invoice `total`. It is `subtotal + taxes − retention_amount + surcharge_amount`, except when the purchase invoice self-assesses the VAT (`operation_class` `intracomunitaria` or `isp`): then it is `subtotal − retention_amount + surcharge_amount`, because the self-assessed VAT is declared by the buyer and not paid to the supplier. That VAT is still reported in `taxes`.
+     */
     total: string;
     /**
      * LIVA exemption cause (E1–E6) or non-subjection cause (N1/N2) declared for this line, or null when the line does not declare one.
@@ -40598,6 +40636,10 @@ export type UpdateProductRequest = {
     } | null;
     name?: string;
     sku?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters. Partial update: an absent value is preserved and `null` or an empty value removes it. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     price?: string;
     description?: string | null;
     tags?: Array<string> | null;
@@ -40740,7 +40782,7 @@ export type UpdateProductVariantRequest = {
      */
     manage_stock: boolean;
     /**
-     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise); to move the balance use `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`.
+     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise): it never overwrites the balance silently, it enters the stock ledger as a manual adjustment in the default warehouse, exactly like `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`, and shows up in the stock movements. When the variant starts managing its own stock it starts at zero and this quantity enters as a goods-in movement. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
      */
     stock: number;
     low_stock_threshold?: number | null;
@@ -70632,7 +70674,7 @@ export type PublicApiV1AccountNifTransfersCreateErrors = {
      */
     404: Error;
     /**
-     * Validation failed — e.g. the API key plan limit was reached, or an invoice language outside the allowed catalog (`es`, `en`, `ca`). The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * Validation failed (`invalid_param_value`: a field of the body is malformed, for example a `reduce_seats_on_accept` or an `accept_offer_package_loss` that is not a boolean), or a business rule rejected the issuance (`business_rule_violation`): an `expires_at` in the past, unreadable or above the product ceiling (`param` `expires_at`), or `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`). The latter means that the reduction asked for by `reduce_seats_on_accept` (the default) would end an offer package with minimums: no transfer is created, `error.details` carries the package (`package_id`, `name`, `effective_at`) and its `lines` (`from_price`, `to_price`, `interval`, `concept`), and the request is repeated with `accept_offer_package_loss: true` to confirm the loss or with `reduce_seats_on_accept: false` to keep the seats. The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -71625,7 +71667,7 @@ export type PublicApiV1ProductsVariantsCreateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
