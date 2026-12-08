@@ -104,7 +104,7 @@ The request version `2026-11-01` adds the value `paused` to the `status` of a st
 
 Use `factuarea.contacts` for customer, supplier and lead identities. A contact can hold multiple roles, so creating a supplier relationship does not require duplicating an existing customer's identity. Sales documents still name their reference `client_id`, and purchases use `supplier_id`; both accept the canonical contact UUID with the corresponding active role.
 
-Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 969 operations over 774 paths, and the client exposes every namespace the resource layer builds (85 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `carriers`, `companies`, `contacts`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
+Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1028 operations over 823 paths, and the client exposes every namespace the resource layer builds (87 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `carriers`, `companies`, `contacts`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `lroe`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReports`, `taxes`, `ticketbai`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
 
 Nested groups are available too, such as `factuarea.products.gallery.upload(...)`, `factuarea.salesOrders.lines.create(...)` or `factuarea.storefront.products.variants.list(...)`.
 
@@ -237,6 +237,103 @@ Writes that cannot be undone (confirming, closing or cancelling an order, dispat
 ### ERP imports
 
 `warehouses`, `warehouseStock` (opening stock per warehouse), `salesOrders` and `purchaseOrders` share the same import flow: `importTemplate(company)` downloads the template, `previewImport(company, formData)` checks a file without writing, `import(company, formData)` loads it, and `imports.show(company, id)` and `imports.errors(company, id)` read the outcome and the per-row outcome file. The template and the outcome file are `BinaryResponse` values. `stockMovements.list(company, params)` lists the stock movements of the company by date range and follows the cursor.
+
+### TicketBAI and the LROE of Batuz
+
+TicketBAI is the electronic invoice file that the Basque tax authorities (Araba, Bizkaia and Gipuzkoa) require instead of VeriFactu; in Bizkaia it travels inside the LROE, the book of Batuz. A company declares its competent `tax_authority` (`companies.create` and `companies.update`) and activates TicketBAI with `ticketbai.settings.update`; each invoice reports its `fiscal_system` and its `ticketbai_status`, and `invoices.list` filters by `ticketbai_status`. Everything lives on the company axis, so each call takes the company id first, and needs the scope `ticketbai:read` or `ticketbai:write` (the LROE uses the same two).
+
+| Area | Methods |
+| --- | --- |
+| Configuration | `ticketbai.config`, `ticketbai.software`, `ticketbai.stats`, `ticketbai.settings.update`, `ticketbai.chain.validate` |
+| Files | `invoices.ticketbaiGet`, and `ticketbai.records`: `list`, `show`, `retry`, `retryBlocked`, `correctableData`, `xml`, `xmlArchive`, `corrections.list`, `corrections.create` |
+| Submission authorization | `ticketbai.authorization`: `show`, `register`, `revoke`, `document`, `file` |
+| LROE book | `lroe.profile`, `lroe.chapters`, `lroe.epigraphs`, `lroe.summary`, `lroe.entries`, `lroe.cashReceiptsProposals` |
+| LROE submissions | `lroe.submissions`: `list`, `show`, `file`, `send`, `retry`, and `lroe.reconciliations.create` |
+
+```ts
+import type { TicketBaiRecord } from "@factuarea/sdk";
+
+const company = process.env.FACTUAREA_COMPANY_ID!;
+
+// What the company still needs before it can activate TicketBAI, then activate it.
+const config = await factuarea.ticketbai.config(company);
+console.log(config.data);
+await factuarea.ticketbai.settings.update(company, {
+  enabled: true,
+  signing_mode: "own_certificate",
+  notification_emails: ["facturacion@example.com"],
+});
+
+// The TicketBAI file of an invoice, and the records that need attention.
+// `status` takes several values, comma separated.
+const file = await factuarea.invoices.ticketbaiGet(company, invoiceId);
+for await (const record of await factuarea.ticketbai.records.list(company, { status: "rejected,error,blocked" })) {
+  console.log((record as TicketBaiRecord).id);
+}
+
+// A blocked record waits for a certificate or an authorization: retry them all once it is fixed (202).
+await factuarea.ticketbai.records.retryBlocked(company);
+
+// The signed XML exactly as stored, and a ZIP of a period. Both are a `BinaryResponse`.
+const xml = await factuarea.ticketbai.records.xml(company, recordId);
+const archive = await factuarea.ticketbai.records.xmlArchive(company, { from: "2026-01-01", to: "2026-03-31" });
+console.log(file, xml.contentType, archive.contentType);
+```
+
+Where the territory asks for an authorization (Gipuzkoa, or the representation of the LROE in Bizkaia), download the PDF with your data already filled in, sign it and register it. `register` is a multipart call: it takes a `FormData` with `kind`, `signer_name`, `signer_tax_id`, `granted_on`, `document` (a PDF of up to 10 MB) and the optional `valid_until`. `revoke` and `corrections.create` are irreversible: pin an `idempotencyKey` so a retry never repeats them.
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const template = await factuarea.ticketbai.authorization.document(company); // the PDF to sign
+const form = new FormData();
+form.append("kind", "gipuzkoa_social_collaboration");
+form.append("signer_name", "Ana Pérez");
+form.append("signer_tax_id", "12345678Z");
+form.append("granted_on", "2026-12-01");
+form.append("document", new Blob([await readFile("authorization-signed.pdf")], { type: "application/pdf" }), "authorization-signed.pdf");
+await factuarea.ticketbai.authorization.register(company, form);
+await factuarea.ticketbai.authorization.revoke(company, { reason: "The company changed its adviser" }, { idempotencyKey: "tbai-revoke-2026-12" });
+```
+
+`corrections.create(company, record, { kind, changes })` corrects a rejected record, or one accepted with warnings, with a new signed file; `correctableData(company, record)` tells which `kind` the record admits and which keys `changes` takes. `changes` is an object with only the fields to change (a `subsanacion_anulacion` sends none):
+
+```ts
+await factuarea.ticketbai.records.corrections.create(
+  company,
+  recordId,
+  { kind: "subsanacion", changes: { description: "Servicios de consultoría de marzo de 2026" } },
+  { idempotencyKey: "tbai-correction-2026-118" },
+);
+```
+
+The types of both families are exported (`TicketBaiRecord`, `TicketBaiConfig`, `LroeEntry`, `LroeSubmission`, `LroeSummary`, and the request bodies), so the items of a listing, which arrive as `unknown`, can be typed: `import type { TicketBaiRecord } from "@factuarea/sdk"` and `record as TicketBaiRecord`.
+
+The LROE is the book of a Bizkaia company, in model 140 or 240. Entries are projected from their source (`source_type`: `ticketbai_record`, `invoice`, `purchase_invoice`, `fixed_asset` or `computed`; read them with `lroe.entries.list` and `lroe.entries.findBySource`), and `lroe.entries.create` is only for the chapters that are entered by hand. Sending, retrying and reconciling do not return the result: they queue a job and answer `202` with a `LroeAcceptedOperation`, and the outcome arrives in the status of the submissions and in the `lroe.batch_processed` and `lroe.entry_rejected` events.
+
+```ts
+import type { LroeEntry, LroeSubmission } from "@factuarea/sdk";
+
+// The profile of the company and where its book stands this year.
+await factuarea.lroe.profile.show(company);
+const summary = await factuarea.lroe.summary(company, { fiscal_year: 2026 });
+console.log(summary.data);
+
+// The entries that need a look, then queue the submission of a chapter.
+for await (const entry of await factuarea.lroe.entries.list(company, { model: "140", fiscal_year: 2026, status: "needs_review" })) {
+  console.log((entry as LroeEntry).id);
+}
+const queued = await factuarea.lroe.submissions.send(company, { model: "140", chapter: "1.1", fiscal_year: 2026 });
+console.log(queued.data.status); // "accepted": Batuz has not been called yet
+
+// Follow the submissions, and read what was sent to Batuz (`request`) or what it answered (`response`).
+for await (const submission of await factuarea.lroe.submissions.list(company, { model: "140", fiscal_year: 2026 })) {
+  console.log((submission as LroeSubmission).status);
+}
+const sent = await factuarea.lroe.submissions.file(company, submissionId, "request");
+```
+
+Annulling, excluding or deleting an entry, accepting a cash receipts proposal and sending, retrying or reconciling a chapter require an `Idempotency-Key` (an entry that Batuz already holds is annulled in the next submission, so excluding it cannot be undone once submitted). The SDK sends one on each, and you can pin your own in the request options: `await factuarea.lroe.entries.exclude(company, entryId, { reason: "Not part of the activity" }, { idempotencyKey: "lroe-exclude-2026-118" })`.
 
 ## Purchase scans
 

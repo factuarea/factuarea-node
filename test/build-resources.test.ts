@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import type { HttpClient } from "../src/core/http-client.js";
+import { createResources } from "../src/resources/index.js";
 import { PurchaseInvoicesResource } from "../src/resources/purchaseInvoices.js";
 
 const scriptPath = fileURLToPath(new URL("../scripts/build-resources.mjs", import.meta.url));
@@ -1073,5 +1074,190 @@ describe("committed resources", () => {
       /async export\(company: string, book: string, body\?: PublicApiV1VatRegistersExportData\["body"\], config\?: RequestConfig\): Promise<BinaryResponse> \{/
     );
     expect(source).toContain('return this._binary(path, "POST", undefined, body, config);');
+  });
+});
+
+// TicketBAI and the LROE (DEV-84). The contract declares 42 operations on the two
+// families: 19 of `ticketbai`, 22 of `lroe` and `invoices.ticketbaiGet`. The
+// generator has no special case for them (the binary downloads, the multipart upload,
+// the DELETE with a query and the 202 answers are shapes it already knew), so this
+// checks that each one reaches the SDK as a wrapper that sends the verb and the path
+// of the contract. The names are the ones of backend/docs/api/sdk-method-naming.md
+// 1.6.0, written out here and not derived from the operationId.
+describe("ticketbai and lroe resources", () => {
+  const PUBLISHED: Record<string, string> = {
+    "public-api.v1.invoices.ticketbai_get": "invoices.ticketbaiGet",
+    "public-api.v1.ticketbai.config": "ticketbai.config",
+    "public-api.v1.ticketbai.software": "ticketbai.software",
+    "public-api.v1.ticketbai.stats": "ticketbai.stats",
+    "public-api.v1.ticketbai.settings.update": "ticketbai.settings.update",
+    "public-api.v1.ticketbai.chain.validate": "ticketbai.chain.validate",
+    "public-api.v1.ticketbai.records.list": "ticketbai.records.list",
+    "public-api.v1.ticketbai.records.show": "ticketbai.records.show",
+    "public-api.v1.ticketbai.records.xml": "ticketbai.records.xml",
+    "public-api.v1.ticketbai.records.xml_archive": "ticketbai.records.xmlArchive",
+    "public-api.v1.ticketbai.records.retry": "ticketbai.records.retry",
+    "public-api.v1.ticketbai.records.retry_blocked": "ticketbai.records.retryBlocked",
+    "public-api.v1.ticketbai.records.correctable_data": "ticketbai.records.correctableData",
+    "public-api.v1.ticketbai.records.corrections.list": "ticketbai.records.corrections.list",
+    "public-api.v1.ticketbai.records.corrections.create": "ticketbai.records.corrections.create",
+    "public-api.v1.ticketbai.authorization.show": "ticketbai.authorization.show",
+    "public-api.v1.ticketbai.authorization.register": "ticketbai.authorization.register",
+    "public-api.v1.ticketbai.authorization.revoke": "ticketbai.authorization.revoke",
+    "public-api.v1.ticketbai.authorization.document": "ticketbai.authorization.document",
+    "public-api.v1.ticketbai.authorization.file": "ticketbai.authorization.file",
+    "public-api.v1.lroe.profile.show": "lroe.profile.show",
+    "public-api.v1.lroe.profile.update": "lroe.profile.update",
+    "public-api.v1.lroe.chapters.list": "lroe.chapters.list",
+    "public-api.v1.lroe.epigraphs.list": "lroe.epigraphs.list",
+    "public-api.v1.lroe.summary": "lroe.summary",
+    "public-api.v1.lroe.cash_receipts_proposals.preview": "lroe.cashReceiptsProposals.preview",
+    "public-api.v1.lroe.cash_receipts_proposals.accept": "lroe.cashReceiptsProposals.accept",
+    "public-api.v1.lroe.entries.list": "lroe.entries.list",
+    "public-api.v1.lroe.entries.find_by_source": "lroe.entries.findBySource",
+    "public-api.v1.lroe.entries.create": "lroe.entries.create",
+    "public-api.v1.lroe.entries.show": "lroe.entries.show",
+    "public-api.v1.lroe.entries.update": "lroe.entries.update",
+    "public-api.v1.lroe.entries.exclude": "lroe.entries.exclude",
+    "public-api.v1.lroe.entries.include": "lroe.entries.include",
+    "public-api.v1.lroe.entries.annul": "lroe.entries.annul",
+    "public-api.v1.lroe.entries.delete": "lroe.entries.delete",
+    "public-api.v1.lroe.submissions.list": "lroe.submissions.list",
+    "public-api.v1.lroe.submissions.send": "lroe.submissions.send",
+    "public-api.v1.lroe.submissions.show": "lroe.submissions.show",
+    "public-api.v1.lroe.submissions.file": "lroe.submissions.file",
+    "public-api.v1.lroe.submissions.retry": "lroe.submissions.retry",
+    "public-api.v1.lroe.reconciliations.create": "lroe.reconciliations.create",
+  };
+
+  interface FamilyOperation {
+    operationId: string;
+    verb: string;
+    path: string;
+    multipart: boolean;
+    bytes: boolean;
+  }
+
+  /** The operations of the two families, read from the pinned contract. */
+  function familyOperations(): FamilyOperation[] {
+    type Op = {
+      operationId: string;
+      "x-speakeasy-group"?: string;
+      requestBody?: { content?: Record<string, unknown> };
+      responses?: Record<string, { content?: Record<string, unknown> }>;
+    };
+    const spec = JSON.parse(readFileSync(join(repoDir, "spec", "openapi.json"), "utf8")) as {
+      paths: Record<string, Record<string, Op>>;
+    };
+    const found: FamilyOperation[] = [];
+    for (const [path, item] of Object.entries(spec.paths)) {
+      for (const [verb, op] of Object.entries(item)) {
+        if (!["get", "post", "put", "patch", "delete"].includes(verb)) continue;
+        const top = op["x-speakeasy-group"]?.split(".")[0];
+        if (top !== "ticketbai" && top !== "lroe" && op.operationId !== "public-api.v1.invoices.ticketbai_get") continue;
+        const contentTypes = Object.entries(op.responses ?? {})
+          .filter(([status]) => status.startsWith("2"))
+          .flatMap(([, response]) => Object.keys(response.content ?? {}));
+        found.push({
+          operationId: op.operationId,
+          verb: verb.toUpperCase(),
+          path,
+          multipart: Object.keys(op.requestBody?.content ?? {}).some((type) => type.includes("multipart")),
+          bytes: contentTypes.some((type) => type.includes("pdf") || type.includes("xml") || type.includes("zip")),
+        });
+      }
+    }
+    return found;
+  }
+
+  interface Recorded {
+    kind: "json" | "bytes";
+    method: string;
+    path: string;
+    [option: string]: unknown;
+  }
+
+  /** A client that records what each wrapper sends and answers with an empty page or empty bytes. */
+  function recordingClient(): { client: HttpClient; calls: Recorded[] } {
+    const calls: Recorded[] = [];
+    const client = {
+      request: async (options: Record<string, unknown>) => {
+        calls.push({ ...options, kind: "json", method: String(options.method), path: String(options.path) });
+        return { data: { data: [], has_more: false, next_cursor: null }, requestId: null };
+      },
+      requestBinary: async (options: Record<string, unknown>) => {
+        calls.push({ ...options, kind: "bytes", method: String(options.method), path: String(options.path) });
+        return {};
+      },
+    } as unknown as HttpClient;
+    return { client, calls };
+  }
+
+  it("the contract declares the 42 operations the SDK names, and no other of the two families", () => {
+    const operations = familyOperations();
+    expect(operations.map((op) => op.operationId).sort()).toEqual(Object.keys(PUBLISHED).sort());
+    expect(operations.filter((op) => PUBLISHED[op.operationId]?.startsWith("ticketbai."))).toHaveLength(19);
+    expect(operations.filter((op) => PUBLISHED[op.operationId]?.startsWith("lroe."))).toHaveLength(22);
+  });
+
+  it("every operationId has one method, and calling it sends the verb and the path of the contract", async () => {
+    const { client, calls } = recordingClient();
+    const resources = createResources(client) as unknown as Record<string, unknown>;
+    const wrong: string[] = [];
+
+    for (const op of familyOperations()) {
+      const segments = (PUBLISHED[op.operationId] ?? "").split(".");
+      const action = segments.pop() ?? "";
+      let owner: unknown = resources;
+      for (const segment of segments) {
+        owner = (owner as Record<string, unknown> | undefined)?.[segment];
+      }
+      const method = (owner as Record<string, unknown> | undefined)?.[action];
+      if (typeof method !== "function") {
+        wrong.push(`${op.operationId}: no method ${PUBLISHED[op.operationId]}`);
+        continue;
+      }
+
+      // One placeholder per path parameter, in the order of the template; a multipart
+      // operation takes the whole FormData right after them.
+      let index = 0;
+      const args: unknown[] = (op.path.match(/\{[^}]+\}/g) ?? []).map(() => `p${++index}`);
+      if (op.multipart) args.push(new FormData());
+      const before = calls.length;
+      await (method as (...callArgs: unknown[]) => Promise<unknown>).apply(owner, args);
+
+      let position = 0;
+      const expectedPath = op.path.replace(/\{[^}]+\}/g, () => `p${++position}`);
+      const sent = calls.slice(before);
+      if (sent.length !== 1) {
+        wrong.push(`${op.operationId}: ${sent.length} requests`);
+        continue;
+      }
+      const request = sent[0]!;
+      if (request.method !== op.verb || request.path !== expectedPath) {
+        wrong.push(`${op.operationId}: sent ${request.method} ${request.path}, the contract says ${op.verb} ${expectedPath}`);
+      }
+      if (request.kind !== (op.bytes ? "bytes" : "json")) {
+        wrong.push(`${op.operationId}: answered through the ${request.kind} channel, the contract says ${op.bytes ? "bytes" : "json"}`);
+      }
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
+  it("the writes the contract requires Idempotency-Key on outside POST opt in, and the DELETE keeps its query", async () => {
+    const { client, calls } = recordingClient();
+    const { ticketbai, lroe } = createResources(client);
+    const company = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8a01";
+
+    await ticketbai.authorization.revoke(company, { reason: "The company changed its adviser" });
+    await ticketbai.settings.update(company, { enabled: false, reason: "Back to VeriFactu" });
+    await lroe.entries.delete(company, "entry-1");
+
+    expect(calls.map((call) => [call.method, call.path, call.query, call.idempotent, call.body])).toEqual([
+      ["DELETE", `/companies/${company}/ticketbai/authorization`, { reason: "The company changed its adviser" }, true, undefined],
+      ["PATCH", `/companies/${company}/ticketbai/settings`, undefined, true, { enabled: false, reason: "Back to VeriFactu" }],
+      ["DELETE", `/companies/${company}/lroe/entries/entry-1`, undefined, true, undefined],
+    ]);
   });
 });

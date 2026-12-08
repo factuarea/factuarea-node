@@ -44,7 +44,7 @@ the API's GA event** (no fixed date).
 | SDK version      | `Factuarea-Version` | Notes                                                                              |
 | ---------------- | ------------------- | ---------------------------------------------------------------------------------- |
 | `0.1.0`–`0.6.0`  | `2026-06-04`        | Initial pin, the date of the spec export.                                          |
-| `0.7.0`–`0.18.0` | `2026-06-01`        | Pinned to a request version the API lists as supported (`0.7.0`; unchanged since). |
+| `0.7.0`–`0.19.0` | `2026-06-01`        | Pinned to a request version the API lists as supported (`0.7.0`; unchanged since). |
 
 The API also lists `2026-09-01`, `2026-10-01` and `2026-11-01`. `2026-11-01` adds
 the value `paused` to the `status` of a store; the SDK keeps `2026-06-01` as its

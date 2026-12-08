@@ -7,8 +7,34 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1ContactsActivitiesResponses, PublicApiV1ContactsArchiveResponses, PublicApiV1ContactsAssignContactRoleResponses, PublicApiV1ContactsBulkArchiveData, PublicApiV1ContactsBulkArchiveResponses, PublicApiV1ContactsBulkChangeContactRoleStatusData, PublicApiV1ContactsBulkChangeContactRoleStatusResponses, PublicApiV1ContactsBulkCreateData, PublicApiV1ContactsBulkCreateResponses, PublicApiV1ContactsBulkDeleteData, PublicApiV1ContactsBulkDeleteResponses, PublicApiV1ContactsChangeContactRoleStatusData, PublicApiV1ContactsChangeContactRoleStatusResponses, PublicApiV1ContactsCreateData, PublicApiV1ContactsCreateResponses, PublicApiV1ContactsDeleteResponses, PublicApiV1ContactsFindByExternalIdData, PublicApiV1ContactsFindByExternalIdResponses, PublicApiV1ContactsFindByTaxIdData, PublicApiV1ContactsFindByTaxIdResponses, PublicApiV1ContactsImportResponses, PublicApiV1ContactsImportTemplateResponses, PublicApiV1ContactsImportsShowResponses, PublicApiV1ContactsOptionsResponses, PublicApiV1ContactsPreviewImportResponses, PublicApiV1ContactsRemoveContactRoleResponses, PublicApiV1ContactsRestoreResponses, PublicApiV1ContactsShowResponses, PublicApiV1ContactsStatsResponses, PublicApiV1ContactsUpdateBankAccountsData, PublicApiV1ContactsUpdateBankAccountsResponses, PublicApiV1ContactsUpdateCustomerProfileData, PublicApiV1ContactsUpdateCustomerProfileResponses, PublicApiV1ContactsUpdateData, PublicApiV1ContactsUpdateResponses, PublicApiV1ContactsUpdateSupplierProfileData, PublicApiV1ContactsUpdateSupplierProfileResponses, PublicApiV1ContactsVerifyCensusData, PublicApiV1ContactsVerifyCensusResponses } from "../generated/types.gen.js";
+import type { PublicApiV1ContactsActivitiesResponses, PublicApiV1ContactsArchiveResponses, PublicApiV1ContactsAssignContactRoleResponses, PublicApiV1ContactsBulkArchiveData, PublicApiV1ContactsBulkArchiveResponses, PublicApiV1ContactsBulkChangeContactRoleStatusData, PublicApiV1ContactsBulkChangeContactRoleStatusResponses, PublicApiV1ContactsBulkCreateData, PublicApiV1ContactsBulkCreateResponses, PublicApiV1ContactsBulkDeleteData, PublicApiV1ContactsBulkDeleteResponses, PublicApiV1ContactsChangeContactRoleStatusData, PublicApiV1ContactsChangeContactRoleStatusResponses, PublicApiV1ContactsCreateData, PublicApiV1ContactsCreateResponses, PublicApiV1ContactsDeleteResponses, PublicApiV1ContactsFindByExternalIdData, PublicApiV1ContactsFindByExternalIdResponses, PublicApiV1ContactsFindByTaxIdData, PublicApiV1ContactsFindByTaxIdResponses, PublicApiV1ContactsImportResponses, PublicApiV1ContactsImportTemplateResponses, PublicApiV1ContactsImportsShowResponses, PublicApiV1ContactsLogoAcceptResponses, PublicApiV1ContactsLogoRemoveResponses, PublicApiV1ContactsLogoSearchResponses, PublicApiV1ContactsLogoUploadResponses, PublicApiV1ContactsOptionsResponses, PublicApiV1ContactsPreviewImportResponses, PublicApiV1ContactsRemoveContactRoleResponses, PublicApiV1ContactsRestoreResponses, PublicApiV1ContactsShowResponses, PublicApiV1ContactsStatsResponses, PublicApiV1ContactsUpdateBankAccountsData, PublicApiV1ContactsUpdateBankAccountsResponses, PublicApiV1ContactsUpdateCustomerProfileData, PublicApiV1ContactsUpdateCustomerProfileResponses, PublicApiV1ContactsUpdateData, PublicApiV1ContactsUpdateResponses, PublicApiV1ContactsUpdateSupplierProfileData, PublicApiV1ContactsUpdateSupplierProfileResponses, PublicApiV1ContactsVerifyCensusData, PublicApiV1ContactsVerifyCensusResponses } from "../generated/types.gen.js";
 
+
+export class ContactsLogoResource extends BaseResource {
+  /** Accept a suggested contact logo */
+  async accept(company: string, contact: string, config?: RequestConfig): Promise<PublicApiV1ContactsLogoAcceptResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/logo/accept", { "company": company, "contact": contact });
+    return this._send<PublicApiV1ContactsLogoAcceptResponses[200]>("POST", path, undefined, config);
+  }
+
+  /** Remove a contact logo */
+  async remove(company: string, contact: string, config?: RequestConfig): Promise<PublicApiV1ContactsLogoRemoveResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/logo", { "company": company, "contact": contact });
+    return this._send<PublicApiV1ContactsLogoRemoveResponses[200]>("DELETE", path, undefined, config);
+  }
+
+  /** Upload a contact logo */
+  async upload(company: string, contact: string, formData: FormData, config?: RequestConfig): Promise<PublicApiV1ContactsLogoUploadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/logo", { "company": company, "contact": contact });
+    return this._sendForm<PublicApiV1ContactsLogoUploadResponses[200]>(path, formData, config);
+  }
+
+  /** Look for a contact logo again */
+  async search(company: string, contact: string, config?: RequestConfig): Promise<PublicApiV1ContactsLogoSearchResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/logo/search", { "company": company, "contact": contact });
+    return this._send<PublicApiV1ContactsLogoSearchResponses[200]>("POST", path, undefined, config);
+  }
+}
 
 export class ContactsImportsResource extends BaseResource {
   /** Download contact import errors */
@@ -25,10 +51,12 @@ export class ContactsImportsResource extends BaseResource {
 }
 
 export class ContactsResource extends BaseResource {
+  readonly logo: ContactsLogoResource;
   readonly imports: ContactsImportsResource;
 
   constructor(client: HttpClient) {
     super(client);
+    this.logo = new ContactsLogoResource(client);
     this.imports = new ContactsImportsResource(client);
   }
 
