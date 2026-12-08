@@ -31,6 +31,7 @@ import { GoodsReceiptsResource } from "./goodsReceipts.js";
 import { HolidaysResource } from "./holidays.js";
 import { IntegrationsResource } from "./integrations.js";
 import { InvoicesResource } from "./invoices.js";
+import { LroeResource } from "./lroe.js";
 import { ManagedAccountsResource } from "./managedAccounts.js";
 import { MonthlyTimeRecordClosesResource } from "./monthlyTimeRecordCloses.js";
 import { NotificationsResource } from "./notifications.js";
@@ -73,6 +74,7 @@ import { TasksResource } from "./tasks.js";
 import { TaxCatalogResource } from "./taxCatalog.js";
 import { TaxReportsResource } from "./taxReports.js";
 import { TaxesResource } from "./taxes.js";
+import { TicketbaiResource } from "./ticketbai.js";
 import { TimeBalancesResource } from "./timeBalances.js";
 import { TimeCorrectionsResource } from "./timeCorrections.js";
 import { TimeEntriesResource } from "./timeEntries.js";
@@ -117,6 +119,7 @@ export { GoodsReceiptsResource } from "./goodsReceipts.js";
 export { HolidaysResource } from "./holidays.js";
 export { IntegrationsResource } from "./integrations.js";
 export { InvoicesResource } from "./invoices.js";
+export { LroeResource } from "./lroe.js";
 export { ManagedAccountsResource } from "./managedAccounts.js";
 export { MonthlyTimeRecordClosesResource } from "./monthlyTimeRecordCloses.js";
 export { NotificationsResource } from "./notifications.js";
@@ -159,6 +162,7 @@ export { TasksResource } from "./tasks.js";
 export { TaxCatalogResource } from "./taxCatalog.js";
 export { TaxReportsResource } from "./taxReports.js";
 export { TaxesResource } from "./taxes.js";
+export { TicketbaiResource } from "./ticketbai.js";
 export { TimeBalancesResource } from "./timeBalances.js";
 export { TimeCorrectionsResource } from "./timeCorrections.js";
 export { TimeEntriesResource } from "./timeEntries.js";
@@ -204,6 +208,7 @@ export interface ResourceNamespaces {
   holidays: HolidaysResource;
   integrations: IntegrationsResource;
   invoices: InvoicesResource;
+  lroe: LroeResource;
   managedAccounts: ManagedAccountsResource;
   monthlyTimeRecordCloses: MonthlyTimeRecordClosesResource;
   notifications: NotificationsResource;
@@ -246,6 +251,7 @@ export interface ResourceNamespaces {
   taxCatalog: TaxCatalogResource;
   taxReports: TaxReportsResource;
   taxes: TaxesResource;
+  ticketbai: TicketbaiResource;
   timeBalances: TimeBalancesResource;
   timeCorrections: TimeCorrectionsResource;
   timeEntries: TimeEntriesResource;
@@ -293,6 +299,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     holidays: new HolidaysResource(client),
     integrations: new IntegrationsResource(client),
     invoices: new InvoicesResource(client),
+    lroe: new LroeResource(client),
     managedAccounts: new ManagedAccountsResource(client),
     monthlyTimeRecordCloses: new MonthlyTimeRecordClosesResource(client),
     notifications: new NotificationsResource(client),
@@ -335,6 +342,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     taxCatalog: new TaxCatalogResource(client),
     taxReports: new TaxReportsResource(client),
     taxes: new TaxesResource(client),
+    ticketbai: new TicketbaiResource(client),
     timeBalances: new TimeBalancesResource(client),
     timeCorrections: new TimeCorrectionsResource(client),
     timeEntries: new TimeEntriesResource(client),

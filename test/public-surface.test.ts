@@ -255,10 +255,11 @@ describe("superficie pública del SDK contra el contrato fijado", () => {
   it("declara la misma cifra de operaciones que el contrato final fijado", () => {
     // Guard on the fixture itself: if the pinned copy is not the final
     // contract, every other assertion in this file is measuring the wrong
-    // document. 969 operations over 774 paths (the omnichannel ERP contract,
-    // sha256 a98bde4c…0ee4, canonical digest 48bc6bee…ed6c37 in docs/SPEC_SYNC.md).
-    expect(OPERATIONS).toHaveLength(969);
-    expect(Object.keys(SPEC.paths)).toHaveLength(774);
+    // document. 1028 operations over 823 paths (the contract of DEV-84, TicketBAI
+    // and the LROE, sha256 4e9fe527…f236, canonical digest 98419599…01e8 in
+    // docs/SPEC_SYNC.md).
+    expect(OPERATIONS).toHaveLength(1028);
+    expect(Object.keys(SPEC.paths)).toHaveLength(823);
   });
 
   it("no publica ningún método sin operación detrás (superficie inventada)", () => {
@@ -289,7 +290,7 @@ describe("superficie pública del SDK contra el contrato fijado", () => {
     const published = [...publicMethodPaths()].sort();
     const declared = [...new Set(OPERATIONS.map((op) => op.methodPath))].sort();
     expect(published).toEqual(declared);
-    expect(published).toHaveLength(969);
+    expect(published).toHaveLength(1028);
   });
 
   it("cada familia del contrato tiene su fichero de recurso instanciado", () => {
@@ -297,7 +298,7 @@ describe("superficie pública del SDK contra el contrato fijado", () => {
     const registry = resourceTree();
     const missing = [...tops].filter((top) => !(registry[top] instanceof BaseResource)).sort();
     expect(missing, `Familias del contrato sin recurso: ${missing.join(", ")}`).toEqual([]);
-    expect(tops.size).toBe(85); // 76 del contrato del 2026-10-20 + 9 nuevos (plantillas de documento en cuatro espacios, packs, promociones, activos fijos, registros de IVA y plazas de NIF adicionales; medido 2026-12-02)
+    expect(tops.size).toBe(87); // 76 del contrato del 2026-10-20 + 9 nuevos (plantillas de documento en cuatro espacios, packs, promociones, activos fijos, registros de IVA y plazas de NIF adicionales; medido 2026-12-02) + `ticketbai` y `lroe` (DEV-84; medido 2026-12-08)
   });
 });
 
@@ -389,11 +390,12 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
 
   it("toda operación ERP marcada como irreversible declara la cabecera, y ninguna lectura", () => {
     // `x-irreversible` del contrato final (medido 2026-12-02 sobre las 212
-    // operaciones ERP). 47 son irreversibles — 40 POST y 7 DELETE — y las 47
-    // declaran `Idempotency-Key`.
+    // operaciones ERP; 2026-12-08, con `salesOrders.publicLinkRegenerate`, que
+    // entra por la etiqueta «Sales Orders», 213). 48 son irreversibles — 41 POST y
+    // 7 DELETE — y las 48 declaran `Idempotency-Key`.
     const irreversible = ERP_OPERATIONS.filter((op) => op.irreversible);
-    expect(irreversible).toHaveLength(47);
-    expect(irreversible.filter((op) => op.method === "POST")).toHaveLength(40);
+    expect(irreversible).toHaveLength(48);
+    expect(irreversible.filter((op) => op.method === "POST")).toHaveLength(41);
     expect(irreversible.filter((op) => op.method === "DELETE")).toHaveLength(7);
     expect(
       irreversible.filter((op) => !op.declaresIdempotencyKey).map((op) => op.operationId),
@@ -403,7 +405,7 @@ describe("clave de idempotencia automática en las operaciones del ERP", () => {
     expect(irreversible.filter((op) => op.method === "GET")).toHaveLength(0);
     // Ninguna operación de sólo lectura del ERP la declara.
     expect(ERP_OPERATIONS.filter((op) => op.method === "GET" && op.declaresIdempotencyKey)).toHaveLength(0);
-    expect(keyedPosts).toHaveLength(47); // 40 irreversibles + 7 POST reintentables
+    expect(keyedPosts).toHaveLength(48); // 41 irreversibles + 7 POST reintentables
   });
 
   it("toda escritura POST del ERP que declara la cabecera la recibe automáticamente", async () => {
@@ -629,7 +631,7 @@ describe("paginación por cursor de los listados del ERP", () => {
 // ---------------------------------------------------------------------------
 
 describe("cableado de los espacios de nombres en el cliente público", () => {
-  it("`Factuarea` cablea los 85 espacios de nombres que `createResources()` construye", () => {
+  it("`Factuarea` cablea los 87 espacios de nombres que `createResources()` construye", () => {
     // HUECO CERRADO por §6 (task 6.27, 2026-09-18). `src/client.ts` enumeraba
     // sus campos a mano y se había quedado en 17 de 62 —45 inalcanzables,
     // entre ellos los TRECE del ERP: el comerciante no podía escribir
@@ -642,8 +644,8 @@ describe("cableado de los espacios de nombres en el cliente público", () => {
     const all = Object.keys(resourceTree());
     const unreachable = all.filter((name) => !wired.some(([field]) => field === name)).sort();
 
-    expect(all).toHaveLength(85);
-    expect(wired).toHaveLength(85);
+    expect(all).toHaveLength(87);
+    expect(wired).toHaveLength(87);
     expect(unreachable, `Espacios de nombres inalcanzables: ${unreachable.join(", ")}`).toEqual([]);
 
     const client = testClient() as unknown as Record<string, unknown>;
@@ -665,5 +667,75 @@ describe("cableado de los espacios de nombres en el cliente público", () => {
       ].filter((name) => client[name] instanceof BaseResource),
       `Los TRECE recursos del ERP tienen que ser alcanzables desde \`new Factuarea(...)\`.`,
     ).toHaveLength(13);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TicketBAI y LROE (DEV-84): la clave de idempotencia obligatoria
+// ---------------------------------------------------------------------------
+
+describe("clave de idempotencia obligatoria en TicketBAI y el LROE", () => {
+  type Header = { name: string; in: string; required?: boolean; $ref?: string };
+  type FamilyOp = Omit<Operation, "parameters"> & { parameters?: Header[] };
+
+  /** Operations of `ticketbai` and `lroe` (and `invoices.ticketbaiGet`) whose spec REQUIRES the header. */
+  const required = ((): string[] => {
+    const out: string[] = [];
+    for (const item of Object.values(SPEC.paths)) {
+      for (const [method, op] of Object.entries(item)) {
+        if (!(HTTP_METHODS as readonly string[]).includes(method)) continue;
+        const family = (op as FamilyOp)["x-speakeasy-group"]?.split(".")[0];
+        if (family !== "ticketbai" && family !== "lroe") continue;
+        const header = ((op as FamilyOp).parameters ?? []).find((p) => p.in === "header" && p.name === "Idempotency-Key");
+        if (header?.required === true) out.push(op.operationId.replace("public-api.v1.", ""));
+      }
+    }
+    return out.sort();
+  })();
+
+  it("el contrato la exige en las 13 escrituras irreversibles o con efecto externo, `entries.exclude` y `cashReceiptsProposals.accept` incluidas", () => {
+    expect(required).toEqual([
+      "lroe.cash_receipts_proposals.accept",
+      "lroe.entries.annul",
+      "lroe.entries.delete",
+      "lroe.entries.exclude",
+      "lroe.reconciliations.create",
+      "lroe.submissions.retry",
+      "lroe.submissions.send",
+      "ticketbai.authorization.register",
+      "ticketbai.authorization.revoke",
+      "ticketbai.records.corrections.create",
+      "ticketbai.records.retry",
+      "ticketbai.records.retry_blocked",
+      "ticketbai.settings.update",
+    ]);
+  });
+
+  it("cada una de ellas la envía sola, y una clave manual la sustituye", async () => {
+    const missing: string[] = [];
+    for (const id of required) {
+      const op = OPERATIONS.find((candidate) => candidate.operationId === `public-api.v1.${id}`)!;
+      const seen: Array<string | null> = [];
+      server.use(
+        http.all(`${BASE_URL}${concretePath(op)}`, ({ request }) => {
+          seen.push(request.headers.get("idempotency-key"));
+          return HttpResponse.json({ object: "ok" });
+        }),
+      );
+      // The wrapper takes `(…path, body | params | formData, config)`: a multipart call takes the whole
+      // FormData, the rest of the family takes an optional body or query before the request options.
+      const spec = SPEC.paths[op.path]![op.method.toLowerCase()] as FamilyOp;
+      const multipart = spec.requestBody?.content?.["multipart/form-data"] !== undefined;
+      const slot: unknown[] = multipart ? [new FormData()] : [];
+      const hasQuery = (spec.parameters ?? []).some((p) => p.in === "query");
+      const hasSlot = multipart || spec.requestBody !== undefined || (op.method === "DELETE" && hasQuery);
+      await invoke(op, slot);
+      await invoke(op, hasSlot ? [...(multipart ? slot : [undefined]), { idempotencyKey: "idem_manual" }] : [{ idempotencyKey: "idem_manual" }]);
+      if (seen.length !== 2 || typeof seen[0] !== "string" || seen[0] === "idem_manual" || seen[1] !== "idem_manual") {
+        missing.push(`${id}: ${JSON.stringify(seen)}`);
+      }
+      server.resetHandlers();
+    }
+    expect(missing, `Escrituras con clave obligatoria que no la envían sola o ignoran la manual:\n  ${missing.join("\n  ")}`).toEqual([]);
   });
 });

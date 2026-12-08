@@ -288,6 +288,35 @@ export type AbsenceType = {
 };
 
 /**
+ * AcceptCashReceiptsProposalV1Request
+ *
+ * Accept lines of the yearly proposal of cash receipts. Send the `fiscal_year` you previewed and from 1 to 1,000 `lines`, each with its `counterparty_key`, its `action` and the `total` you saw.
+ */
+export type AcceptCashReceiptsProposalV1Request = {
+    /**
+     * Fiscal year of the proposal you are accepting (four digits). It must be the one you previewed.
+     */
+    fiscal_year: number;
+    /**
+     * The lines of the proposal you accept, from 1 to 1,000. Each one names the counterparty, the action and the total you saw.
+     */
+    lines: Array<{
+        /**
+         * Key of the counterparty, copied from the line of the proposal.
+         */
+        counterparty_key: string;
+        /**
+         * What accepting the line does: `register` (create the entry), `modify` (change the total of the one it has) or `annul` (annul or exclude it).
+         */
+        action: 'register' | 'modify' | 'annul';
+        /**
+         * Total of the line as you saw it, a decimal string with two decimals (`6500.00`). If the proposal changed meanwhile the request is rejected with 422 `cash_receipts_proposal_outdated`.
+         */
+        total: string;
+    }>;
+};
+
+/**
  * AcceptNifTransferV1Request
  *
  * Body of the tax ID transfer acceptance. It carries the plaintext `secret` exactly as the issuance response returned it, and nothing else. There is NO `company_id` here and it is not an omission: the tax ID is named by the TRANSFER, not by whoever presents it, so accepting one would allow aiming a transfer at a tax ID it does not cover — the request rejects it explicitly instead of ignoring it in silence. The secret travels from the body to the command and dies there: it is never logged, never recorded in any audit metadata, and never returned in the response, not even in the one that spends it.
@@ -2656,6 +2685,11 @@ export type AttachPurchaseInvoiceFileRequest = {
 };
 
 /**
+ * AuthorizationKind
+ */
+export type AuthorizationKind = 'gipuzkoa_social_collaboration' | 'bizkaia_lroe_representation';
+
+/**
  * AutomationActionInput
  *
  * One action of an automation rule: what to run when an event matches the condition tree.
@@ -4577,6 +4611,10 @@ export type BusinessContact = {
         occurred_at: string;
         related_resource_uuid: string;
     } | null;
+    /**
+     * Logo of the contact, found on its own website or business email domain, or uploaded. `null` when it has never been looked for.
+     */
+    logo: ContactLogo | null;
     is_archived: boolean;
     archived_at: string | null;
     created_at: string;
@@ -4853,6 +4891,10 @@ export type CanAnnulInvoice = {
      * Indicates whether the cancellation will generate a cancellation record in VeriFactu.
      */
     will_create_verifactu: boolean;
+    /**
+     * Indicates whether the cancellation will generate a TicketBAI cancellation file.
+     */
+    will_create_ticketbai_annulment: boolean;
     /**
      * Additional informational messages about the cancellation (non-blocking warnings). Empty `[]` when there are none.
      */
@@ -5448,6 +5490,10 @@ export type Company = {
      * AEAT territorial zone of the company (`peninsula`, `canarias`, `ceuta`, `melilla`), or `null`.
      */
     country_aeat_zone: 'peninsula' | 'canarias' | 'ceuta' | 'melilla' | null;
+    /**
+     * Competent tax authority of the company once confirmed, or `null` while it has not been confirmed. It is never the one suggested by the postal code. Set it when registering the tax ID or when updating it; `navarra` is reserved and rejected with 422, and while TicketBAI is active a change is rejected with 422 `tax_authority_locked_by_ticketbai`.
+     */
+    tax_authority: 'aeat' | 'araba' | 'bizkaia' | 'gipuzkoa' | 'navarra' | null;
     /**
      * Country of the fiscal domicile as recorded in the company profile (free text, up to 100 characters), or `null` when it was not set.
      */
@@ -6241,6 +6287,39 @@ export type ConsolidatedWorkforce = {
 };
 
 /**
+ * ContactLogo
+ *
+ * Logo of a contact. It is looked for on the contact's own website or business email domain (never on social networks or third-party logo services), or uploaded. What the user uploads or removes is never overwritten by a later search.
+ */
+export type ContactLogo = {
+    object: 'contact_logo';
+    /**
+     * `pending`: being looked for (it takes seconds). `auto`: found on its website or email domain. `suggested`: found on an email domain that does not look like its name (it may belong to its accountant), shown only once accepted. `not_found`: no usable logo, see `absence_reason`. `manual`: uploaded. `removed`: removed, it is not looked for again unless its website or email changes. `dismissed`: suggestion rejected.
+     */
+    status: 'pending' | 'auto' | 'suggested' | 'not_found' | 'manual' | 'removed' | 'dismissed';
+    /**
+     * Square WebP image with the whole logo centred (a wide logo is never cropped). With `auto` and `manual` it is the current logo; with `suggested` and `dismissed`, the proposed image, not applied. `null` otherwise.
+     */
+    url: string | null;
+    /**
+     * Domain where the logo was looked for, or `null` when there was none.
+     */
+    domain: string | null;
+    /**
+     * `light`: transparent or white logo, shown with some padding on white. `filled`: logo with its own background, fills its slot. `null` without an image.
+     */
+    background: 'light' | 'filled' | null;
+    /**
+     * Why there is no logo when `status` is `not_found`: no website or business email (`no_domain`), no logo on its website that can be shown, such as an icon or the logo in its header (`no_usable_image`) or the website could not be reached (`unreachable`).
+     */
+    absence_reason: 'no_domain' | 'no_usable_image' | 'unreachable' | null;
+    /**
+     * When it was last looked for.
+     */
+    checked_at: string | null;
+};
+
+/**
  * ContractedSeats
  *
  * Contracted seats of the paying account for one product (employees or additional tax IDs): how many it pays for, how many are occupied, how many are free and the reduction that is pending, if any. A seat is bought when the account has no free seat for a new employee or tax ID, and a reduction takes effect at the renewal without refund.
@@ -6775,7 +6854,7 @@ export type CreateAccountWebhookV1Request = {
     /**
      * Event types to subscribe to, at least one: the company events of the public catalog and the `account.*` events (`AccountEventType`). Duplicates are collapsed.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
     /**
      * Whose tax IDs the endpoint hears about: `own` (the tax IDs of your account), `managed` (the accounts your account manages) or `all`. Defaults to `all`.
      */
@@ -6803,7 +6882,7 @@ export type CreateApiKeyV1Request = {
     /**
      * List of scopes from the closed v1 catalog (at least one).
      */
-    scopes: Array<'pdf_templates:read' | 'pdf_templates:write' | 'contacts:read' | 'contacts:write' | 'contacts:delete' | 'products:read' | 'products:write' | 'products:delete' | 'packs:read' | 'packs:write' | 'packs:delete' | 'promotions:read' | 'promotions:write' | 'promotions:delete' | 'price_lists:read' | 'price_lists:write' | 'invoices:read' | 'invoices:write' | 'invoices:delete' | 'invoices:send' | 'invoices:void' | 'quotes:read' | 'quotes:write' | 'quotes:delete' | 'quotes:send' | 'quotes:transition' | 'proformas:read' | 'proformas:write' | 'proformas:delete' | 'proformas:send' | 'proformas:transition' | 'delivery_notes:read' | 'delivery_notes:write' | 'delivery_notes:delete' | 'delivery_notes:transition' | 'delivery_notes:gdpr_forget' | 'transport_documents:read' | 'transport_documents:write' | 'transport_documents:delete' | 'transport_documents:transition' | 'purchase_invoices:read' | 'purchase_invoices:write' | 'purchase_invoices:delete' | 'purchase_invoices:transition' | 'recurring_invoices:read' | 'recurring_invoices:write' | 'recurring_invoices:delete' | 'recurring_invoices:transition' | 'taxes:read' | 'taxes:write' | 'taxes:delete' | 'series:read' | 'series:write' | 'pdfs:read' | 'webhooks:read' | 'webhooks:write' | 'webhooks:delete' | 'events:read' | 'verifactu:read' | 'verifactu:write' | 'facturae:read' | 'facturae:write' | 'tax_reports:read' | 'tax_reports:write' | 'account:read' | 'account:write' | 'account:owner' | 'companies:read' | 'companies:write' | 'companies:delete' | 'api_keys:read' | 'api_keys:write' | 'api_keys:delete' | 'stripe_autoinvoicing:read' | 'stripe_autoinvoicing:write' | 'payouts:read' | 'woocommerce_store:read' | 'woocommerce_store:write' | 'shopify_store:read' | 'shopify_store:write' | 'stores:read' | 'stores:write' | 'employees:read' | 'employees:write' | 'employees:delete' | 'time_entries:read' | 'time_entries:write' | 'absences:read' | 'absences:write' | 'absences:transition' | 'work_schedules:read' | 'work_schedules:write' | 'presence:read' | 'holidays:read' | 'payroll_exports:read' | 'payroll_exports:write' | 'developers:read' | 'emails:read' | 'integration_events:read' | 'integration_events:write' | 'automations:read' | 'automations:write' | 'automations:delete' | 'automation_runs:read' | 'sales_orders:read' | 'sales_orders:write' | 'sales_orders:delete' | 'sales_orders:transition' | 'sales_orders:send' | 'purchase_orders:read' | 'purchase_orders:write' | 'purchase_orders:delete' | 'purchase_orders:transition' | 'purchase_orders:send' | 'goods_receipts:read' | 'goods_receipts:write' | 'goods_receipts:transition' | 'warehouses:read' | 'warehouses:write' | 'warehouses:delete' | 'stock_reservations:read' | 'stock_reservations:write' | 'stock_transfers:read' | 'stock_transfers:write' | 'stock_transfers:transition' | 'carriers:read' | 'carriers:write' | 'carriers:delete' | 'returns:read' | 'returns:write' | 'returns:transition' | 'fulfilment:read' | 'fulfilment:write' | 'fulfilment:transition' | 'storefront_keys:read' | 'storefront_keys:write' | 'storefront_keys:delete' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'nif_transfers:read' | 'nif_transfers:write' | 'accounts:read' | 'accounts:write' | 'projects:read' | 'projects:write' | 'projects:delete' | 'tasks:read' | 'tasks:write' | 'tasks:delete' | 'users:read' | 'notifications:read' | 'notifications:write' | '*'>;
+    scopes: Array<'pdf_templates:read' | 'pdf_templates:write' | 'contacts:read' | 'contacts:write' | 'contacts:delete' | 'products:read' | 'products:write' | 'products:delete' | 'packs:read' | 'packs:write' | 'packs:delete' | 'promotions:read' | 'promotions:write' | 'promotions:delete' | 'price_lists:read' | 'price_lists:write' | 'invoices:read' | 'invoices:write' | 'invoices:delete' | 'invoices:send' | 'invoices:void' | 'quotes:read' | 'quotes:write' | 'quotes:delete' | 'quotes:send' | 'quotes:transition' | 'proformas:read' | 'proformas:write' | 'proformas:delete' | 'proformas:send' | 'proformas:transition' | 'delivery_notes:read' | 'delivery_notes:write' | 'delivery_notes:delete' | 'delivery_notes:transition' | 'delivery_notes:gdpr_forget' | 'transport_documents:read' | 'transport_documents:write' | 'transport_documents:delete' | 'transport_documents:transition' | 'purchase_invoices:read' | 'purchase_invoices:write' | 'purchase_invoices:delete' | 'purchase_invoices:transition' | 'recurring_invoices:read' | 'recurring_invoices:write' | 'recurring_invoices:delete' | 'recurring_invoices:transition' | 'taxes:read' | 'taxes:write' | 'taxes:delete' | 'series:read' | 'series:write' | 'pdfs:read' | 'webhooks:read' | 'webhooks:write' | 'webhooks:delete' | 'events:read' | 'verifactu:read' | 'verifactu:write' | 'ticketbai:read' | 'ticketbai:write' | 'facturae:read' | 'facturae:write' | 'tax_reports:read' | 'tax_reports:write' | 'account:read' | 'account:write' | 'account:owner' | 'companies:read' | 'companies:write' | 'companies:delete' | 'api_keys:read' | 'api_keys:write' | 'api_keys:delete' | 'stripe_autoinvoicing:read' | 'stripe_autoinvoicing:write' | 'payouts:read' | 'woocommerce_store:read' | 'woocommerce_store:write' | 'shopify_store:read' | 'shopify_store:write' | 'stores:read' | 'stores:write' | 'employees:read' | 'employees:write' | 'employees:delete' | 'time_entries:read' | 'time_entries:write' | 'absences:read' | 'absences:write' | 'absences:transition' | 'work_schedules:read' | 'work_schedules:write' | 'presence:read' | 'holidays:read' | 'payroll_exports:read' | 'payroll_exports:write' | 'developers:read' | 'emails:read' | 'integration_events:read' | 'integration_events:write' | 'automations:read' | 'automations:write' | 'automations:delete' | 'automation_runs:read' | 'sales_orders:read' | 'sales_orders:write' | 'sales_orders:delete' | 'sales_orders:transition' | 'sales_orders:send' | 'purchase_orders:read' | 'purchase_orders:write' | 'purchase_orders:delete' | 'purchase_orders:transition' | 'purchase_orders:send' | 'goods_receipts:read' | 'goods_receipts:write' | 'goods_receipts:transition' | 'warehouses:read' | 'warehouses:write' | 'warehouses:delete' | 'stock_reservations:read' | 'stock_reservations:write' | 'stock_transfers:read' | 'stock_transfers:write' | 'stock_transfers:transition' | 'carriers:read' | 'carriers:write' | 'carriers:delete' | 'returns:read' | 'returns:write' | 'returns:transition' | 'fulfilment:read' | 'fulfilment:write' | 'fulfilment:transition' | 'storefront_keys:read' | 'storefront_keys:write' | 'storefront_keys:delete' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'nif_transfers:read' | 'nif_transfers:write' | 'accounts:read' | 'accounts:write' | 'projects:read' | 'projects:write' | 'projects:delete' | 'tasks:read' | 'tasks:write' | 'tasks:delete' | 'users:read' | 'notifications:read' | 'notifications:write' | '*'>;
     /**
      * Future ISO 8601 date after which the key stops authenticating.
      */
@@ -7089,7 +7168,7 @@ export type CreateCarrierRequest = {
 /**
  * CreateCompanyV1Request
  *
- * Register a tax ID (NIF) in your account. `name` and `tax_id` are required; the rest of the profile (business name, fiscal address, contact details) is optional. `tax_id` is validated as a Spanish tax ID (NIF/CIF/NIE) and must be unique within your account; `country_aeat_zone` is derived from the postal code. The new company joins your account and is adopted into the scope of the calling key, so you can operate on it right away. A tax ID already registered in another account is rejected: the account that holds it has to hand it over to yours with a tax ID transfer instead.
+ * Register a tax ID (NIF) in your account. `name` and `tax_id` are required; the rest of the profile (business name, fiscal address, contact details) is optional. `tax_id` is validated as a Spanish tax ID (NIF/CIF/NIE) and must be unique within your account; `country_aeat_zone` is derived from the postal code, while the competent tax authority is NOT: send `tax_authority` (`aeat`, `araba`, `bizkaia` or `gipuzkoa`) to confirm it, or omit it to leave it unconfirmed. The new company joins your account and is adopted into the scope of the calling key, so you can operate on it right away. A tax ID already registered in another account is rejected: the account that holds it has to hand it over to yours with a tax ID transfer instead.
  */
 export type CreateCompanyV1Request = {
     /**
@@ -7132,6 +7211,10 @@ export type CreateCompanyV1Request = {
      * Contact phone number.
      */
     phone?: string | null;
+    /**
+     * Competent tax authority of the company: `aeat`, `araba`, `bizkaia` or `gipuzkoa` (`navarra` is reserved and returns 422). It is confirmed with the registration; omitted, it stays unconfirmed. It is never derived from the postal code, which only suggests one.
+     */
+    tax_authority?: 'aeat' | 'araba' | 'bizkaia' | 'gipuzkoa' | 'navarra' | null;
 };
 
 /**
@@ -7695,7 +7778,7 @@ export type CreateInvoiceRequest = {
 /**
  * CreateNifTransferV1Request
  *
- * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. Nothing else is accepted — the issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
+ * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. `reduce_seats_on_accept` and `accept_offer_package_loss` are OPTIONAL and decide what happens to the seats the tax ID frees in your account once the transfer is accepted: by default your account reduces them at its next renewal and stops paying them, and `reduce_seats_on_accept: false` keeps them (and keeps paying them). If the reduction would end an offer package with minimums, the issuance is rejected with 422 `offer_package_loss_unconfirmed` until you confirm the loss with `accept_offer_package_loss: true` or keep the seats; nothing is created in that case. The issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
  */
 export type CreateNifTransferV1Request = {
     /**
@@ -7710,6 +7793,14 @@ export type CreateNifTransferV1Request = {
      * Public identifier (UUID v7) of the ONLY account that will be able to accept this transfer. Optional: without it, whoever holds the secret can accept it.
      */
     recipient_account_id?: string | null;
+    /**
+     * Whether your account reduces, at its next renewal, the contracted seats (additional tax IDs and employee seats) that the transfer frees once it is accepted. Optional and nullable: `true` when omitted or `null`. With `false` your account keeps those seats and keeps paying them. The reduction never goes below the seats still in use, composes with the reduction already pending, and is applied when the transfer is accepted, never when it is issued.
+     */
+    reduce_seats_on_accept?: boolean | null;
+    /**
+     * Confirms losing the applied offer package with minimums that the reduction breaks (default `false`). Optional and nullable. Without it, an issuance whose reduction would end the package is rejected with 422 `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`, `details` with the package and its lines) and no transfer is created. It is ignored when `reduce_seats_on_accept` is `false`.
+     */
+    accept_offer_package_loss?: boolean | null;
 };
 
 /**
@@ -7993,6 +8084,10 @@ export type CreateProductRequest = {
      * Third-party integration key from your ERP/CRM (orthogonal to `sku`). Free-form, up to 100 characters.
      */
     external_id?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters; surrounding spaces are trimmed and an empty value means none. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     catalog_availability_mode?: 'open' | 'closed';
     option_groups?: Array<{
         /**
@@ -8061,6 +8156,9 @@ export type CreateProductVariantRequest = {
      */
     cost_override?: number | null;
     manage_stock: boolean;
+    /**
+     * Stock of the variant, in the product base unit (up to 4 decimals). With `manage_stock: true` it is its initial stock: the variant is created with zero and this quantity enters the stock ledger as a goods-in movement in the default warehouse, like any manual adjustment, so it shows up in the stock movements of the product. With `manage_stock: false` it must be `0`. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
+     */
     stock: number;
     low_stock_threshold?: number | null;
     /**
@@ -8786,6 +8884,39 @@ export type CreateRecurringInvoiceRequest = {
         sold_on?: string | null;
         channel?: 'documents' | 'web' | null;
     }>;
+};
+
+/**
+ * CreateRequirementRemissionV1Request
+ *
+ * Send to the AEAT, in response to a requirement, the signed NO VERI*FACTU records you select. `reference` (the reference of the requirement: letters and digits only, 1 to 18 characters) and `final` are required, plus exactly one of `period` (`from` and `to`) or `record_ids` (1 to 1,000 ids). The operation is asynchronous and irreversible and requires an `Idempotency-Key`.
+ */
+export type CreateRequirementRemissionV1Request = {
+    /**
+     * Reference of the requirement (`RefRequerimiento`) that the AEAT gave you, sent in the header of every envelope. Only ASCII letters and digits are accepted, from 1 to 18 characters (`^[A-Za-z0-9]{1,18}$`), with no inner spaces, hyphens, slashes, dots or accented letters, because the AEAT rejects any other character; spaces at either end are trimmed. A value that breaks this format is rejected with 422: `error.code` `invalid_param_value`, `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`. A reference already closed by a `final` remission is rejected with 409.
+     */
+    reference: string;
+    /**
+     * Whether this remission answers the requirement completely. With `true`, the last envelope carries `FinRequerimiento=S` and, once the AEAT accepts it, the `reference` is closed and takes no further remission. With `false`, no envelope carries the mark.
+     */
+    final: boolean;
+    /**
+     * Select every signed NO VERI*FACTU record issued in a period. Send it or `record_ids`, never both.
+     */
+    period?: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive), by issue date.
+         */
+        from?: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `period.from`.
+         */
+        to?: string;
+    };
+    /**
+     * Public identifiers (UUID v7) of the records to send, from 1 to 1,000 and without repeats. Each must be a VeriFactu billing record of your company generated in NO VERI*FACTU with its signed XML stored; they are sent in chain order. Send it or `period`, never both.
+     */
+    record_ids?: Array<string>;
 };
 
 /**
@@ -9680,6 +9811,176 @@ export type CreateTaxRequest = {
 };
 
 /**
+ * CreateTicketBaiCorrectionV1Request
+ *
+ * Correct a TicketBAI record. `kind` is `subsanacion`, `modificacion` or `subsanacion_anulacion` and must be the kind the record admits (`GET …/records/{record}/correctable-data` says which); `changes` carries the fields to change, with the keys and limits that endpoint returns. A cancellation file is corrected with `subsanacion_anulacion` and no `changes`. The correction is a new signed file: it cannot be withdrawn.
+ */
+export type CreateTicketBaiCorrectionV1Request = {
+    /**
+     * Kind of correction: `subsanacion`, `modificacion` or `subsanacion_anulacion`. It must be the kind the record admits; any other kind is rejected with 422 (`unknown_correction_kind` outside the catalog, `record_state_not_correctable` for another valid one).
+     */
+    kind: string;
+    /**
+     * The fields to change, as an object keyed by the keys `GET …/records/{record}/correctable-data` returns (`description`, `recipients`, `lines`, `rectification`…), each with the shape and limits of that field. Leave it out in `subsanacion_anulacion`, which sends no changes.
+     */
+    changes?: {
+        /**
+         * Kind of the invoice: `complete` or `simplified`.
+         */
+        invoice_kind?: 'complete' | 'simplified';
+        /**
+         * `true` when the invoice replaces a simplified one, `false` when it does not.
+         */
+        replaces_simplified?: boolean;
+        /**
+         * `true` when the invoice has several recipients, `false` when it has one or none.
+         */
+        multiple_recipients?: boolean;
+        /**
+         * Who issued the invoice: `N` (not issued by a third party), `T` (issued by a third party) or `D` (issued by the recipient).
+         */
+        issued_by?: 'N' | 'T' | 'D';
+        /**
+         * Corrections to the recipients of the file: a list of objects, each with its `index` (its position in the file, starting at 0) and only the subfields that change. Recipients cannot be added or removed. Up to 100 elements.
+         */
+        recipients?: Array<{
+            /**
+             * Position of the element in its list, starting at 0. It identifies the element, it is required and it cannot repeat in the list.
+             */
+            index: number;
+            /**
+             * Kind of identification document of a foreign recipient: `02`, `03`, `04`, `05` or `06`, those of the TicketBAI schema. Only a foreign recipient admits it.
+             */
+            id_type?: '02' | '03' | '04' | '05' | '06';
+            /**
+             * ISO 3166-1 alpha-2 country code of a foreign recipient, one of those the TicketBAI schema lists. Only a foreign recipient admits it.
+             */
+            country_code?: string;
+            /**
+             * Postal code of the recipient (up to 20 characters).
+             */
+            postal_code?: string;
+            /**
+             * Address of the recipient (up to 250 characters).
+             */
+            address?: string;
+        }>;
+        /**
+         * Corrections to the rectification data of a rectifying invoice, with only the subfields that change: the rest is kept. `base`, `vat` and `surcharge` only apply when the resulting type is `S`.
+         */
+        rectification?: {
+            /**
+             * Rectification code: `R1`, `R2`, `R3`, `R4` or `R5`.
+             */
+            code?: 'R1' | 'R2' | 'R3' | 'R4' | 'R5';
+            /**
+             * Kind of rectification: `S` (by substitution) or `I` (by differences).
+             */
+            type?: 'S' | 'I';
+            /**
+             * Rectified taxable base, as a decimal string with up to 2 decimals.
+             */
+            base?: string;
+            /**
+             * Rectified VAT quota, as a decimal string with up to 2 decimals.
+             */
+            vat?: string;
+            /**
+             * Rectified equivalence surcharge quota, as a decimal string with up to 2 decimals.
+             */
+            surcharge?: string;
+        };
+        /**
+         * The complete new list of the invoices that this one rectifies or replaces: it replaces the current list. From 1 to 100 elements.
+         */
+        rectified_invoices?: Array<{
+            /**
+             * Series of the rectified invoice (up to 20 characters).
+             */
+            series?: string;
+            /**
+             * Number of the rectified invoice (1 to 20 characters).
+             */
+            number: string;
+            /**
+             * Issue date of the rectified invoice, in the `dd-mm-yyyy` format.
+             */
+            issue_date: string;
+        }>;
+        /**
+         * Description of the invoice (1 to 250 characters).
+         */
+        description?: string;
+        /**
+         * The complete new list of VAT regime keys of the invoice: it replaces the current list. From 1 to 3 different keys.
+         */
+        regime_keys?: Array<'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '17' | '19' | '51' | '52' | '53' | '54'>;
+        /**
+         * Corrections to the detail lines of the file: a list of objects, each with its `index` and only the subfields that change. Lines cannot be added or removed.
+         */
+        lines?: Array<{
+            /**
+             * Position of the element in its list, starting at 0. It identifies the element, it is required and it cannot repeat in the list.
+             */
+            index: number;
+            /**
+             * Quantity of the line, as a decimal string with up to 8 decimals.
+             */
+            quantity?: string;
+            /**
+             * Unit amount of the line without VAT, as a decimal string with up to 8 decimals.
+             */
+            unit_amount?: string;
+            /**
+             * Discount of the line as an amount, as a decimal string with up to 8 decimals.
+             */
+            discount?: string;
+            /**
+             * Total of the line with VAT, as a decimal string with up to 8 decimals.
+             */
+            total?: string;
+        }>;
+        /**
+         * Corrections to the entries of the tax breakdown, in document order: a list of objects, each with its `index` and only the subfields that change. The base, the rate and the quota of an entry cannot be corrected: changing them requires a corrective invoice.
+         */
+        breakdown_details?: Array<{
+            /**
+             * Position of the element in its list, starting at 0. It identifies the element, it is required and it cannot repeat in the list.
+             */
+            index: number;
+            /**
+             * Exemption cause, from `E1` to `E6`. Only an exempt entry admits it.
+             */
+            exemption_cause?: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6';
+            /**
+             * Kind of non-exempt operation: `S1` (without reverse charge) or `S2` (with reverse charge). Only a non-exempt entry admits it.
+             */
+            not_exempt_type?: 'S1' | 'S2';
+            /**
+             * `true` when the operation is under the equivalence surcharge or the simplified regime; it applies to every VAT line of the entry. Only a non-exempt entry admits it.
+             */
+            equivalence_regime_mark?: boolean;
+            /**
+             * Cause of non-subjection: `OT`, `RL`, `VT` or `IE`. Only a not-subject entry admits it.
+             */
+            non_subject_cause?: 'OT' | 'RL' | 'VT' | 'IE';
+            /**
+             * Branch of the breakdown the entry belongs to: `goods` or `services`. Only a breakdown by kind of operation admits it.
+             */
+            operation_kind?: 'goods' | 'services';
+        }>;
+        /**
+         * Withholding borne by the invoice, as a decimal string with up to 2 decimals.
+         */
+        withholding?: string;
+        /**
+         * Taxable base at cost, as a decimal string with up to 2 decimals.
+         */
+        cost_base?: string;
+    } | null;
+};
+
+/**
  * CreateTransportDocumentRequest
  *
  * Create a transport control document (DeCA) in `draft`. Only `company_role` (`shipper` or `carrier`) is required: a draft admits incomplete data and the minimum data is enforced when issuing. Your own party is filled with your company data; the other one comes from `contact_id` or from the fields you send. `delivery_note_ids` and `stock_transfer_ids` (together 1 to 50 of your delivery notes and stock transfers, without repetition) pre-fill one shipment per delivery note or stock transfer; a stock transfer needs the `warehouses` module and the `warehouses:read` scope (403 `feature_not_available_in_plan` without the module, 422 on the field for a stock transfer that is not yours or does not exist). `shipments[].stock_transfer_id` states an explicit shipment from a stock transfer and excludes `shipments[].delivery_note_id` in the same shipment (422 on `shipments.N.stock_transfer_id`). Proposing only creates a draft and the response lists non-blocking `warnings`; a delivery note handed to one of your own-fleet carriers (`is_own_fleet`) does not propose that carrier and reports `own_fleet_source` on its shipment, because carriage with your own vehicles does not need a DeCA. Every reference is a UUID of your company (`*_id`); A shipment states its origin with `origin` (an address) or with `shipments[].origin_warehouse_id` (UUID of a Spanish, active, non-transit warehouse of your company; any other returns 422 on `shipments.N.origin_warehouse_id`). `shipments[].loading_place_id` is still not accepted (422). A shipment that omits both gets your default origin, which is your default warehouse when it is eligible and, without one, your registered address (role `shipper`) or the address of the shipper contact (role `carrier`); an explicit `origin: null` leaves the shipment without origin. `shipments[].id` is optional: an identifier already in use, in this or any other company, returns 422 on `shipments.N.id`. Every UUID is normalised to lower case before validating.
@@ -9857,7 +10158,7 @@ export type CreateWebhookEndpointRequest = {
      * HTTPS URL that receives the signed events (up to 2048 characters).
      */
     url: string;
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -12286,7 +12587,7 @@ export type Event = {
      */
     type: string;
     /**
-     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill. Distinct from `id`, which identifies the event itself.
+     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill, and `null` when the credential does not cover the read scope of the document that produced the event. Distinct from `id`, which identifies the event itself.
      */
     aggregate_id: string | null;
     /**
@@ -12305,7 +12606,10 @@ export type Event = {
      * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`, which reflects the key environment (live vs sandbox): a test delivery may be issued in either, so e.g. `livemode: true, test: true` is valid.
      */
     test: boolean;
-    data: EventData;
+    /**
+     * Event payload. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    data: EventData | null;
     /**
      * Unix timestamp (seconds) of when the event was created.
      */
@@ -12390,8 +12694,16 @@ export type EventData = ({
 } & EventDataInvoiceVerifactuSubmitted) | ({
     type: 'invoice.verifactu_failed';
 } & EventDataInvoiceVerifactuFailed) | ({
+    type: 'invoice.ticketbai_submitted';
+} & EventDataInvoiceTicketbaiSubmitted) | ({
+    type: 'invoice.ticketbai_failed';
+} & EventDataInvoiceTicketbaiFailed) | ({
     type: 'invoice.metadata_changed';
 } & EventDataInvoiceMetadataChanged) | ({
+    type: 'lroe.batch_processed';
+} & EventDataLroeBatchProcessed) | ({
+    type: 'lroe.entry_rejected';
+} & EventDataLroeEntryRejected) | ({
     type: 'quote.created';
 } & EventDataQuoteCreated) | ({
     type: 'quote.updated';
@@ -13516,6 +13828,31 @@ export type EventDataInvoiceSubstitutedByComplete = {
 };
 
 /**
+ * EventDataInvoiceTicketbaiFailed
+ *
+ * Payload (`data`) emitted with the `invoice.ticketbai_failed` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataInvoiceTicketbaiFailed = {
+    type: 'invoice.ticketbai_failed';
+    object: Invoice;
+    ticketbai_record_id: string | null;
+    error_code: string | null;
+    error_message: string | null;
+};
+
+/**
+ * EventDataInvoiceTicketbaiSubmitted
+ *
+ * Payload (`data`) emitted with the `invoice.ticketbai_submitted` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataInvoiceTicketbaiSubmitted = {
+    type: 'invoice.ticketbai_submitted';
+    object: Invoice;
+    ticketbai_record_id: string | null;
+    tbai_identifier: string | null;
+};
+
+/**
  * EventDataInvoiceUnsent
  *
  * Payload (`data`) emitted with the `invoice.unsent` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
@@ -13558,6 +13895,30 @@ export type EventDataInvoiceVerifactuSubmitted = {
     object: Invoice;
     verifactu_record_id: string | null;
     huella: string | null;
+};
+
+/**
+ * EventDataLroeBatchProcessed
+ *
+ * Payload (`data`) emitted with the `lroe.batch_processed` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataLroeBatchProcessed = {
+    type: 'lroe.batch_processed';
+    object: LroeSubmission;
+    model: '140' | '240';
+    chapter: string;
+    fiscal_year: number;
+};
+
+/**
+ * EventDataLroeEntryRejected
+ *
+ * Payload (`data`) emitted with the `lroe.entry_rejected` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataLroeEntryRejected = {
+    type: 'lroe.entry_rejected';
+    object: LroeEntry;
+    submission_id: string | null;
 };
 
 /**
@@ -15354,6 +15715,18 @@ export type EventPriceListItemDeletedObject = {
 };
 
 /**
+ * ExcludeLroeEntryV1Request
+ *
+ * Leave an LROE entry out of the book. `reason` (1 to 255 characters) is required.
+ */
+export type ExcludeLroeEntryV1Request = {
+    /**
+     * Why the entry is left out of the book (1 to 255 characters), kept with the entry.
+     */
+    reason: string;
+};
+
+/**
  * ExpenseCategory
  */
 export type ExpenseCategory = {
@@ -15635,6 +16008,30 @@ export type FindInvoiceByNumberRequest = {
      * Public identifier (UUID v7) of the series that issued the invoice; it tells apart two series that share a number.
      */
     series_id?: string | null;
+};
+
+/**
+ * FindLroeEntryBySourceV1Request
+ *
+ * Find the LROE entries of a source document. `source_type` and `source_id` are required; `chapter` and `fiscal_year` narrow the result.
+ */
+export type FindLroeEntryBySourceV1Request = {
+    /**
+     * Kind of source document: `ticketbai_record`, `invoice`, `purchase_invoice`, `fixed_asset`, `computed` or `manual`.
+     */
+    source_type: 'ticketbai_record' | 'invoice' | 'purchase_invoice' | 'fixed_asset' | 'computed' | 'manual';
+    /**
+     * Identifier (UUID v7) of the source document: its `id` in its own resource.
+     */
+    source_id: string;
+    /**
+     * Only the entries of this chapter (`2.1`, `5.1`…). Omit it for every chapter.
+     */
+    chapter?: string | null;
+    /**
+     * Only the entries of this fiscal year (four digits). Omit it for every year.
+     */
+    fiscal_year?: number | null;
 };
 
 /**
@@ -16463,6 +16860,30 @@ export type Holiday = {
 };
 
 /**
+ * IaeEpigraph
+ *
+ * An epigraph of the official IAE list of the LROE. It is catalog data identified by its `code`: it has neither `object` nor `id`.
+ */
+export type IaeEpigraph = {
+    /**
+     * Epigraph code.
+     */
+    code: string;
+    /**
+     * Official description of the epigraph, in Spanish.
+     */
+    description: string;
+    /**
+     * Whether it applies to natural persons.
+     */
+    for_natural_persons: boolean;
+    /**
+     * Whether it applies to attribution entities.
+     */
+    for_attribution_entities: boolean;
+};
+
+/**
  * ImportBusinessContactsV1Request
  */
 export type ImportBusinessContactsV1Request = {
@@ -16851,6 +17272,14 @@ export type Invoice = {
      * Status of the AEAT VeriFactu submission.
      */
     verifactu_status: string;
+    /**
+     * Fiscal system that records the invoice: `ticketbai` when it has a TicketBAI file (TicketBAI wins even if `verifactu_status` also applies), otherwise `verifactu` when it has a VeriFactu record, otherwise `null`. Always present; `verifactu_status` does not change.
+     */
+    fiscal_system: 'verifactu' | 'ticketbai' | null;
+    /**
+     * Status of the TicketBAI file of the invoice, the one of its LAST record (the cancellation file when there is one, otherwise the alta). `not_applicable` means the invoice has no TicketBAI file; `resubmitted_without_guarantor` is published as `corrected`. Filter the list with `ticketbai_status`.
+     */
+    ticketbai_status: 'not_applicable' | 'pending' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error' | 'blocked' | 'corrected';
     /**
      * Amount collected for this invoice along its rectification chain, derived from the payment ledger. Without corrective invoices it is the sum of the payments registered on the invoice. A corrective invoice that replaces the original also counts the payments registered on that original (`inherited_paid_amount`), and an original replaced by a corrective invoice publishes `0.00`.
      */
@@ -17965,6 +18394,26 @@ export type InvoiceTaskTimeV1Request = {
 };
 
 /**
+ * InvoiceTicketBai
+ *
+ * The TicketBAI files of an invoice. Returned by `GET /v1/companies/{company}/invoices/{invoice}/ticketbai`. An invoice of your company with no file is not an error: `data` is `null`.
+ */
+export type InvoiceTicketBai = {
+    /**
+     * The alta (the signed file of the invoice), or `null` when the invoice has none.
+     */
+    data: TicketBaiRecord | null;
+    /**
+     * The cancellation file of the invoice, or `null` when it has none.
+     */
+    annulment: TicketBaiRecord | null;
+    /**
+     * Whether TicketBAI is active for the company, so a client can tell «no file yet» from «TicketBAI is off».
+     */
+    ticketbai_enabled: boolean;
+};
+
+/**
  * InvoiceWithCheckoutBlocks
  *
  * The invoice returned by `POST /v1/companies/{company}/invoices` (an `Invoice` with every one of its keys) plus the three blocks a terminal needs, present ONLY when the request is a cashier checkout — `type: F2`, a `payment` block or `options.register_verifactu`. A request that is not a checkout returns the bare `Invoice`: the blocks are absent, not `null`. The same body is returned with `200` and the `Idempotent-Replayed: true` header when a late retry repeats the `external_id` of an invoice already issued.
@@ -18025,7 +18474,7 @@ export type InvoiceWithCheckoutBlocks = Invoice & {
         expires_at: string;
     } | null;
     /**
-     * Public link of the invoice (`/d/{id}`) from which the end customer downloads it — the same as `public_link.url`. `null` while the invoice is a draft or when its public link is disabled.
+     * Public link of the invoice (`/d/{secret}`) from which the end customer downloads it — the same as `public_link.url`. `{secret}` is an opaque 64-hexadecimal-character identifier, not the `id` of the invoice: whoever has the URL opens the document, so treat it as a credential. `null` while the link is not active (the invoice is a draft, the link was never activated, was revoked or has expired); sharing or sending the invoice activates it.
      */
     public_url?: string | null;
 };
@@ -18077,9 +18526,9 @@ export type IssuingReadiness = {
      */
     can_issue: boolean;
     /**
-     * Machine-readable reasons the NIF cannot issue, in no particular order. Empty when `can_issue` is `true`. `verifactu_certificate_missing` means VeriFactu is enabled for the NIF but it has no valid certificate (none, revoked or expired). New reasons may be added over time: treat an unknown one as a blocker you cannot fix through the API.
+     * Machine-readable reasons the NIF cannot issue, in no particular order. Empty when `can_issue` is `true`. `verifactu_certificate_missing` means VeriFactu is enabled for the NIF but it has no valid certificate (none, revoked or expired). `ticketbai_not_activated` means the confirmed tax authority of the NIF is a foral one (Araba, Bizkaia or Gipuzkoa) and TicketBAI is not active for it. `ticketbai_certificate_missing` means TicketBAI is active but there is no usable signing credential for its signing mode. `ticketbai_authorization_missing` means TicketBAI is active in third-party mode in a territory that requires a submission authorization (Gipuzkoa, Bizkaia) and none is in force. New reasons may be added over time: treat an unknown one as a blocker you cannot fix through the API.
      */
-    blockers: Array<'tax_id_missing' | 'tax_id_invalid_format' | 'census_not_identified' | 'census_revoked' | 'census_unavailable' | 'fiscal_profile_incomplete' | 'no_default_series' | 'company_not_operable' | 'module_unavailable' | 'verifactu_certificate_missing'>;
+    blockers: Array<'tax_id_missing' | 'tax_id_invalid_format' | 'census_not_identified' | 'census_revoked' | 'census_unavailable' | 'fiscal_profile_incomplete' | 'no_default_series' | 'company_not_operable' | 'module_unavailable' | 'verifactu_certificate_missing' | 'ticketbai_not_activated' | 'ticketbai_certificate_missing' | 'ticketbai_authorization_missing'>;
     /**
      * State of the AEAT census check for this NIF.
      */
@@ -18233,6 +18682,6335 @@ export type LogTaskTimeV1Request = {
      * Whether the time is billable (default `true`).
      */
     billable?: boolean;
+};
+
+/**
+ * LroeAcceptedOperation
+ *
+ * The answer (202) to sending entries, retrying a submission or reconciling a chapter: the request was accepted and a single job was queued, so the operation has not run yet. Its result arrives in the state of the submissions and entries, in the events `lroe.*` and in your webhooks.
+ */
+export type LroeAcceptedOperation = {
+    /**
+     * Which operation was accepted: `lroe_send_request`, `lroe_submission_retry` or `lroe_reconciliation`.
+     */
+    object: 'lroe_send_request' | 'lroe_submission_retry' | 'lroe_reconciliation';
+    /**
+     * Always `accepted`.
+     */
+    status: 'accepted';
+    /**
+     * UUID v7 of the submission being retried; `null` in the other two operations.
+     */
+    id: string | null;
+    /**
+     * Chapter the request was limited to (`2.1`, `6`), or `null`.
+     */
+    chapter: string | null;
+    /**
+     * Fiscal year the request was limited to, or `null`.
+     */
+    fiscal_year: number | null;
+};
+
+/**
+ * LroeCashReceiptsProposal
+ *
+ * The yearly proposal of amounts received in cash (240·6.1 and 140·7.4): the counterparties whose cash receipts reach the threshold, what accepting each line would do to your book, and the cash receipts nobody can be attributed to. It is not an entity, so it has no `id`. Every amount is a decimal string with two decimals.
+ */
+export type LroeCashReceiptsProposal = {
+    object: 'lroe_cash_receipts_proposal';
+    /**
+     * Fiscal year of the proposal.
+     */
+    fiscal_year: number;
+    /**
+     * Batuz model the proposal is for.
+     */
+    model: '140' | '240';
+    /**
+     * Threshold the proposal applied.
+     */
+    threshold: string;
+    /**
+     * One line per counterparty.
+     */
+    lines: Array<{
+        /**
+         * Key of the counterparty. Send it back to accept the line.
+         */
+        counterparty_key: string;
+        /**
+         * Tax ID of the counterparty, or its foreign identification number.
+         */
+        tax_id: string;
+        /**
+         * Type of the foreign identification document, or `null` with a NIF.
+         */
+        id_type: string | null;
+        /**
+         * Country of the foreign identification document, or `null` with a NIF.
+         */
+        id_country: string | null;
+        /**
+         * Name or business name of the counterparty.
+         */
+        name: string;
+        /**
+         * Cash received from the counterparty in the year.
+         */
+        total: string;
+        /**
+         * The total split per quarter, four decimal strings.
+         */
+        quarters: [
+            string,
+            string,
+            string,
+            string
+        ];
+        /**
+         * Cash receipts behind the total.
+         */
+        receipts_count: number;
+        /**
+         * What accepting the line does: `register` (create the entry), `modify` (change the total of the one it has), `annul` (annul or exclude it) or `unchanged` (nothing to accept).
+         */
+        action: 'register' | 'modify' | 'annul' | 'unchanged';
+        /**
+         * Total of the entry the counterparty already has, or `null` when it has none.
+         */
+        registered_total: string | null;
+        /**
+         * UUID v7 of the entry the counterparty already has, or `null`.
+         */
+        entry_id: string | null;
+    }>;
+    /**
+     * Cash receipts that cannot be attributed to anyone.
+     */
+    unidentified_count: number;
+    /**
+     * Sum of the cash receipts that cannot be attributed to anyone.
+     */
+    unidentified_total: string;
+};
+
+/**
+ * LroeChapter
+ *
+ * A chapter of the Batuz book (one of the 33 of the bulk submission: 13 of the model 240 and 20 of the 140). It is catalog data identified by `model` and `chapter`, so it has no `id`. `manual_descriptor` and `supplement_descriptor` describe the fields a client fills to create a manual entry or to complete a projected one.
+ */
+export type LroeChapter = {
+    object: 'lroe_chapter';
+    /**
+     * Batuz model the chapter belongs to.
+     */
+    model: '140' | '240';
+    /**
+     * Chapter number, with its subchapter when it has one (`2.1`, `2`, `6`). The same number exists in both models: `model` and `chapter` identify it together.
+     */
+    chapter: string;
+    /**
+     * Official name of the chapter, in Spanish.
+     */
+    name: string;
+    /**
+     * Batuz operations the chapter admits: `A00` (create), `M00` (modify), `AN0` (annul) and `C00` (query).
+     */
+    operations: Array<'A00' | 'M00' | 'AN0' | 'C00'>;
+    /**
+     * Most entries one submission of the chapter can carry.
+     */
+    max_per_submission: number;
+    /**
+     * What the entries of the chapter are projected from: a TicketBAI file, an invoice, an expense, a capital good, a computed total or nothing (`manual`).
+     */
+    source_type: 'ticketbai_record' | 'invoice' | 'purchase_invoice' | 'fixed_asset' | 'computed' | 'manual';
+    /**
+     * Whether the chapter admits a manual entry (`POST /v1/companies/{company}/lroe/entries`).
+     */
+    manual: boolean;
+    /**
+     * Whether its entries are submitted in chain order (the two chapters 1.1 with guarantor software).
+     */
+    sequential: boolean;
+    /**
+     * Recording deadline of its entries: `quarterly` or `annual`.
+     */
+    deadline_kind: 'quarterly' | 'annual';
+    /**
+     * Fields of a manual entry of the chapter, or `null` when it admits none.
+     */
+    manual_descriptor: LroeDescriptor | null;
+    /**
+     * Fields a person completes in an entry projected from its source, or `null` when the chapter declares none.
+     */
+    supplement_descriptor: LroeDescriptor | null;
+};
+
+/**
+ * LroeDescriptor
+ *
+ * The fields of a chapter, so a client knows what to send. The rules between fields are checked by the server and are not described here.
+ */
+export type LroeDescriptor = {
+    /**
+     * Top-level fields, in order.
+     */
+    fields: Array<LroeDescriptorField>;
+    /**
+     * Scope in which two live entries of the same fiscal year cannot repeat the same values, or `null` when the chapter has none.
+     */
+    uniqueness: {
+        /**
+         * Paths of the fields that cannot repeat together.
+         */
+        paths: Array<string>;
+        /**
+         * Message the server answers with, in Spanish.
+         */
+        message: string;
+    } | null;
+};
+
+/**
+ * LroeDescriptorField
+ *
+ * A field of a chapter descriptor. The children of a group, a list or an exclusive choice carry their FULL dotted path (`rectification.code`); a list is a list of objects, and a choice adds no level to the data: its alternatives are keys of the same object.
+ */
+export type LroeDescriptorField = {
+    /**
+     * Dotted path of the field inside the data.
+     */
+    name: string;
+    /**
+     * Type of the field. A `decimal` travels as a string with a dot, a `date` as `YYYY-MM-DD`, a `document` as `{type, tax_id?, id_type?, country_code?, id?, name}`.
+     */
+    type: 'string' | 'integer' | 'decimal' | 'date' | 'boolean' | 'enum' | 'document' | 'group' | 'list' | 'choice';
+    /**
+     * Whether a manual entry must carry it. In a supplement nothing is required by the descriptor.
+     */
+    required: boolean;
+    /**
+     * Label of the field, in Spanish.
+     */
+    label: string;
+    /**
+     * Longest text, in characters; `null` when it has no limit.
+     */
+    max_length: number | null;
+    /**
+     * Allowed values of an `enum` (or the document types of a `document`), already resolved when the field names a list; empty otherwise.
+     */
+    values: Array<{
+        /**
+         * Code to send.
+         */
+        value: string;
+        /**
+         * Label of the code, in Spanish.
+         */
+        label: string;
+    }>;
+    /**
+     * Name of the closed list of the Batuz schema the values come from, or `null`.
+     */
+    list_name: string | null;
+    /**
+     * Only in a `document`: name of the list of countries of `country_code`. Only the name travels, because the list is the same in every field.
+     */
+    country_list_name: string | null;
+    /**
+     * Reference the server fills the field from when it is omitted (`profile.default_epigraph`), or `null`.
+     */
+    default_from: string | null;
+    /**
+     * Most elements of a `list`; `null` in the rest.
+     */
+    max_items: number | null;
+    /**
+     * Message of a `choice` or a `document` answered when nothing is given, in Spanish.
+     */
+    message_none: string | null;
+    /**
+     * Message of a `choice` or a `document` answered when more than one alternative is given, in Spanish.
+     */
+    message_both: string | null;
+    /**
+     * Integer digits a `decimal` admits (12 by default); `null` in the rest.
+     */
+    integer_digits: number | null;
+    /**
+     * Decimal digits a `decimal` admits (2 by default); `null` in the rest.
+     */
+    decimal_digits: number | null;
+    /**
+     * Whether a `decimal` admits the minus sign.
+     */
+    allow_negative: boolean;
+    /**
+     * Whether the value is part of the identity of a projected entry: changing it can replace the entry with a new one (only in a supplement).
+     */
+    affects_natural_key: boolean;
+    /**
+     * Leaf of the natural key the value feeds, or the list of candidate leaves when it depends on the entry; `null` when the field is not part of the key.
+     */
+    key_leaf: string | Array<string> | null;
+    /**
+     * Children of a group, a list or an exclusive choice, with the same shape; empty otherwise.
+     */
+    children: Array<LroeDescriptorField>;
+};
+
+/**
+ * LroeEntry
+ *
+ * An entry of your Batuz book: what is declared for one source document (or for none, when it is manual) in one chapter and fiscal year. `data` is what the entry carries and `supplement` what a person completed; both are JSON objects whose fields the descriptors of the chapter declare. It is also the snapshot of the event `lroe.entry_rejected`.
+ */
+export type LroeEntry = {
+    /**
+     * UUID v7 of the entry.
+     */
+    id: string;
+    object: 'lroe_entry';
+    /**
+     * Batuz model of the entry.
+     */
+    model: '140' | '240';
+    /**
+     * Fiscal year of the entry.
+     */
+    fiscal_year: number;
+    /**
+     * Chapter of the entry (`2.1`, `6`); together with `model` it identifies the chapter.
+     */
+    chapter: string;
+    /**
+     * State of the entry in your book. `needs_review` waits for a person to complete it; `pending` is ready to be submitted; `submitted` is in a submission whose answer has not arrived; `registered`, `registered_with_errors` and `rejected` are the answers of Batuz; `excluded` is left out of the book; `annulled` is annulled.
+     */
+    status: 'needs_review' | 'pending' | 'submitted' | 'registered' | 'registered_with_errors' | 'rejected' | 'excluded' | 'annulled';
+    /**
+     * What Batuz is known to hold for the entry.
+     */
+    remote_state: 'not_registered' | 'unknown' | 'registered' | 'registered_with_errors' | 'annulled';
+    /**
+     * Operation the next submission will carry (`A00`, `M00` or `AN0`); `null` when none is scheduled.
+     */
+    pending_operation: 'A00' | 'M00' | 'AN0' | null;
+    /**
+     * The document the entry comes from. A `manual` or `computed` entry has no resource to go to: `id` is `null` and `linkable` is `false`.
+     */
+    source: {
+        /**
+         * Technical type of the source.
+         */
+        type: 'ticketbai_record' | 'invoice' | 'purchase_invoice' | 'fixed_asset' | 'computed' | 'manual';
+        /**
+         * UUID v7 of the invoice, expense, capital good or TicketBAI record the entry comes from; `null` when there is none.
+         */
+        id: string | null;
+        /**
+         * Human reference of the source (a document number, a collection or payment reference), or `null`.
+         */
+        label: string | null;
+        /**
+         * Whether `id` names a resource a client can open.
+         */
+        linkable: boolean;
+    };
+    /**
+     * How to present the source: its `source.type`, or `collection` or `payment` in the chapters 5.1 and 5.2.
+     */
+    source_display_type: 'ticketbai_record' | 'invoice' | 'purchase_invoice' | 'fixed_asset' | 'computed' | 'manual' | 'collection' | 'payment';
+    /**
+     * Counterparty, number, date and amount of the entry, for lists.
+     */
+    summary: {
+        /**
+         * Name of the counterparty, or `null`.
+         */
+        counterparty: string | null;
+        /**
+         * Number of the document, or `null`.
+         */
+        document_number: string | null;
+        /**
+         * Date of the operation, or `null`.
+         */
+        date: string | null;
+        /**
+         * Amount as a decimal string with two decimals, or `null`.
+         */
+        amount: string | null;
+    };
+    /**
+     * Sum of the VAT quotas the entry carries, as a decimal string with two decimals; `null` in the chapters that have no VAT breakdown.
+     */
+    vat_amount: string | null;
+    /**
+     * Content of the entry, always a JSON object (`{}` when empty). Its fields depend on the chapter.
+     */
+    data: {
+        [key: string]: unknown;
+    };
+    /**
+     * What a person completed in the entry, always a JSON object (`{}` when empty). Its fields are the `supplement_descriptor` of the chapter.
+     */
+    supplement: {
+        [key: string]: unknown;
+    };
+    /**
+     * Paths of what the entry still lacks to be submitted; empty when nothing is missing or there is nothing to submit.
+     */
+    missing_fields: Array<string>;
+    /**
+     * Why the entry was left out of the book, or `null`.
+     */
+    excluded_reason: string | null;
+    /**
+     * What Batuz answered in the last submission, or `null` if it never answered.
+     */
+    last_result: {
+        /**
+         * Verdict of Batuz.
+         */
+        state: 'registered' | 'registered_with_errors' | 'rejected';
+        /**
+         * Codes of Batuz, as it sent them.
+         */
+        codes: Array<string>;
+        /**
+         * Messages of Batuz, in Spanish as it sends them.
+         */
+        messages: Array<string>;
+    } | null;
+    /**
+     * The deadline to record the entry, or `null` when it has no operation date.
+     */
+    deadline: {
+        /**
+         * Last day to record it.
+         */
+        due_on: string;
+        /**
+         * Regime of the deadline: `quarterly`, `four_day` or `annual`.
+         */
+        regime: 'quarterly' | 'four_day' | 'annual';
+        /**
+         * Whether the deadline has passed.
+         */
+        overdue: boolean;
+    } | null;
+    /**
+     * What Batuz last accepted for the entry, to show «what was sent» next to the current content; `null` when it never accepted it.
+     */
+    last_accepted: {
+        /**
+         * Content that was accepted, always a JSON object.
+         */
+        data: {
+            [key: string]: unknown;
+        };
+        /**
+         * Supplement that was accepted, always a JSON object.
+         */
+        supplement: {
+            [key: string]: unknown;
+        };
+        /**
+         * When Batuz accepted it.
+         */
+        accepted_at: string;
+    } | null;
+    /**
+     * UUID v7 of the entry that replaced this one when a field of the identity of its supplement changed its natural key; `null` otherwise. Reading a replaced entry is still a 200.
+     */
+    superseded_by: string | null;
+    /**
+     * When the entry was created.
+     */
+    created_at: string | null;
+    /**
+     * When the entry was last submitted, or `null` if it never was.
+     */
+    last_submitted_at: string | null;
+    /**
+     * Operation of the last submission that carried the entry (`A00`, `M00` or `AN0`), or `null`.
+     */
+    last_submission_operation: 'A00' | 'M00' | 'AN0' | null;
+    /**
+     * UUID v7 of the last submission that carried the entry, or `null`.
+     */
+    last_submission_id: string | null;
+    /**
+     * When the entry last changed.
+     */
+    updated_at: string;
+};
+
+/**
+ * LroeEntryCreate
+ *
+ * Body of `POST /v1/companies/{company}/lroe/entries`: the variant of the manual chapter you create. `model` and `chapter` select the variant and `data` follows the descriptor of that chapter (`manual_descriptor` in `GET /v1/companies/{company}/lroe/chapters`). Every variant is closed: a field the chapter does not declare is rejected.
+ */
+export type LroeEntryCreate = LroeEntryCreate24041 | LroeEntryCreate24042 | LroeEntryCreate24062 | LroeEntryCreate24063 | LroeEntryCreate24064 | LroeEntryCreate24065 | LroeEntryCreate14013 | LroeEntryCreate14032 | LroeEntryCreate14034 | LroeEntryCreate14041 | LroeEntryCreate14042 | LroeEntryCreate1406 | LroeEntryCreate14071 | LroeEntryCreate14072 | LroeEntryCreate14073 | LroeEntryCreate14081 | LroeEntryCreate14082;
+
+/**
+ * LroeEntryCreate_140_1_3
+ *
+ * Body to create the manual entry of chapter 140·1.3 «Ingresos sin factura y periodificaciones».
+ */
+export type LroeEntryCreate14013 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.3';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Tipo de ingreso`.
+         */
+        income_type: LroeListTipoIngresoEnum;
+        /**
+         * Field `Factura a periodificar`.
+         */
+        accrual_invoice?: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number: string;
+            /**
+             * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date: string;
+        };
+        /**
+         * Field `Descripción del ingreso`.
+         */
+        description: string;
+        /**
+         * Field `Pagador`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        payer?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Detalle de renta`.
+         */
+        irpf_detail: {
+            /**
+             * Field `Territorio de alta de la actividad`.
+             */
+            activity_territory?: LroeListTerritorioAltaActividadEnum;
+            /**
+             * Field `Epígrafe de la actividad`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+             */
+            epigraph: string;
+            /**
+             * Field `Número fijo o referencia catastral del inmueble`.
+             */
+            property_reference?: string;
+            /**
+             * Field `Línea`.
+             */
+            line: number;
+            /**
+             * Field `Ingreso a computar en el IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            irpf_amount: string;
+            /**
+             * Field `Criterio de cobros y pagos`.
+             */
+            collections_and_payments_criterion?: boolean;
+            /**
+             * Field `Retención soportada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            withholding?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_3_2
+ *
+ * Body to create the manual entry of chapter 140·3.2 «Mejora de bienes».
+ */
+export type LroeEntryCreate14032 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la mejora`.
+         */
+        reference: string;
+        /**
+         * Field `Referencia del bien original`.
+         */
+        original_reference: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Fecha de inicio de utilización`. ISO date `YYYY-MM-DD`.
+         */
+        in_service_date?: string;
+        /**
+         * Field `Título`.
+         */
+        title: LroeListTituloEnum;
+        /**
+         * Field `Porcentaje de afectación`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+         */
+        affectation_percent?: string;
+        /**
+         * Field `Porcentaje de afectación a IVA`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+         */
+        vat_affectation_percent?: string;
+        /**
+         * Field `Valor amortizable inicial`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        initial_amortizable_value?: string;
+        /**
+         * Field `Sistema de amortización`.
+         */
+        amortization_system?: LroeListSistemaAmortizacionEnum;
+        /**
+         * Field `Amortización acumulada a 31 de diciembre del ejercicio anterior`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        accumulated_amortization_prev_year?: string;
+    };
+};
+
+/**
+ * LroeEntryCreate_140_3_4
+ *
+ * Body to create the manual entry of chapter 140·3.4 «Regularización anual de bienes de inversión».
+ */
+export type LroeEntryCreate14034 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.4';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia del bien`.
+         */
+        reference: string;
+        /**
+         * Field `Prorrata del año de inicio`.
+         */
+        start_year_prorata: number;
+        /**
+         * Field `Prorrata anual definitiva`.
+         */
+        annual_definitive_prorata: number;
+        /**
+         * Field `Regularización anual de la deducción`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        annual_deduction_regularization: string;
+    };
+};
+
+/**
+ * LroeEntryCreate_140_4_1
+ *
+ * Body to create the manual entry of chapter 140·4.1 «Transferencias intracomunitarias, informes periciales y otros trabajos».
+ */
+export type LroeEntryCreate14041 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.1';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Emisor de la factura`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        invoice_issuer: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Serie de la factura`.
+         */
+        series?: string;
+        /**
+         * Field `Número de la factura`.
+         */
+        number: string;
+        /**
+         * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+         */
+        invoice_issue_date: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Detalle de la operación`.
+         */
+        operation: {
+            /**
+             * Field `Tipo de operación`.
+             */
+            operation_type: LroeListTipoOperacionIntracomunitariaEnum;
+            /**
+             * Field `Clave de declarado`.
+             */
+            declared_role: LroeListTipoDeclaradoEnum;
+            /**
+             * Field `Estado miembro de origen o destino`.
+             */
+            member_state_code: LroeListCountryMiembroType;
+            /**
+             * Field `Plazo de la operación`.
+             */
+            term?: number;
+            /**
+             * Field `Descripción de los bienes`.
+             */
+            goods_description: string;
+            /**
+             * Field `Dirección del operador`.
+             */
+            operator_address: string;
+            /**
+             * Field `Otras facturas o documentación`.
+             */
+            other_documents?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_4_2
+ *
+ * Body to create the manual entry of chapter 140·4.2 «Ventas de bienes en consigna».
+ */
+export type LroeEntryCreate14042 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Clave del declarante`.
+         */
+        declarant_role: LroeListClaveDeclaranteEnum;
+        /**
+         * Field `Registro declarado`.
+         */
+        declared_record: {
+            /**
+             * Field `Ejercicio`.
+             */
+            fiscal_year: number;
+            /**
+             * Field `Periodo`.
+             */
+            period: LroeListPeriodoEnum;
+            /**
+             * Field `Identificador del registro`.
+             */
+            id: string;
+        };
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionVentasEnConsignaEnum;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Sustituto del destinatario inicial`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        initial_recipient_substitute?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Depósito`.
+         */
+        deposit?: {
+            /**
+             * Field `Depositario`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            depositary?: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+            /**
+             * Field `Dirección del almacén`.
+             */
+            warehouse_address: string;
+        };
+        /**
+         * Field `Operación intracomunitaria`.
+         */
+        intra_community_operation: {
+            /**
+             * Field `Expedición o recepción`.
+             */
+            dispatch_receipt?: {
+                /**
+                 * Field `Valor de los bienes`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                goods_value?: string;
+                /**
+                 * Field `Estado miembro de partida`.
+                 */
+                departure_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Estado miembro de llegada`.
+                 */
+                arrival_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Fecha de expedición`. ISO date `YYYY-MM-DD`.
+                 */
+                dispatch_date?: string;
+                /**
+                 * Field `Fecha de llegada`. ISO date `YYYY-MM-DD`.
+                 */
+                arrival_date?: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Fecha de sustitución`. ISO date `YYYY-MM-DD`.
+                 */
+                substitution_date?: string;
+            };
+            /**
+             * Field `Registro de la expedición inicial`.
+             */
+            initial_dispatch_record?: {
+                /**
+                 * Field `Ejercicio`.
+                 */
+                fiscal_year: number;
+                /**
+                 * Field `Periodo`.
+                 */
+                period: LroeListPeriodoEnum;
+                /**
+                 * Field `Identificador del registro`.
+                 */
+                id: string;
+            };
+            /**
+             * Field `Destino final`.
+             */
+            final_destination?: {
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Fecha de la operación declarada`. ISO date `YYYY-MM-DD`.
+                 */
+                declared_operation_date: string;
+                /**
+                 * Field `Destinatario final`.
+                 */
+                final_recipient?: {
+                    /**
+                     * Field `NIF del representante`.
+                     */
+                    representative_tax_id?: string;
+                    /**
+                     * Field `Destinatario final`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                     */
+                    document: {
+                        /**
+                         * Kind of identification: the NIF.
+                         */
+                        type: 'NIF';
+                        /**
+                         * NIF of the person.
+                         */
+                        tax_id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    } | {
+                        /**
+                         * Kind of identification: a foreign document.
+                         */
+                        type: 'IDOtro';
+                        /**
+                         * Type of the document.
+                         */
+                        id_type: LroeListTipoDocumentoIdentificativoEnum;
+                        /**
+                         * Country that issued the document.
+                         */
+                        country_code?: LroeListCountryEnum;
+                        /**
+                         * Number of the document.
+                         */
+                        id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    };
+                };
+                /**
+                 * Field `Base imponible o valor`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                taxable_base_or_value: string;
+                /**
+                 * Field `Precio unitario`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                unit_price?: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_6
+ *
+ * Body to create the manual entry of chapter 140·6 «Provisiones y suplidos».
+ */
+export type LroeEntryCreate1406 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Naturaleza de la operación`.
+         */
+        operation_type: LroeListTipoOperacionProvisionSuplidoEnum;
+        /**
+         * Field `Territorio de alta de la actividad`.
+         */
+        activity_territory?: LroeListTerritorioAltaActividadEnum;
+        /**
+         * Field `Epígrafe de la actividad`.
+         */
+        epigraph: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Importe percibido`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        amount_received: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Datos de la factura`.
+         */
+        invoice_data?: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number?: string;
+            /**
+             * Field `Importe total de la factura`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            total_amount?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_7_1
+ *
+ * Body to create the manual entry of chapter 140·7.1 «Variación de existencias».
+ */
+export type LroeEntryCreate14071 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.1';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it. The server does not admit two live entries of the same fiscal year with the same `epigraph` (message: «Ya existe una anotación de variación de existencias para este epígrafe en el ejercicio.»).
+     */
+    data: {
+        /**
+         * Field `Epígrafe de la actividad`.
+         */
+        epigraph: string;
+        /**
+         * Field `Método de estimación`.
+         */
+        estimation_method: LroeListMetodoEstimacionEnum;
+        /**
+         * Field `Existencias iniciales`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        opening_stock: string;
+        /**
+         * Field `Existencias finales`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        closing_stock: string;
+        /**
+         * Field `Criterio de cobros y pagos`.
+         */
+        collections_and_payments_criterion?: boolean;
+    };
+};
+
+/**
+ * LroeEntryCreate_140_7_2
+ *
+ * Body to create the manual entry of chapter 140·7.2 «Arrendamientos de locales de negocios».
+ */
+export type LroeEntryCreate14072 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Datos del inmueble`.
+         */
+        property: {
+            /**
+             * Field `Situación del inmueble`.
+             */
+            situation: LroeListSituacionInmuebleEnum;
+            /**
+             * Field `Referencia catastral o número fijo`. Alternative of `Referencia catastral o dirección`: send exactly one of `cadastral_reference`, `address`.
+             */
+            cadastral_reference: string;
+        } | {
+            /**
+             * Field `Situación del inmueble`.
+             */
+            situation: LroeListSituacionInmuebleEnum;
+            /**
+             * Field `Dirección del inmueble`. Alternative of `Referencia catastral o dirección`: send exactly one of `cadastral_reference`, `address`.
+             */
+            address: string;
+        };
+        /**
+         * Field `Importes por trimestre`.
+         */
+        quarterly_amounts: {
+            /**
+             * Field `Importe del primer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q1: string;
+            /**
+             * Field `Importe del segundo trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q2: string;
+            /**
+             * Field `Importe del tercer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q3: string;
+            /**
+             * Field `Importe del cuarto trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q4: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_7_3
+ *
+ * Body to create the manual entry of chapter 140·7.3 «Transmisiones de inmuebles sujetas a IVA».
+ */
+export type LroeEntryCreate14073 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.3';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importes por trimestre`.
+         */
+        quarterly_amounts: {
+            /**
+             * Field `Importe del primer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q1: string;
+            /**
+             * Field `Importe del segundo trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q2: string;
+            /**
+             * Field `Importe del tercer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q3: string;
+            /**
+             * Field `Importe del cuarto trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q4: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_140_8_1
+ *
+ * Body to create the manual entry of chapter 140·8.1 «Alta de agrupaciones de bienes».
+ */
+export type LroeEntryCreate14081 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '8.1';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la agrupación`.
+         */
+        grouping_reference: string;
+        /**
+         * Field `Tipo de agrupación`.
+         */
+        grouping_type: LroeListTipoAgrupacionEnum;
+        /**
+         * Field `Descripción de la agrupación`.
+         */
+        description: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Bienes de la agrupación`.
+         */
+        goods: Array<{
+            /**
+             * Field `Referencia del bien`.
+             */
+            reference: string;
+        }>;
+    };
+};
+
+/**
+ * LroeEntryCreate_140_8_2
+ *
+ * Body to create the manual entry of chapter 140·8.2 «Baja de agrupaciones de bienes».
+ */
+export type LroeEntryCreate14082 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '8.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la agrupación`.
+         */
+        grouping_reference: string;
+        /**
+         * Field `Fecha de la baja`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+    };
+};
+
+/**
+ * LroeEntryCreate_240_4_1
+ *
+ * Body to create the manual entry of chapter 240·4.1 «Transferencias intracomunitarias, informes periciales y otros trabajos».
+ */
+export type LroeEntryCreate24041 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.1';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Emisor de la factura`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        invoice_issuer: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Serie de la factura`.
+         */
+        series?: string;
+        /**
+         * Field `Número de la factura`.
+         */
+        number: string;
+        /**
+         * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+         */
+        invoice_issue_date: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Detalle de la operación`.
+         */
+        operation: {
+            /**
+             * Field `Tipo de operación`.
+             */
+            operation_type: LroeListTipoOperacionIntracomunitariaEnum;
+            /**
+             * Field `Clave de declarado`.
+             */
+            declared_role: LroeListTipoDeclaradoEnum;
+            /**
+             * Field `Estado miembro de origen o destino`.
+             */
+            member_state_code: LroeListCountryMiembroType;
+            /**
+             * Field `Plazo de la operación`.
+             */
+            term?: number;
+            /**
+             * Field `Descripción de los bienes`.
+             */
+            goods_description: string;
+            /**
+             * Field `Dirección del operador`.
+             */
+            operator_address: string;
+            /**
+             * Field `Otras facturas o documentación`.
+             */
+            other_documents?: string;
+        };
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Número de registro del acuerdo de facturación`.
+             */
+            billing_agreement_number?: string;
+            /**
+             * Field `Referencia externa`.
+             */
+            external_reference?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_240_4_2
+ *
+ * Body to create the manual entry of chapter 240·4.2 «Ventas de bienes en consigna».
+ */
+export type LroeEntryCreate24042 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Clave del declarante`.
+         */
+        declarant_role: LroeListClaveDeclaranteEnum;
+        /**
+         * Field `Registro declarado`.
+         */
+        declared_record: {
+            /**
+             * Field `Ejercicio`.
+             */
+            fiscal_year: number;
+            /**
+             * Field `Periodo`.
+             */
+            period: LroeListPeriodoEnum;
+            /**
+             * Field `Identificador del registro`.
+             */
+            id: string;
+        };
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionVentasEnConsignaEnum;
+        /**
+         * Field `Declarado`.
+         */
+        declared?: {
+            /**
+             * Field `NIF del representante`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            document: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+        };
+        /**
+         * Field `Sustituto del destinatario inicial`.
+         */
+        initial_recipient_substitute?: {
+            /**
+             * Field `NIF del representante`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Sustituto del destinatario inicial`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            document: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+        };
+        /**
+         * Field `Depósito`.
+         */
+        deposit?: {
+            /**
+             * Field `Depositario`.
+             */
+            depositary?: {
+                /**
+                 * Field `NIF del representante`.
+                 */
+                representative_tax_id?: string;
+                /**
+                 * Field `Depositario`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                 */
+                document: {
+                    /**
+                     * Kind of identification: the NIF.
+                     */
+                    type: 'NIF';
+                    /**
+                     * NIF of the person.
+                     */
+                    tax_id: string;
+                    /**
+                     * Name or business name of the person.
+                     */
+                    name: string;
+                } | {
+                    /**
+                     * Kind of identification: a foreign document.
+                     */
+                    type: 'IDOtro';
+                    /**
+                     * Type of the document.
+                     */
+                    id_type: LroeListTipoDocumentoIdentificativoEnum;
+                    /**
+                     * Country that issued the document.
+                     */
+                    country_code?: LroeListCountryEnum;
+                    /**
+                     * Number of the document.
+                     */
+                    id: string;
+                    /**
+                     * Name or business name of the person.
+                     */
+                    name: string;
+                };
+            };
+            /**
+             * Field `Dirección del almacén`.
+             */
+            warehouse_address: string;
+        };
+        /**
+         * Field `Operación intracomunitaria`.
+         */
+        intra_community_operation: {
+            /**
+             * Field `Expedición o recepción`.
+             */
+            dispatch_receipt?: {
+                /**
+                 * Field `Valor de los bienes`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                goods_value?: string;
+                /**
+                 * Field `Estado miembro de partida`.
+                 */
+                departure_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Estado miembro de llegada`.
+                 */
+                arrival_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Fecha de expedición`. ISO date `YYYY-MM-DD`.
+                 */
+                dispatch_date?: string;
+                /**
+                 * Field `Fecha de llegada`. ISO date `YYYY-MM-DD`.
+                 */
+                arrival_date?: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Fecha de sustitución`. ISO date `YYYY-MM-DD`.
+                 */
+                substitution_date?: string;
+            };
+            /**
+             * Field `Registro de la expedición inicial`.
+             */
+            initial_dispatch_record?: {
+                /**
+                 * Field `Ejercicio`.
+                 */
+                fiscal_year: number;
+                /**
+                 * Field `Periodo`.
+                 */
+                period: LroeListPeriodoEnum;
+                /**
+                 * Field `Identificador del registro`.
+                 */
+                id: string;
+            };
+            /**
+             * Field `Destino final`.
+             */
+            final_destination?: {
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Fecha de la operación declarada`. ISO date `YYYY-MM-DD`.
+                 */
+                declared_operation_date: string;
+                /**
+                 * Field `Destinatario final`.
+                 */
+                final_recipient?: {
+                    /**
+                     * Field `NIF del representante`.
+                     */
+                    representative_tax_id?: string;
+                    /**
+                     * Field `Destinatario final`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                     */
+                    document: {
+                        /**
+                         * Kind of identification: the NIF.
+                         */
+                        type: 'NIF';
+                        /**
+                         * NIF of the person.
+                         */
+                        tax_id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    } | {
+                        /**
+                         * Kind of identification: a foreign document.
+                         */
+                        type: 'IDOtro';
+                        /**
+                         * Type of the document.
+                         */
+                        id_type: LroeListTipoDocumentoIdentificativoEnum;
+                        /**
+                         * Country that issued the document.
+                         */
+                        country_code?: LroeListCountryEnum;
+                        /**
+                         * Number of the document.
+                         */
+                        id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    };
+                };
+                /**
+                 * Field `Base imponible o valor`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                taxable_base_or_value: string;
+                /**
+                 * Field `Precio unitario`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                unit_price?: string;
+            };
+            /**
+             * Field `Otra información con trascendencia tributaria`.
+             */
+            other_tax_information?: {
+                /**
+                 * Field `Número de registro del acuerdo de facturación`.
+                 */
+                billing_agreement_number?: string;
+                /**
+                 * Field `Referencia externa`.
+                 */
+                external_reference?: string;
+                /**
+                 * Field `Entidad sucedida`.
+                 */
+                succeeded_entity?: {
+                    /**
+                     * Field `Nombre o razón social de la entidad sucedida`.
+                     */
+                    name: string;
+                    /**
+                     * Field `NIF de la entidad sucedida`.
+                     */
+                    tax_id: string;
+                };
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_240_6_2
+ *
+ * Body to create the manual entry of chapter 240·6.2 «Operaciones de seguros».
+ */
+export type LroeEntryCreate24062 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.2';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Clave de la operación`.
+         */
+        operation_key: LroeListClaveOperacionSeguroEnum;
+        /**
+         * Field `Importe anual de las operaciones de seguros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_240_6_3
+ *
+ * Body to create the manual entry of chapter 240·6.3 «Agencias de viajes».
+ */
+export type LroeEntryCreate24063 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.3';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryCreate_240_6_4
+ *
+ * Body to create the manual entry of chapter 240·6.4 «Subvenciones satisfechas por entidades públicas».
+ */
+export type LroeEntryCreate24064 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.4';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Código BDNS de la convocatoria`.
+         */
+        bdns_code: string;
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+    };
+};
+
+/**
+ * LroeEntryCreate_240_6_5
+ *
+ * Body to create the manual entry of chapter 240·6.5 «Operaciones de entidades sin fines lucrativos».
+ */
+export type LroeEntryCreate24065 = {
+    /**
+     * Model of the chapter. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.5';
+    /**
+     * Fiscal year of the entry: four digits, up to the current year.
+     */
+    fiscal_year: number;
+    /**
+     * Data of the entry, as the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionEntidadSinFinesLucrativosEnum;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_1_3
+ *
+ * Body to change the data of the manual entry of chapter 140·1.3 «Ingresos sin factura y periodificaciones». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14013 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.3';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Tipo de ingreso`.
+         */
+        income_type: LroeListTipoIngresoEnum;
+        /**
+         * Field `Factura a periodificar`.
+         */
+        accrual_invoice?: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number: string;
+            /**
+             * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date: string;
+        };
+        /**
+         * Field `Descripción del ingreso`.
+         */
+        description: string;
+        /**
+         * Field `Pagador`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        payer?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Detalle de renta`.
+         */
+        irpf_detail: {
+            /**
+             * Field `Territorio de alta de la actividad`.
+             */
+            activity_territory?: LroeListTerritorioAltaActividadEnum;
+            /**
+             * Field `Epígrafe de la actividad`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+             */
+            epigraph: string;
+            /**
+             * Field `Número fijo o referencia catastral del inmueble`.
+             */
+            property_reference?: string;
+            /**
+             * Field `Línea`.
+             */
+            line: number;
+            /**
+             * Field `Ingreso a computar en el IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            irpf_amount: string;
+            /**
+             * Field `Criterio de cobros y pagos`.
+             */
+            collections_and_payments_criterion?: boolean;
+            /**
+             * Field `Retención soportada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            withholding?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_3_2
+ *
+ * Body to change the data of the manual entry of chapter 140·3.2 «Mejora de bienes». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14032 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la mejora`.
+         */
+        reference: string;
+        /**
+         * Field `Referencia del bien original`.
+         */
+        original_reference: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Fecha de inicio de utilización`. ISO date `YYYY-MM-DD`.
+         */
+        in_service_date?: string;
+        /**
+         * Field `Título`.
+         */
+        title: LroeListTituloEnum;
+        /**
+         * Field `Porcentaje de afectación`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+         */
+        affectation_percent?: string;
+        /**
+         * Field `Porcentaje de afectación a IVA`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+         */
+        vat_affectation_percent?: string;
+        /**
+         * Field `Valor amortizable inicial`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        initial_amortizable_value?: string;
+        /**
+         * Field `Sistema de amortización`.
+         */
+        amortization_system?: LroeListSistemaAmortizacionEnum;
+        /**
+         * Field `Amortización acumulada a 31 de diciembre del ejercicio anterior`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        accumulated_amortization_prev_year?: string;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_3_4
+ *
+ * Body to change the data of the manual entry of chapter 140·3.4 «Regularización anual de bienes de inversión». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14034 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.4';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia del bien`.
+         */
+        reference: string;
+        /**
+         * Field `Prorrata del año de inicio`.
+         */
+        start_year_prorata: number;
+        /**
+         * Field `Prorrata anual definitiva`.
+         */
+        annual_definitive_prorata: number;
+        /**
+         * Field `Regularización anual de la deducción`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        annual_deduction_regularization: string;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_4_1
+ *
+ * Body to change the data of the manual entry of chapter 140·4.1 «Transferencias intracomunitarias, informes periciales y otros trabajos». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14041 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.1';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Emisor de la factura`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        invoice_issuer: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Serie de la factura`.
+         */
+        series?: string;
+        /**
+         * Field `Número de la factura`.
+         */
+        number: string;
+        /**
+         * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+         */
+        invoice_issue_date: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Detalle de la operación`.
+         */
+        operation: {
+            /**
+             * Field `Tipo de operación`.
+             */
+            operation_type: LroeListTipoOperacionIntracomunitariaEnum;
+            /**
+             * Field `Clave de declarado`.
+             */
+            declared_role: LroeListTipoDeclaradoEnum;
+            /**
+             * Field `Estado miembro de origen o destino`.
+             */
+            member_state_code: LroeListCountryMiembroType;
+            /**
+             * Field `Plazo de la operación`.
+             */
+            term?: number;
+            /**
+             * Field `Descripción de los bienes`.
+             */
+            goods_description: string;
+            /**
+             * Field `Dirección del operador`.
+             */
+            operator_address: string;
+            /**
+             * Field `Otras facturas o documentación`.
+             */
+            other_documents?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_4_2
+ *
+ * Body to change the data of the manual entry of chapter 140·4.2 «Ventas de bienes en consigna». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14042 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Clave del declarante`.
+         */
+        declarant_role: LroeListClaveDeclaranteEnum;
+        /**
+         * Field `Registro declarado`.
+         */
+        declared_record: {
+            /**
+             * Field `Ejercicio`.
+             */
+            fiscal_year: number;
+            /**
+             * Field `Periodo`.
+             */
+            period: LroeListPeriodoEnum;
+            /**
+             * Field `Identificador del registro`.
+             */
+            id: string;
+        };
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionVentasEnConsignaEnum;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Sustituto del destinatario inicial`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        initial_recipient_substitute?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Depósito`.
+         */
+        deposit?: {
+            /**
+             * Field `Depositario`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            depositary?: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+            /**
+             * Field `Dirección del almacén`.
+             */
+            warehouse_address: string;
+        };
+        /**
+         * Field `Operación intracomunitaria`.
+         */
+        intra_community_operation: {
+            /**
+             * Field `Expedición o recepción`.
+             */
+            dispatch_receipt?: {
+                /**
+                 * Field `Valor de los bienes`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                goods_value?: string;
+                /**
+                 * Field `Estado miembro de partida`.
+                 */
+                departure_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Estado miembro de llegada`.
+                 */
+                arrival_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Fecha de expedición`. ISO date `YYYY-MM-DD`.
+                 */
+                dispatch_date?: string;
+                /**
+                 * Field `Fecha de llegada`. ISO date `YYYY-MM-DD`.
+                 */
+                arrival_date?: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Fecha de sustitución`. ISO date `YYYY-MM-DD`.
+                 */
+                substitution_date?: string;
+            };
+            /**
+             * Field `Registro de la expedición inicial`.
+             */
+            initial_dispatch_record?: {
+                /**
+                 * Field `Ejercicio`.
+                 */
+                fiscal_year: number;
+                /**
+                 * Field `Periodo`.
+                 */
+                period: LroeListPeriodoEnum;
+                /**
+                 * Field `Identificador del registro`.
+                 */
+                id: string;
+            };
+            /**
+             * Field `Destino final`.
+             */
+            final_destination?: {
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Fecha de la operación declarada`. ISO date `YYYY-MM-DD`.
+                 */
+                declared_operation_date: string;
+                /**
+                 * Field `Destinatario final`.
+                 */
+                final_recipient?: {
+                    /**
+                     * Field `NIF del representante`.
+                     */
+                    representative_tax_id?: string;
+                    /**
+                     * Field `Destinatario final`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                     */
+                    document: {
+                        /**
+                         * Kind of identification: the NIF.
+                         */
+                        type: 'NIF';
+                        /**
+                         * NIF of the person.
+                         */
+                        tax_id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    } | {
+                        /**
+                         * Kind of identification: a foreign document.
+                         */
+                        type: 'IDOtro';
+                        /**
+                         * Type of the document.
+                         */
+                        id_type: LroeListTipoDocumentoIdentificativoEnum;
+                        /**
+                         * Country that issued the document.
+                         */
+                        country_code?: LroeListCountryEnum;
+                        /**
+                         * Number of the document.
+                         */
+                        id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    };
+                };
+                /**
+                 * Field `Base imponible o valor`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                taxable_base_or_value: string;
+                /**
+                 * Field `Precio unitario`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                unit_price?: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_6
+ *
+ * Body to change the data of the manual entry of chapter 140·6 «Provisiones y suplidos». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate1406 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Naturaleza de la operación`.
+         */
+        operation_type: LroeListTipoOperacionProvisionSuplidoEnum;
+        /**
+         * Field `Territorio de alta de la actividad`.
+         */
+        activity_territory?: LroeListTerritorioAltaActividadEnum;
+        /**
+         * Field `Epígrafe de la actividad`.
+         */
+        epigraph: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Importe percibido`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        amount_received: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Datos de la factura`.
+         */
+        invoice_data?: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number?: string;
+            /**
+             * Field `Importe total de la factura`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            total_amount?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_7_1
+ *
+ * Body to change the data of the manual entry of chapter 140·7.1 «Variación de existencias». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14071 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.1';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it. The server does not admit two live entries of the same fiscal year with the same `epigraph` (message: «Ya existe una anotación de variación de existencias para este epígrafe en el ejercicio.»).
+     */
+    data: {
+        /**
+         * Field `Epígrafe de la actividad`.
+         */
+        epigraph: string;
+        /**
+         * Field `Método de estimación`.
+         */
+        estimation_method: LroeListMetodoEstimacionEnum;
+        /**
+         * Field `Existencias iniciales`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        opening_stock: string;
+        /**
+         * Field `Existencias finales`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        closing_stock: string;
+        /**
+         * Field `Criterio de cobros y pagos`.
+         */
+        collections_and_payments_criterion?: boolean;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_7_2
+ *
+ * Body to change the data of the manual entry of chapter 140·7.2 «Arrendamientos de locales de negocios». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14072 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Datos del inmueble`.
+         */
+        property: {
+            /**
+             * Field `Situación del inmueble`.
+             */
+            situation: LroeListSituacionInmuebleEnum;
+            /**
+             * Field `Referencia catastral o número fijo`. Alternative of `Referencia catastral o dirección`: send exactly one of `cadastral_reference`, `address`.
+             */
+            cadastral_reference: string;
+        } | {
+            /**
+             * Field `Situación del inmueble`.
+             */
+            situation: LroeListSituacionInmuebleEnum;
+            /**
+             * Field `Dirección del inmueble`. Alternative of `Referencia catastral o dirección`: send exactly one of `cadastral_reference`, `address`.
+             */
+            address: string;
+        };
+        /**
+         * Field `Importes por trimestre`.
+         */
+        quarterly_amounts: {
+            /**
+             * Field `Importe del primer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q1: string;
+            /**
+             * Field `Importe del segundo trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q2: string;
+            /**
+             * Field `Importe del tercer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q3: string;
+            /**
+             * Field `Importe del cuarto trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q4: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_7_3
+ *
+ * Body to change the data of the manual entry of chapter 140·7.3 «Transmisiones de inmuebles sujetas a IVA». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14073 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.3';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importes por trimestre`.
+         */
+        quarterly_amounts: {
+            /**
+             * Field `Importe del primer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q1: string;
+            /**
+             * Field `Importe del segundo trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q2: string;
+            /**
+             * Field `Importe del tercer trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q3: string;
+            /**
+             * Field `Importe del cuarto trimestre`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            q4: string;
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_8_1
+ *
+ * Body to change the data of the manual entry of chapter 140·8.1 «Alta de agrupaciones de bienes». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14081 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '8.1';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la agrupación`.
+         */
+        grouping_reference: string;
+        /**
+         * Field `Tipo de agrupación`.
+         */
+        grouping_type: LroeListTipoAgrupacionEnum;
+        /**
+         * Field `Descripción de la agrupación`.
+         */
+        description: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Bienes de la agrupación`.
+         */
+        goods: Array<{
+            /**
+             * Field `Referencia del bien`.
+             */
+            reference: string;
+        }>;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_140_8_2
+ *
+ * Body to change the data of the manual entry of chapter 140·8.2 «Baja de agrupaciones de bienes». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate14082 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '8.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Referencia de la agrupación`.
+         */
+        grouping_reference: string;
+        /**
+         * Field `Fecha de la baja`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_4_1
+ *
+ * Body to change the data of the manual entry of chapter 240·4.1 «Transferencias intracomunitarias, informes periciales y otros trabajos». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24041 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.1';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Emisor de la factura`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        invoice_issuer: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Serie de la factura`.
+         */
+        series?: string;
+        /**
+         * Field `Número de la factura`.
+         */
+        number: string;
+        /**
+         * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+         */
+        invoice_issue_date: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date: string;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListNifIva;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryMiembroType;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Detalle de la operación`.
+         */
+        operation: {
+            /**
+             * Field `Tipo de operación`.
+             */
+            operation_type: LroeListTipoOperacionIntracomunitariaEnum;
+            /**
+             * Field `Clave de declarado`.
+             */
+            declared_role: LroeListTipoDeclaradoEnum;
+            /**
+             * Field `Estado miembro de origen o destino`.
+             */
+            member_state_code: LroeListCountryMiembroType;
+            /**
+             * Field `Plazo de la operación`.
+             */
+            term?: number;
+            /**
+             * Field `Descripción de los bienes`.
+             */
+            goods_description: string;
+            /**
+             * Field `Dirección del operador`.
+             */
+            operator_address: string;
+            /**
+             * Field `Otras facturas o documentación`.
+             */
+            other_documents?: string;
+        };
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Número de registro del acuerdo de facturación`.
+             */
+            billing_agreement_number?: string;
+            /**
+             * Field `Referencia externa`.
+             */
+            external_reference?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_4_2
+ *
+ * Body to change the data of the manual entry of chapter 240·4.2 «Ventas de bienes en consigna». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24042 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '4.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Clave del declarante`.
+         */
+        declarant_role: LroeListClaveDeclaranteEnum;
+        /**
+         * Field `Registro declarado`.
+         */
+        declared_record: {
+            /**
+             * Field `Ejercicio`.
+             */
+            fiscal_year: number;
+            /**
+             * Field `Periodo`.
+             */
+            period: LroeListPeriodoEnum;
+            /**
+             * Field `Identificador del registro`.
+             */
+            id: string;
+        };
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionVentasEnConsignaEnum;
+        /**
+         * Field `Declarado`.
+         */
+        declared?: {
+            /**
+             * Field `NIF del representante`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            document: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+        };
+        /**
+         * Field `Sustituto del destinatario inicial`.
+         */
+        initial_recipient_substitute?: {
+            /**
+             * Field `NIF del representante`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Sustituto del destinatario inicial`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+             */
+            document: {
+                /**
+                 * Kind of identification: the NIF.
+                 */
+                type: 'NIF';
+                /**
+                 * NIF of the person.
+                 */
+                tax_id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            } | {
+                /**
+                 * Kind of identification: a foreign document.
+                 */
+                type: 'IDOtro';
+                /**
+                 * Type of the document.
+                 */
+                id_type: LroeListTipoDocumentoIdentificativoEnum;
+                /**
+                 * Country that issued the document.
+                 */
+                country_code?: LroeListCountryEnum;
+                /**
+                 * Number of the document.
+                 */
+                id: string;
+                /**
+                 * Name or business name of the person.
+                 */
+                name: string;
+            };
+        };
+        /**
+         * Field `Depósito`.
+         */
+        deposit?: {
+            /**
+             * Field `Depositario`.
+             */
+            depositary?: {
+                /**
+                 * Field `NIF del representante`.
+                 */
+                representative_tax_id?: string;
+                /**
+                 * Field `Depositario`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                 */
+                document: {
+                    /**
+                     * Kind of identification: the NIF.
+                     */
+                    type: 'NIF';
+                    /**
+                     * NIF of the person.
+                     */
+                    tax_id: string;
+                    /**
+                     * Name or business name of the person.
+                     */
+                    name: string;
+                } | {
+                    /**
+                     * Kind of identification: a foreign document.
+                     */
+                    type: 'IDOtro';
+                    /**
+                     * Type of the document.
+                     */
+                    id_type: LroeListTipoDocumentoIdentificativoEnum;
+                    /**
+                     * Country that issued the document.
+                     */
+                    country_code?: LroeListCountryEnum;
+                    /**
+                     * Number of the document.
+                     */
+                    id: string;
+                    /**
+                     * Name or business name of the person.
+                     */
+                    name: string;
+                };
+            };
+            /**
+             * Field `Dirección del almacén`.
+             */
+            warehouse_address: string;
+        };
+        /**
+         * Field `Operación intracomunitaria`.
+         */
+        intra_community_operation: {
+            /**
+             * Field `Expedición o recepción`.
+             */
+            dispatch_receipt?: {
+                /**
+                 * Field `Valor de los bienes`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                goods_value?: string;
+                /**
+                 * Field `Estado miembro de partida`.
+                 */
+                departure_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Estado miembro de llegada`.
+                 */
+                arrival_state?: LroeListCountryMiembroType;
+                /**
+                 * Field `Fecha de expedición`. ISO date `YYYY-MM-DD`.
+                 */
+                dispatch_date?: string;
+                /**
+                 * Field `Fecha de llegada`. ISO date `YYYY-MM-DD`.
+                 */
+                arrival_date?: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Fecha de sustitución`. ISO date `YYYY-MM-DD`.
+                 */
+                substitution_date?: string;
+            };
+            /**
+             * Field `Registro de la expedición inicial`.
+             */
+            initial_dispatch_record?: {
+                /**
+                 * Field `Ejercicio`.
+                 */
+                fiscal_year: number;
+                /**
+                 * Field `Periodo`.
+                 */
+                period: LroeListPeriodoEnum;
+                /**
+                 * Field `Identificador del registro`.
+                 */
+                id: string;
+            };
+            /**
+             * Field `Destino final`.
+             */
+            final_destination?: {
+                /**
+                 * Field `Descripción de los bienes`.
+                 */
+                goods_description: string;
+                /**
+                 * Field `Cantidad`.
+                 */
+                quantity: string;
+                /**
+                 * Field `Fecha de la operación declarada`. ISO date `YYYY-MM-DD`.
+                 */
+                declared_operation_date: string;
+                /**
+                 * Field `Destinatario final`.
+                 */
+                final_recipient?: {
+                    /**
+                     * Field `NIF del representante`.
+                     */
+                    representative_tax_id?: string;
+                    /**
+                     * Field `Destinatario final`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+                     */
+                    document: {
+                        /**
+                         * Kind of identification: the NIF.
+                         */
+                        type: 'NIF';
+                        /**
+                         * NIF of the person.
+                         */
+                        tax_id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    } | {
+                        /**
+                         * Kind of identification: a foreign document.
+                         */
+                        type: 'IDOtro';
+                        /**
+                         * Type of the document.
+                         */
+                        id_type: LroeListTipoDocumentoIdentificativoEnum;
+                        /**
+                         * Country that issued the document.
+                         */
+                        country_code?: LroeListCountryEnum;
+                        /**
+                         * Number of the document.
+                         */
+                        id: string;
+                        /**
+                         * Name or business name of the person.
+                         */
+                        name: string;
+                    };
+                };
+                /**
+                 * Field `Base imponible o valor`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                taxable_base_or_value: string;
+                /**
+                 * Field `Precio unitario`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+                 */
+                unit_price?: string;
+            };
+            /**
+             * Field `Otra información con trascendencia tributaria`.
+             */
+            other_tax_information?: {
+                /**
+                 * Field `Número de registro del acuerdo de facturación`.
+                 */
+                billing_agreement_number?: string;
+                /**
+                 * Field `Referencia externa`.
+                 */
+                external_reference?: string;
+                /**
+                 * Field `Entidad sucedida`.
+                 */
+                succeeded_entity?: {
+                    /**
+                     * Field `Nombre o razón social de la entidad sucedida`.
+                     */
+                    name: string;
+                    /**
+                     * Field `NIF de la entidad sucedida`.
+                     */
+                    tax_id: string;
+                };
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_6_2
+ *
+ * Body to change the data of the manual entry of chapter 240·6.2 «Operaciones de seguros». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24062 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.2';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Clave de la operación`.
+         */
+        operation_key: LroeListClaveOperacionSeguroEnum;
+        /**
+         * Field `Importe anual de las operaciones de seguros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_6_3
+ *
+ * Body to change the data of the manual entry of chapter 240·6.3 «Agencias de viajes». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24063 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.3';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            succeeded_entity?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id: string;
+            };
+        };
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_6_4
+ *
+ * Body to change the data of the manual entry of chapter 240·6.4 «Subvenciones satisfechas por entidades públicas». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24064 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.4';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Código BDNS de la convocatoria`.
+         */
+        bdns_code: string;
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+    };
+};
+
+/**
+ * LroeEntryDataUpdate_240_6_5
+ *
+ * Body to change the data of the manual entry of chapter 240·6.5 «Operaciones de entidades sin fines lucrativos». Send `data` and not `supplement`.
+ */
+export type LroeEntryDataUpdate24065 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.5';
+    /**
+     * New data of the entry, complete: the descriptor of the chapter declares it.
+     */
+    data: {
+        /**
+         * Field `Tipo de operación`.
+         */
+        operation_type: LroeListTipoOperacionEntidadSinFinesLucrativosEnum;
+        /**
+         * Field `Declarado`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        declared: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id: string;
+            /**
+             * Name or business name of the person.
+             */
+            name: string;
+        };
+        /**
+         * Field `Importe anual total`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        total_amount: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_1_1
+ *
+ * Body to complete the supplement of the entry of chapter 140·1.1 «Ingresos con factura con software garante». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14011 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`ticketbai_record`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Detalles de renta`.
+         */
+        rent_details?: Array<{
+            /**
+             * Field `Epígrafe del IAE`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+             */
+            epigraph?: string;
+            /**
+             * Field `Territorio de alta de la actividad`.
+             */
+            activity_territory?: LroeListTerritorioAltaActividadEnum;
+            /**
+             * Field `Número fijo o referencia catastral del inmueble`.
+             */
+            property_reference?: string;
+            /**
+             * Field `Ingreso a computar en el IRPF distinto de la base del IVA`.
+             */
+            irpf_income_differs?: boolean;
+            /**
+             * Field `Causa de la diferencia del ingreso a computar en el IRPF`.
+             */
+            irpf_income_cause?: LroeListCausaIngresoIrpfDiferenteBaseImpoIvaEnum;
+            /**
+             * Field `Importe del ingreso a computar en el IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            irpf_income_amount?: string;
+            /**
+             * Field `Criterio de cobros y pagos`.
+             */
+            cash_basis?: boolean;
+        }>;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_1_2
+ *
+ * Body to complete the supplement of the entry of chapter 140·1.2 «Ingresos con factura sin software garante». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14012 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.2';
+    /**
+     * Fields a person completes in an entry projected from its source (`invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Detalles de renta`.
+         */
+        rent_details?: Array<{
+            /**
+             * Field `Epígrafe del IAE`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+             */
+            epigraph?: string;
+            /**
+             * Field `Territorio de alta de la actividad`.
+             */
+            activity_territory?: LroeListTerritorioAltaActividadEnum;
+            /**
+             * Field `Número fijo o referencia catastral del inmueble`.
+             */
+            property_reference?: string;
+            /**
+             * Field `Ingreso a computar en el IRPF distinto de la base del IVA`.
+             */
+            irpf_income_differs?: boolean;
+            /**
+             * Field `Causa de la diferencia del ingreso a computar en el IRPF`.
+             */
+            irpf_income_cause?: LroeListCausaIngresoIrpfDiferenteBaseImpoIvaEnum;
+            /**
+             * Field `Importe del ingreso a computar en el IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            irpf_income_amount?: string;
+            /**
+             * Field `Criterio de cobros y pagos`.
+             */
+            cash_basis?: boolean;
+        }>;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_2_1
+ *
+ * Body to complete the supplement of the entry of chapter 140·2.1 «Gastos con factura». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14021 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '2.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`purchase_invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Tipo de factura`. Values: `F1` (`Factura con identificación del destinatario`), `F2` (`Factura sin identificación del destinatario`), `F3` (`Factura emitida en sustitución de facturas simplificadas`), `F4` (`Asiento resumen de facturas`), `F5` (`Importación con DUA`), `F6` (`Otros justificantes`).
+         */
+        invoice_type?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 1`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`), `19` (`Actividades del régimen especial de agricultura, ganadería y pesca`).
+         */
+        operation_key_1?: '01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '12' | '13' | '19';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 2`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`), `19` (`Actividades del régimen especial de agricultura, ganadería y pesca`).
+         */
+        operation_key_2?: '01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '12' | '13' | '19';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 3`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`), `19` (`Actividades del régimen especial de agricultura, ganadería y pesca`).
+         */
+        operation_key_3?: '01' | '02' | '03' | '04' | '05' | '07' | '08' | '09' | '12' | '13' | '19';
+        /**
+         * Field `Serie de la factura`. Part of the identity of the entry (leaf `SerieFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        series?: string;
+        /**
+         * Field `Referencia del documento aduanero (DUA)`. Part of the identity of the entry (leaf `NumFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        customs_reference?: string;
+        /**
+         * Field `Fecha de admisión del documento aduanero (DUA)`. Part of the identity of the entry (leaf `FechaExpedicionFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it. ISO date `YYYY-MM-DD`.
+         */
+        customs_admission_date?: string;
+        /**
+         * Field `Número de la última factura del asiento resumen`.
+         */
+        last_invoice_number?: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date?: string;
+        /**
+         * Field `Descripción de la operación`.
+         */
+        description?: string;
+        /**
+         * Field `Factura rectificativa`.
+         */
+        rectification?: {
+            /**
+             * Field `Código de la rectificativa`. Values: `R1` (`Error fundado en derecho y artículo 80 uno, dos y seis de la Norma Foral del IVA`), `R2` (`Artículo 80 tres de la Norma Foral del IVA`), `R3` (`Artículo 80 cuatro de la Norma Foral del IVA`), `R4` (`Resto de causas`), `R5` (`Rectificativa de facturas simplificadas`), `AJ` (`Ajuste del margen de beneficio`).
+             */
+            code?: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'AJ';
+            /**
+             * Field `Tipo de rectificativa`. Values: `S` (`Por sustitución`), `I` (`Por diferencias`).
+             */
+            type?: 'S' | 'I';
+            /**
+             * Field `Base rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            base?: string;
+            /**
+             * Field `Cuota rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            vat?: string;
+            /**
+             * Field `Cuota de recargo rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            surcharge?: string;
+        };
+        /**
+         * Field `Facturas rectificadas o sustituidas`.
+         */
+        rectified_invoices?: Array<{
+            /**
+             * Field `Serie de la factura rectificada o sustituida`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura rectificada o sustituida`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura rectificada o sustituida`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        }>;
+        /**
+         * Field `Compensación del régimen especial de agricultura, ganadería y pesca`.
+         */
+        reagyp?: {
+            /**
+             * Field `Porcentaje de compensación`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+             */
+            percentage?: string;
+            /**
+             * Field `Importe de la compensación`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            amount?: string;
+        };
+        /**
+         * Field `Epígrafe del IAE`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+         */
+        epigraph?: string;
+        /**
+         * Field `Territorio de alta de la actividad`.
+         */
+        activity_territory?: LroeListTerritorioAltaActividadEnum;
+        /**
+         * Field `Número fijo o referencia catastral del inmueble`.
+         */
+        property_reference?: string;
+        /**
+         * Field `Concepto del gasto`.
+         */
+        expense_concept?: LroeListConceptoEnum;
+        /**
+         * Field `Afectación del bien o del gasto`. Values: `I` (`Bien de inversión a efectos del IVA y afecto a la actividad en el IRPF`), `R` (`Bien afecto a la actividad en el IRPF que no es bien de inversión a efectos del IVA`), `N` (`Ni bien de inversión a efectos del IVA ni bien afecto a la actividad en el IRPF`).
+         */
+        asset_affectation?: 'I' | 'R' | 'N';
+        /**
+         * Field `Referencia del bien`.
+         */
+        asset_reference?: string;
+        /**
+         * Field `Operación en recargo de equivalencia o régimen simplificado`. Values: `E` (`En recargo de equivalencia`), `S` (`En régimen simplificado`), `N` (`Ni en recargo de equivalencia ni en régimen simplificado`).
+         */
+        recharge_operation?: 'E' | 'S' | 'N';
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_2_2
+ *
+ * Body to complete the supplement of the entry of chapter 140·2.2 «Gastos sin factura y periodificaciones». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14022 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '2.2';
+    /**
+     * Fields a person completes in an entry projected from its source (`purchase_invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Confirmo que este gasto no tiene factura o proveedor identificado y se anota sin ella`.
+         */
+        confirmation?: boolean;
+        /**
+         * Field `Contraparte declarada del gasto`. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        counterparty?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type?: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        };
+        /**
+         * Field `Factura a periodificar`.
+         */
+        accrual_invoice?: {
+            /**
+             * Field `Serie de la factura a periodificar`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura a periodificar`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura a periodificar`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        };
+        /**
+         * Field `Epígrafe del IAE`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile. Part of the identity of the entry (leaf `Epigrafe` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        epigraph?: string;
+        /**
+         * Field `Territorio de alta de la actividad`.
+         */
+        activity_territory?: LroeListTerritorioAltaActividadEnum;
+        /**
+         * Field `Número fijo o referencia catastral del inmueble`.
+         */
+        property_reference?: string;
+        /**
+         * Field `Concepto del gasto`. Part of the identity of the entry (leaf `Concepto` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        expense_concept?: LroeListConceptoEnum;
+        /**
+         * Field `Referencia del bien`.
+         */
+        asset_reference?: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_3_1
+ *
+ * Body to complete the supplement of the entry of chapter 140·3.1 «Alta de bienes afectos o de inversión». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14031 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`fixed_asset`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Fecha de adquisición`. ISO date `YYYY-MM-DD`.
+         */
+        acquisition_date?: string;
+        /**
+         * Field `Título de posesión del bien`.
+         */
+        title?: LroeListTituloEnum;
+        /**
+         * Field `Tipo de bien`.
+         */
+        asset_class?: LroeListTipoBienEnum;
+        /**
+         * Field `Subtipo de bien`.
+         */
+        asset_subtype?: LroeListSubTipoBienEnum;
+        /**
+         * Field `Bien de inversión a efectos de IVA`.
+         */
+        vat_investment_good?: boolean;
+        /**
+         * Field `Territorio de alta de la actividad`.
+         */
+        activity_territory?: LroeListTerritorioAltaActividadEnum;
+        /**
+         * Field `Epígrafe del IAE`. When omitted, the server fills it with the epigraph of the default activity of the LROE profile.
+         */
+        epigraph?: string;
+        /**
+         * Field `Porcentaje de afectación a IVA`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+         */
+        vat_affectation_percent?: string;
+        /**
+         * Field `Sistema de amortización`.
+         */
+        amortization_system?: LroeListSistemaAmortizacionEnum;
+        /**
+         * Field `Amortización acumulada a 31 de diciembre del ejercicio anterior`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        accumulated_amortization_prev_year?: string;
+        /**
+         * Field `Datos del bien`.
+         */
+        asset_data?: {
+            /**
+             * Field `Tipo de vía`.
+             */
+            street_type?: LroeListSiglasEnum;
+            /**
+             * Field `Nombre de la vía`.
+             */
+            street?: string;
+            /**
+             * Field `Número`.
+             */
+            number?: string;
+            /**
+             * Field `Letra`.
+             */
+            letter?: string;
+            /**
+             * Field `Piso`.
+             */
+            floor?: string;
+            /**
+             * Field `Puerta`.
+             */
+            door?: string;
+            /**
+             * Field `Municipio`.
+             */
+            municipality?: string;
+            /**
+             * Field `Código postal`.
+             */
+            postal_code?: string;
+            /**
+             * Field `Provincia`.
+             */
+            province_code?: LroeListProvinciaEnum;
+            /**
+             * Field `País`.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Field `Sin referencia catastral`.
+             */
+            cadastral_reference_missing?: boolean;
+            /**
+             * Field `Referencia catastral`.
+             */
+            cadastral_reference?: string;
+            /**
+             * Field `Valor del suelo`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            land_value?: string;
+            /**
+             * Field `Valor de la construcción`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            construction_value?: string;
+            /**
+             * Field `Tipo de vehículo`.
+             */
+            vehicle_kind?: LroeListTipoVehiculoEnum;
+            /**
+             * Field `Matrícula del vehículo`.
+             */
+            plate?: string;
+            /**
+             * Field `Número de teléfono`.
+             */
+            phone_number?: string;
+            /**
+             * Field `Descripción adicional del bien`.
+             */
+            description?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_3_3
+ *
+ * Body to complete the supplement of the entry of chapter 140·3.3 «Baja de bienes». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14033 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3.3';
+    /**
+     * Fields a person completes in an entry projected from its source (`fixed_asset`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificación de la factura o del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_text: string;
+        /**
+         * Field `Ganancia patrimonial de la transmisión`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        gain: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificación de la factura o del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_text: string;
+        /**
+         * Field `Pérdida patrimonial`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        loss: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificación de la factura o del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_text: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificador del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_id: string;
+        /**
+         * Field `Ganancia patrimonial de la transmisión`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        gain: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificador del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_id: string;
+        /**
+         * Field `Pérdida patrimonial`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        loss: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Identificador del justificante`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_id: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Factura de la venta`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_invoice: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        };
+        /**
+         * Field `Ganancia patrimonial de la transmisión`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        gain: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Factura de la venta`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_invoice: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        };
+        /**
+         * Field `Pérdida patrimonial`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        loss: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Factura de la venta`. Alternative of `Justificante de la venta`: send at most one of `receipt_text`, `receipt_id`, `receipt_invoice`.
+         */
+        receipt_invoice: {
+            /**
+             * Field `Serie de la factura`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        };
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Ganancia patrimonial de la transmisión`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        gain: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Pérdida patrimonial`. Alternative of `Ganancia o pérdida patrimonial`: send at most one of `gain`, `loss`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, not negative.
+         */
+        loss: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    } | {
+        /**
+         * Field `Referencia del bien en Batuz`. Part of the identity of the entry (leaf `ReferenciaBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        reference?: string;
+        /**
+         * Field `Descripción del motivo de la baja`.
+         */
+        reason_description?: string;
+        /**
+         * Field `Ganancia exenta por reinversión`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        reinvestment_exempt_gain?: string;
+        /**
+         * Field `Prorrata del IVA del año de inicio (%)`.
+         */
+        vat_start_year_prorata?: number;
+        /**
+         * Field `Regularización del IVA por la transmisión u otros`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        vat_transfer_regularization?: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_5_1
+ *
+ * Body to complete the supplement of the entry of chapter 140·5.1 «Cobros». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14051 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '5.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Medio de cobro`.
+         */
+        means_code?: LroeListMedioDeCobroPagoEnum;
+        /**
+         * Field `Descripción del medio`.
+         */
+        means_description?: string;
+        /**
+         * Field `Ingreso a efectos del IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        irpf_amount?: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_5_2
+ *
+ * Body to complete the supplement of the entry of chapter 140·5.2 «Pagos». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14052 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '5.2';
+    /**
+     * Fields a person completes in an entry projected from its source (`purchase_invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Medio de pago`.
+         */
+        means_code?: LroeListMedioDeCobroPagoEnum;
+        /**
+         * Field `Descripción del medio`.
+         */
+        means_description?: string;
+        /**
+         * Field `Gasto a efectos del IRPF`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        irpf_amount?: string;
+        /**
+         * Field `Concepto del gasto`. Part of the identity of the entry (leaf `OperacionOriginal/ConFactura/Concepto` or `OperacionOriginal/SinFactura/Concepto` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        concept?: LroeListConceptoEnum;
+        /**
+         * Field `Emisor de la factura`. Part of the identity of the entry (leaf `OperacionOriginal/ConFactura/EmisorFacturaRecibida` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        issuer?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type?: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        };
+        /**
+         * Field `Operación sin factura`.
+         */
+        without_invoice?: boolean;
+        /**
+         * Field `Fecha de la operación`. Part of the identity of the entry (leaf `OperacionOriginal/SinFactura/FechaOperacion` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it. ISO date `YYYY-MM-DD`.
+         */
+        without_invoice_operation_date?: string;
+        /**
+         * Field `Línea`. Part of the identity of the entry (leaf `OperacionOriginal/SinFactura/Linea` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        without_invoice_line?: number;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_140_7_4
+ *
+ * Body to complete the supplement of the entry of chapter 140·7.4 «Importes superiores a 6.000 euros percibidos en metálico». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate14074 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '140';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '7.4';
+    /**
+     * Fields a person completes in an entry projected from its source (`computed`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Nombre o razón social del declarado`.
+         */
+        declared_name?: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_1_1
+ *
+ * Body to complete the supplement of the entry of chapter 240·1.1 «Facturas emitidas con software garante». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate24011 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`ticketbai_record`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Inmuebles`.
+             */
+            properties?: Array<{
+                /**
+                 * Field `Situación del inmueble`.
+                 */
+                situation?: LroeListSituacionInmuebleEnum;
+                /**
+                 * Field `Referencia catastral`.
+                 */
+                cadastral_reference?: string;
+            }>;
+            /**
+             * Field `Importe de la transmisión de inmuebles sujeta a IVA`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            property_transfer_vat_amount?: string;
+            /**
+             * Field `Número de registro del acuerdo de facturación`.
+             */
+            billing_agreement_number?: string;
+            /**
+             * Field `Referencia externa`.
+             */
+            external_reference?: string;
+            /**
+             * Field `Cupón`.
+             */
+            coupon?: boolean;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            predecessor?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name?: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id?: string;
+            };
+            /**
+             * Field `Facturación por las disposiciones adicionales segunda y quinta`.
+             */
+            additional_billing_second_fifth?: boolean;
+            /**
+             * Field `Hidrocarburos extraídos de depósito`.
+             */
+            hydrocarbons_from_deposit?: boolean;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_1_2
+ *
+ * Body to complete the supplement of the entry of chapter 240·1.2 «Facturas emitidas sin software garante». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate24012 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '1.2';
+    /**
+     * Fields a person completes in an entry projected from its source (`invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Otra información con trascendencia tributaria`.
+         */
+        other_tax_information?: {
+            /**
+             * Field `NIF del representante del declarado`.
+             */
+            representative_tax_id?: string;
+            /**
+             * Field `Inmuebles`.
+             */
+            properties?: Array<{
+                /**
+                 * Field `Situación del inmueble`.
+                 */
+                situation?: LroeListSituacionInmuebleEnum;
+                /**
+                 * Field `Referencia catastral`.
+                 */
+                cadastral_reference?: string;
+            }>;
+            /**
+             * Field `Importe de la transmisión de inmuebles sujeta a IVA`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            property_transfer_vat_amount?: string;
+            /**
+             * Field `Número de registro del acuerdo de facturación`.
+             */
+            billing_agreement_number?: string;
+            /**
+             * Field `Referencia externa`.
+             */
+            external_reference?: string;
+            /**
+             * Field `Cupón`.
+             */
+            coupon?: boolean;
+            /**
+             * Field `Entidad sucedida`.
+             */
+            predecessor?: {
+                /**
+                 * Field `Nombre o razón social de la entidad sucedida`.
+                 */
+                name?: string;
+                /**
+                 * Field `NIF de la entidad sucedida`.
+                 */
+                tax_id?: string;
+            };
+            /**
+             * Field `Facturación por las disposiciones adicionales segunda y quinta`.
+             */
+            additional_billing_second_fifth?: boolean;
+            /**
+             * Field `Hidrocarburos extraídos de depósito`.
+             */
+            hydrocarbons_from_deposit?: boolean;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_2
+ *
+ * Body to complete the supplement of the entry of chapter 240·2 «Facturas recibidas». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate2402 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '2';
+    /**
+     * Fields a person completes in an entry projected from its source (`purchase_invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Tipo de factura`. Values: `F1` (`Factura con identificación del destinatario`), `F2` (`Factura sin identificación del destinatario`), `F3` (`Factura emitida en sustitución de facturas simplificadas`), `F4` (`Asiento resumen de facturas`), `F5` (`Importación con DUA`), `F6` (`Otros justificantes`).
+         */
+        invoice_type?: 'F1' | 'F2' | 'F3' | 'F4' | 'F5' | 'F6';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 1`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `06` (`Régimen especial del grupo de entidades en IVA (nivel avanzado)`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`).
+         */
+        operation_key_1?: '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '12' | '13';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 2`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `06` (`Régimen especial del grupo de entidades en IVA (nivel avanzado)`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`).
+         */
+        operation_key_2?: '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '12' | '13';
+        /**
+         * Field `Clave de régimen de IVA y operación con trascendencia tributaria 3`. Values: `01` (`Régimen general y cualquier otro supuesto`), `02` (`Compensaciones a personas del régimen especial de agricultura, ganadería y pesca`), `03` (`Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección`), `04` (`Régimen especial del oro de inversión`), `05` (`Régimen especial de las agencias de viajes`), `06` (`Régimen especial del grupo de entidades en IVA (nivel avanzado)`), `07` (`Régimen especial del criterio de caja`), `08` (`Operaciones sujetas al IPSI o al IGIC`), `09` (`Adquisiciones intracomunitarias de bienes y prestaciones de servicios`), `12` (`Arrendamiento de local de negocio`), `13` (`Importación informada sin asociar a un DUA`).
+         */
+        operation_key_3?: '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '12' | '13';
+        /**
+         * Field `Serie de la factura`. Part of the identity of the entry (leaf `SerieFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        series?: string;
+        /**
+         * Field `Referencia del documento aduanero (DUA)`. Part of the identity of the entry (leaf `NumFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        customs_reference?: string;
+        /**
+         * Field `Fecha de admisión del documento aduanero (DUA)`. Part of the identity of the entry (leaf `FechaExpedicionFactura` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it. ISO date `YYYY-MM-DD`.
+         */
+        customs_admission_date?: string;
+        /**
+         * Field `Número de la última factura del asiento resumen`.
+         */
+        last_invoice_number?: string;
+        /**
+         * Field `Fecha de la operación`. ISO date `YYYY-MM-DD`.
+         */
+        operation_date?: string;
+        /**
+         * Field `Descripción de la operación`.
+         */
+        description?: string;
+        /**
+         * Field `Factura rectificativa`.
+         */
+        rectification?: {
+            /**
+             * Field `Código de la rectificativa`. Values: `R1` (`Error fundado en derecho y artículo 80 uno, dos y seis de la Norma Foral del IVA`), `R2` (`Artículo 80 tres de la Norma Foral del IVA`), `R3` (`Artículo 80 cuatro de la Norma Foral del IVA`), `R4` (`Resto de causas`), `R5` (`Rectificativa de facturas simplificadas`), `AJ` (`Ajuste del margen de beneficio`).
+             */
+            code?: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | 'AJ';
+            /**
+             * Field `Tipo de rectificativa`. Values: `S` (`Por sustitución`), `I` (`Por diferencias`).
+             */
+            type?: 'S' | 'I';
+            /**
+             * Field `Base rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            base?: string;
+            /**
+             * Field `Cuota rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            vat?: string;
+            /**
+             * Field `Cuota de recargo rectificada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            surcharge?: string;
+        };
+        /**
+         * Field `Facturas rectificadas o sustituidas`.
+         */
+        rectified_invoices?: Array<{
+            /**
+             * Field `Serie de la factura rectificada o sustituida`.
+             */
+            series?: string;
+            /**
+             * Field `Número de la factura rectificada o sustituida`.
+             */
+            number?: string;
+            /**
+             * Field `Fecha de expedición de la factura rectificada o sustituida`. ISO date `YYYY-MM-DD`.
+             */
+            issue_date?: string;
+        }>;
+        /**
+         * Field `Compensación del régimen especial de agricultura, ganadería y pesca`.
+         */
+        reagyp?: {
+            /**
+             * Field `Porcentaje de compensación`. Decimal string with a dot and no thousands separator: up to 3 integer digits and up to 2 decimals, not negative.
+             */
+            percentage?: string;
+            /**
+             * Field `Importe de la compensación`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            amount?: string;
+        };
+        /**
+         * Field `Tipo de compra`. Values: `C` (`Compra de bienes corrientes`), `G` (`Gastos`), `I` (`Adquisición de bienes de inversión`).
+         */
+        purchase_kind?: 'C' | 'G' | 'I';
+        /**
+         * Field `Base imponible a coste`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        cost_base?: string;
+        /**
+         * Field `Fecha de registro contable`. ISO date `YYYY-MM-DD`.
+         */
+        accounting_date?: string;
+        /**
+         * Field `Número de registro del acuerdo de facturación`.
+         */
+        agreement_number?: string;
+        /**
+         * Field `Referencia externa`.
+         */
+        external_reference?: string;
+        /**
+         * Field `Entidad sucedida`.
+         */
+        succeeded_entity?: {
+            /**
+             * Field `Nombre o razón social de la entidad sucedida`.
+             */
+            name?: string;
+            /**
+             * Field `NIF de la entidad sucedida`.
+             */
+            tax_id?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_3
+ *
+ * Body to complete the supplement of the entry of chapter 240·3 «Bienes de inversión». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate2403 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '3';
+    /**
+     * Fields a person completes in an entry projected from its source (`fixed_asset`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Identificación del bien`. Part of the identity of the entry (leaf `IdentificacionBien` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it.
+         */
+        identification?: string;
+        /**
+         * Field `Prorrata anual definitiva (%)`.
+         */
+        annual_definitive_prorata?: number;
+        /**
+         * Field `Regularización anual de la deducción`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+         */
+        annual_deduction_regularization?: string;
+        /**
+         * Field `Entrega del bien en el periodo de regularización`.
+         */
+        delivery?: {
+            /**
+             * Field `Factura de la entrega`.
+             */
+            invoice?: {
+                /**
+                 * Field `Serie de la factura de la entrega`.
+                 */
+                series?: string;
+                /**
+                 * Field `Número de la factura de la entrega`.
+                 */
+                number?: string;
+                /**
+                 * Field `Fecha de expedición de la factura de la entrega`. ISO date `YYYY-MM-DD`.
+                 */
+                issue_date?: string;
+            };
+            /**
+             * Field `Regularización de la deducción efectuada`. Decimal string with a dot and no thousands separator: up to 12 integer digits and up to 2 decimals, negative allowed.
+             */
+            deduction_regularization_made?: string;
+        };
+        /**
+         * Field `Número de registro del acuerdo de facturación`.
+         */
+        agreement_registration_number?: string;
+        /**
+         * Field `Referencia externa`.
+         */
+        external_reference?: string;
+        /**
+         * Field `Entidad sucedida`.
+         */
+        successor?: {
+            /**
+             * Field `Nombre o razón social de la entidad sucedida`.
+             */
+            name?: string;
+            /**
+             * Field `NIF de la entidad sucedida`.
+             */
+            tax_id?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_5_1
+ *
+ * Body to complete the supplement of the entry of chapter 240·5.1 «Cobros del criterio de caja». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate24051 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '5.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Medio de cobro`.
+         */
+        means_code?: LroeListMedioDeCobroPagoEnum;
+        /**
+         * Field `Descripción del medio`.
+         */
+        means_description?: string;
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_5_2
+ *
+ * Body to complete the supplement of the entry of chapter 240·5.2 «Pagos del criterio de caja». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate24052 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '5.2';
+    /**
+     * Fields a person completes in an entry projected from its source (`purchase_invoice`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Medio de pago`.
+         */
+        means_code?: LroeListMedioDeCobroPagoEnum;
+        /**
+         * Field `Descripción del medio`.
+         */
+        means_description?: string;
+        /**
+         * Field `Emisor de la factura`. Part of the identity of the entry (leaf `EmisorFacturaRecibida` of its natural key): changing its value can replace the entry with a new one, and the response then carries the `id` of the entry that replaces it. Send either the NIF (`type: NIF`) or a foreign document (`type: IDOtro`), never fields of both.
+         */
+        issuer?: {
+            /**
+             * Kind of identification: the NIF.
+             */
+            type: 'NIF';
+            /**
+             * NIF of the person.
+             */
+            tax_id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        } | {
+            /**
+             * Kind of identification: a foreign document.
+             */
+            type: 'IDOtro';
+            /**
+             * Type of the document.
+             */
+            id_type?: LroeListTipoDocumentoIdentificativoEnum;
+            /**
+             * Country that issued the document.
+             */
+            country_code?: LroeListCountryEnum;
+            /**
+             * Number of the document.
+             */
+            id?: string;
+            /**
+             * Name or business name of the person.
+             */
+            name?: string;
+        };
+    };
+};
+
+/**
+ * LroeEntrySupplementUpdate_240_6_1
+ *
+ * Body to complete the supplement of the entry of chapter 240·6.1 «Importes superiores a 6.000 euros percibidos en metálico». Send `supplement` and not `data`.
+ */
+export type LroeEntrySupplementUpdate24061 = {
+    /**
+     * Model of the chapter of the entry. It selects the variant: it only admits this value.
+     */
+    model: '240';
+    /**
+     * Chapter of the entry (`apartado`). It selects the variant: it only admits this value.
+     */
+    chapter: '6.1';
+    /**
+     * Fields a person completes in an entry projected from its source (`computed`). None is required here: send the ones you set.
+     */
+    supplement: {
+        /**
+         * Field `Nombre o razón social del declarado`.
+         */
+        declared_name?: string;
+    };
+};
+
+/**
+ * LroeEntryUpdate
+ *
+ * Body of `PATCH /v1/companies/{company}/lroe/entries/{entry}`: the variant of the chapter of the entry. Send `model` and `chapter` of the entry and exactly one of `supplement` (an entry projected from an invoice, an expense, a fixed asset or a TicketBAI file) or `data` (a manual entry). When a supplement field that is part of the identity of the entry changes its natural key, the response is the entry that replaces it, with another `id`.
+ */
+export type LroeEntryUpdate = LroeEntrySupplementUpdate24011 | LroeEntrySupplementUpdate24012 | LroeEntrySupplementUpdate2402 | LroeEntrySupplementUpdate2403 | LroeEntrySupplementUpdate24051 | LroeEntrySupplementUpdate24052 | LroeEntrySupplementUpdate24061 | LroeEntrySupplementUpdate14011 | LroeEntrySupplementUpdate14012 | LroeEntrySupplementUpdate14021 | LroeEntrySupplementUpdate14022 | LroeEntrySupplementUpdate14031 | LroeEntrySupplementUpdate14033 | LroeEntrySupplementUpdate14051 | LroeEntrySupplementUpdate14052 | LroeEntrySupplementUpdate14074 | LroeEntryDataUpdate24041 | LroeEntryDataUpdate24042 | LroeEntryDataUpdate24062 | LroeEntryDataUpdate24063 | LroeEntryDataUpdate24064 | LroeEntryDataUpdate24065 | LroeEntryDataUpdate14013 | LroeEntryDataUpdate14032 | LroeEntryDataUpdate14034 | LroeEntryDataUpdate14041 | LroeEntryDataUpdate14042 | LroeEntryDataUpdate1406 | LroeEntryDataUpdate14071 | LroeEntryDataUpdate14072 | LroeEntryDataUpdate14073 | LroeEntryDataUpdate14081 | LroeEntryDataUpdate14082;
+
+/**
+ * LroeList_CausaIngresoIRPFDiferenteBaseImpoIVAEnum
+ *
+ * Closed list `CausaIngresoIRPFDiferenteBaseImpoIVAEnum` of the Batuz schema. Codes: `01` (`Anticipos`), `02` (`Transmisión de bien afecto (pérdida o ganancia patrimonial en el IRPF)`), `03` (`Autoconsumo`), `04` (`Más de un territorio de alta, epígrafe y/o número fijo o referencia catastral`), `05` (`Ingreso a periodificar y/o ingreso a plazos`), `06` (`Transmisión de bien afecto (pérdida o ganancia patrimonial en el IRPF) a plazos`), `07` (`Otros`).
+ */
+export type LroeListCausaIngresoIrpfDiferenteBaseImpoIvaEnum = '01' | '02' | '03' | '04' | '05' | '06' | '07';
+
+/**
+ * LroeList_ClaveDeclaranteEnum
+ *
+ * Closed list `ClaveDeclaranteEnum` of the Batuz schema. Codes: `V` (`Vendedor o vendedora`), `A` (`Adquirente`).
+ */
+export type LroeListClaveDeclaranteEnum = 'V' | 'A';
+
+/**
+ * LroeList_ClaveOperacionSeguroEnum
+ *
+ * Closed list `ClaveOperacionSeguroEnum` of the Batuz schema. Codes: `A` (`Indemnizaciones o prestaciones satisfechas superiores a 3.005,06 euros`), `B` (`Primas o contraprestaciones percibidas superiores a 3.005,06 euros`).
+ */
+export type LroeListClaveOperacionSeguroEnum = 'A' | 'B';
+
+/**
+ * LroeList_ConceptoEnum
+ *
+ * Closed list `ConceptoEnum` of the Batuz schema. Codes: `600` (`Compras de mercaderías`), `601` (`Compras de materias primas`), `602` (`Compras de otros aprovisionamientos`), `606` (`Descuentos sobre compras por pronto pago`), `607` (`Trabajos realizados por otras empresas`), `608` (`Devoluciones de compras y operaciones similares`), `609` (`Rappels por compras`), `620` (`Gastos en investigación y desarrollo del ejercicio`), `621` (`Arrendamientos y cánones`), `622` (`Reparaciones y conservación`), `623` (`Servicios de profesionales independientes`), `624` (`Transportes`), `625` (`Primas de seguros`), `626` (`Servicios bancarios y similares`), `627` (`Publicidad, propaganda y relaciones públicas`), `628` (`Suministros`), `629` (`Otros servicios`), `631` (`Otros servicios`), `634` (`Ajustes negativos en la imposición indirecta`), `639` (`Ajustes positivos en la imposición indirecta`), `640` (`Sueldos y salarios`), `641` (`Indemnizaciones`), `64201` (`Seguridad social a cargo de la empresa: autónomos`), `64202` (`Seguridad social a cargo de la empresa: empleados`), `643` (`Retribuciones a largo plazo mediante sistemas de aportación definida`), `644` (`Retribuciones a largo plazo mediante sistemas de prestación definida`), `649` (`Otros gastos sociales`), `65` (`Otros gastos de gestión`), `66` (`Gastos financieros`), `67` (`Gastos excepcionales`), `680` (`Amortización del inmovilizado intangible`), `681` (`Amortización del inmovilizado material`), `682` (`Amortización de las inversiones inmobiliarias`), `69` (`Pérdidas por deterioro y otras dotaciones`).
+ */
+export type LroeListConceptoEnum = '600' | '601' | '602' | '606' | '607' | '608' | '609' | '620' | '621' | '622' | '623' | '624' | '625' | '626' | '627' | '628' | '629' | '631' | '634' | '639' | '640' | '641' | '64201' | '64202' | '643' | '644' | '649' | '65' | '66' | '67' | '680' | '681' | '682' | '69';
+
+/**
+ * LroeList_CountryEnum
+ *
+ * Closed list `CountryEnum` of the Batuz schema. Codes: `AF`, `AL`, `DE`, `AD`, `AO`, `AI`, `AQ`, `AG`, `SA`, `DZ`, `AR`, `AM`, `AW`, `AU`, `AT`, `AZ`, `BS`, `BH`, `BD`, `BB`, `BE`, `BZ`, `BJ`, `BM`, `BY`, `BO`, `BA`, `BW`, `BV`, `BR`, `BN`, `BG`, `BF`, `BI`, `BT`, `CV`, `KY`, `KH`, `CM`, `CA`, `CF`, `CC`, `CO`, `KM`, `CG`, `CD`, `CK`, `KP`, `KR`, `CI`, `CR`, `HR`, `CU`, `TD`, `CZ`, `CL`, `CN`, `CY`, `CW`, `DK`, `DM`, `DO`, `EC`, `EG`, `AE`, `ER`, `SK`, `SI`, `ES`, `US`, `EE`, `ET`, `FO`, `PH`, `FI`, `FJ`, `FR`, `GA`, `GM`, `GE`, `GS`, `GH`, `GI`, `GD`, `GR`, `GL`, `GU`, `GT`, `GG`, `GN`, `GQ`, `GW`, `GY`, `HT`, `HM`, `HN`, `HK`, `HU`, `IN`, `ID`, `IR`, `IQ`, `IE`, `IM`, `IS`, `IL`, `IT`, `JM`, `JP`, `JE`, `JO`, `KZ`, `KE`, `KG`, `KI`, `KW`, `LA`, `LS`, `LV`, `LB`, `LR`, `LY`, `LI`, `LT`, `LU`, `XG`, `MO`, `MK`, `MG`, `MY`, `MW`, `MV`, `ML`, `MT`, `FK`, `MP`, `MA`, `MH`, `MU`, `MR`, `YT`, `UM`, `MX`, `FM`, `MD`, `MC`, `MN`, `ME`, `MS`, `MZ`, `MM`, `NA`, `NR`, `CX`, `NP`, `NI`, `NE`, `NG`, `NU`, `NF`, `NO`, `NC`, `NZ`, `IO`, `OM`, `NL`, `BQ`, `PK`, `PW`, `PA`, `PG`, `PY`, `PE`, `PN`, `PF`, `PL`, `PT`, `PR`, `QA`, `GB`, `RW`, `RO`, `RU`, `SB`, `SV`, `WS`, `AS`, `KN`, `SM`, `SX`, `PM`, `VC`, `SH`, `LC`, `ST`, `SN`, `RS`, `SC`, `SL`, `SG`, `SY`, `SO`, `LK`, `SZ`, `ZA`, `SD`, `SS`, `SE`, `CH`, `SR`, `TH`, `TW`, `TZ`, `TJ`, `PS`, `TF`, `TL`, `TG`, `TK`, `TO`, `TT`, `TN`, `TC`, `TM`, `TR`, `TV`, `UA`, `UG`, `UY`, `UZ`, `VU`, `VA`, `VE`, `VN`, `VG`, `VI`, `WF`, `YE`, `DJ`, `ZM`, `ZW`, `QU`, `XB`, `XU`, `XN`, `AX`, `BL`, `EH`, `GF`, `GP`, `MF`, `MQ`, `RE`, `SJ`.
+ */
+export type LroeListCountryEnum = 'AF' | 'AL' | 'DE' | 'AD' | 'AO' | 'AI' | 'AQ' | 'AG' | 'SA' | 'DZ' | 'AR' | 'AM' | 'AW' | 'AU' | 'AT' | 'AZ' | 'BS' | 'BH' | 'BD' | 'BB' | 'BE' | 'BZ' | 'BJ' | 'BM' | 'BY' | 'BO' | 'BA' | 'BW' | 'BV' | 'BR' | 'BN' | 'BG' | 'BF' | 'BI' | 'BT' | 'CV' | 'KY' | 'KH' | 'CM' | 'CA' | 'CF' | 'CC' | 'CO' | 'KM' | 'CG' | 'CD' | 'CK' | 'KP' | 'KR' | 'CI' | 'CR' | 'HR' | 'CU' | 'TD' | 'CZ' | 'CL' | 'CN' | 'CY' | 'CW' | 'DK' | 'DM' | 'DO' | 'EC' | 'EG' | 'AE' | 'ER' | 'SK' | 'SI' | 'ES' | 'US' | 'EE' | 'ET' | 'FO' | 'PH' | 'FI' | 'FJ' | 'FR' | 'GA' | 'GM' | 'GE' | 'GS' | 'GH' | 'GI' | 'GD' | 'GR' | 'GL' | 'GU' | 'GT' | 'GG' | 'GN' | 'GQ' | 'GW' | 'GY' | 'HT' | 'HM' | 'HN' | 'HK' | 'HU' | 'IN' | 'ID' | 'IR' | 'IQ' | 'IE' | 'IM' | 'IS' | 'IL' | 'IT' | 'JM' | 'JP' | 'JE' | 'JO' | 'KZ' | 'KE' | 'KG' | 'KI' | 'KW' | 'LA' | 'LS' | 'LV' | 'LB' | 'LR' | 'LY' | 'LI' | 'LT' | 'LU' | 'XG' | 'MO' | 'MK' | 'MG' | 'MY' | 'MW' | 'MV' | 'ML' | 'MT' | 'FK' | 'MP' | 'MA' | 'MH' | 'MU' | 'MR' | 'YT' | 'UM' | 'MX' | 'FM' | 'MD' | 'MC' | 'MN' | 'ME' | 'MS' | 'MZ' | 'MM' | 'NA' | 'NR' | 'CX' | 'NP' | 'NI' | 'NE' | 'NG' | 'NU' | 'NF' | 'NO' | 'NC' | 'NZ' | 'IO' | 'OM' | 'NL' | 'BQ' | 'PK' | 'PW' | 'PA' | 'PG' | 'PY' | 'PE' | 'PN' | 'PF' | 'PL' | 'PT' | 'PR' | 'QA' | 'GB' | 'RW' | 'RO' | 'RU' | 'SB' | 'SV' | 'WS' | 'AS' | 'KN' | 'SM' | 'SX' | 'PM' | 'VC' | 'SH' | 'LC' | 'ST' | 'SN' | 'RS' | 'SC' | 'SL' | 'SG' | 'SY' | 'SO' | 'LK' | 'SZ' | 'ZA' | 'SD' | 'SS' | 'SE' | 'CH' | 'SR' | 'TH' | 'TW' | 'TZ' | 'TJ' | 'PS' | 'TF' | 'TL' | 'TG' | 'TK' | 'TO' | 'TT' | 'TN' | 'TC' | 'TM' | 'TR' | 'TV' | 'UA' | 'UG' | 'UY' | 'UZ' | 'VU' | 'VA' | 'VE' | 'VN' | 'VG' | 'VI' | 'WF' | 'YE' | 'DJ' | 'ZM' | 'ZW' | 'QU' | 'XB' | 'XU' | 'XN' | 'AX' | 'BL' | 'EH' | 'GF' | 'GP' | 'MF' | 'MQ' | 'RE' | 'SJ';
+
+/**
+ * LroeList_CountryMiembroType
+ *
+ * Closed list `CountryMiembroType` of the Batuz schema. Codes: `DE`, `AT`, `BE`, `BG`, `CZ`, `CY`, `HR`, `DK`, `SK`, `SI`, `ES`, `EE`, `FI`, `FR`, `GR`, `HU`, `IE`, `IT`, `LV`, `LT`, `LU`, `MT`, `NL`, `PL`, `PT`, `GB`, `RO`, `SE`.
+ */
+export type LroeListCountryMiembroType = 'DE' | 'AT' | 'BE' | 'BG' | 'CZ' | 'CY' | 'HR' | 'DK' | 'SK' | 'SI' | 'ES' | 'EE' | 'FI' | 'FR' | 'GR' | 'HU' | 'IE' | 'IT' | 'LV' | 'LT' | 'LU' | 'MT' | 'NL' | 'PL' | 'PT' | 'GB' | 'RO' | 'SE';
+
+/**
+ * LroeList_MedioDeCobroPagoEnum
+ *
+ * Closed list `MedioDeCobroPagoEnum` of the Batuz schema. Codes: `01` (`Transferencia`), `02` (`Cheque`), `03` (`No se cobra / paga (fecha límite de devengo / devengo forzoso en concurso de acreedores)`), `04` (`Otros medios de cobro o de pago`), `05` (`Domiciliación bancaria`).
+ */
+export type LroeListMedioDeCobroPagoEnum = '01' | '02' | '03' | '04' | '05';
+
+/**
+ * LroeList_MetodoEstimacionEnum
+ *
+ * Closed list `MetodoEstimacionEnum` of the Batuz schema. Codes: `EDS` (`Estimación directa simplificada`), `EDN` (`Estimación directa normal`), `RCM` (`Rendimiento capital mobiliario`), `RCI` (`Rendimiento capital inmobiliario`), `EDA` (`Estimación directa simplificada - Agricultura, ganadería`), `EDP` (`Estimación directa simplificada - Pesca`), `EDF` (`Estimación directa simplificada - Forestal`), `EDT` (`Estimación directa simplificada - Transporte`), `RTB` (`Rendimientos de trabajo`), `EDR` (`Estimación directa simplificada - Actividad artística`).
+ */
+export type LroeListMetodoEstimacionEnum = 'EDS' | 'EDN' | 'RCM' | 'RCI' | 'EDA' | 'EDP' | 'EDF' | 'EDT' | 'RTB' | 'EDR';
+
+/**
+ * LroeList_NIF_IVA
+ *
+ * Closed list `NIF_IVA` of the Batuz schema. Codes: `02` (`NIF-IVA`).
+ */
+export type LroeListNifIva = '02';
+
+/**
+ * LroeList_PeriodoEnum
+ *
+ * Closed list `PeriodoEnum` of the Batuz schema. Codes: `01` (`Enero`), `02` (`Febrero`), `03` (`Marzo`), `04` (`Abril`), `05` (`Mayo`), `06` (`Junio`), `07` (`Julio`), `08` (`Agosto`), `09` (`Septiembre`), `10` (`Octubre`), `11` (`Noviembre`), `12` (`Diciembre`), `0A` (`Anual`), `1T` (`1.º Trimestre`), `2T` (`2.º Trimestre`), `3T` (`3.º Trimestre`), `4T` (`4.º Trimestre`).
+ */
+export type LroeListPeriodoEnum = '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '0A' | '1T' | '2T' | '3T' | '4T';
+
+/**
+ * LroeList_ProvinciaEnum
+ *
+ * Closed list `ProvinciaEnum` of the Batuz schema. Codes: `1` (`ARABA/ÁLAVA`), `2` (`ALBACETE`), `3` (`ALICANTE/ALACANT`), `4` (`ALMERIA`), `5` (`AVILA`), `6` (`BADAJOZ`), `7` (`BALEARS (ILLES)`), `8` (`BARCELONA`), `9` (`BURGOS`), `10` (`CACERES`), `11` (`CADIZ`), `12` (`CASTELLON/CASTELLO`), `13` (`CIUDAD REAL`), `14` (`CORDOBA`), `15` (`CORUÑA (A)`), `16` (`CUENCA`), `17` (`GIRONA`), `18` (`GRANADA`), `19` (`GUADALAJARA`), `20` (`GIPUZKOA`), `21` (`HUELVA`), `22` (`HUESCA`), `23` (`JAEN`), `24` (`LEON`), `25` (`LLEIDA`), `26` (`RIOJA (LA)`), `27` (`LUGO`), `28` (`MADRID`), `29` (`MALAGA`), `30` (`MURCIA`), `31` (`NAVARRA`), `32` (`OURENSE`), `33` (`ASTURIAS`), `34` (`PALENCIA`), `35` (`PALMAS (LAS)`), `36` (`PONTEVEDRA`), `37` (`SALAMANCA`), `38` (`SANTA CRUZ DE TENERIFE`), `39` (`CANTABRIA`), `40` (`SEGOVIA`), `41` (`SEVILLA`), `42` (`SORIA`), `43` (`TARRAGONA`), `44` (`TERUEL`), `45` (`TOLEDO`), `46` (`VALENCIA/VALÈNCIA`), `47` (`VALLADOLID`), `48` (`BIZKAIA`), `49` (`ZAMORA`), `50` (`ZARAGOZA`), `51` (`CEUTA`), `52` (`MELILLA`).
+ */
+export type LroeListProvinciaEnum = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | '11' | '12' | '13' | '14' | '15' | '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24' | '25' | '26' | '27' | '28' | '29' | '30' | '31' | '32' | '33' | '34' | '35' | '36' | '37' | '38' | '39' | '40' | '41' | '42' | '43' | '44' | '45' | '46' | '47' | '48' | '49' | '50' | '51' | '52';
+
+/**
+ * LroeList_SiglasEnum
+ *
+ * Closed list `SiglasEnum` of the Batuz schema. Codes: `AC` (`Acceso`), `AL` (`Alameda`), `AP` (`Apartamentos`), `AV` (`Avenida`), `BJ` (`Bajada`), `BA` (`Barriada`), `BO` (`Barrio`), `BV` (`Bulevar`), `CL` (`Calle`), `CJ` (`Callejón`), `CZ` (`Calzada`), `CM` (`Camino`), `CP` (`Campa`), `CN` (`Cantón`), `CR` (`Carretera`), `CS` (`Caserio`), `CH` (`Chalet`), `CO` (`Conjunto`), `CT` (`Cuesta`), `DI` (`Diseminado`), `ED` (`Edificio`), `EN` (`Ensanche`), `EL` (`Escalinatas`), `ES` (`Estrada`), `EX` (`Explanada`), `FA` (`Falda`), `GV` (`Gran Vía`), `GP` (`Grupo`), `JD` (`Jardín`), `JS` (`Jardines`), `LG` (`Lugar`), `MC` (`Mercado`), `MT` (`Monte`), `ML` (`Muelle`), `PJ` (`Paraje`), `PE` (`Parque`), `PR` (`Particular`), `PS` (`Paseo`), `PZ` (`Plaza`), `PL` (`Plazuela`), `PB` (`Poblado`), `PG` (`Polígono`), `PC` (`Prolongación`), `PT` (`Puente`), `RM` (`Ramal`), `RP` (`Rampa`), `RR` (`Ribera`), `RO` (`Ronda`), `SD` (`Senda`), `SR` (`Sendero`), `SU` (`Subida`), `TR` (`Travesía`), `UR` (`Urbanización`), `VP` (`Vía Pública`), `VC` (`Viaducto`).
+ */
+export type LroeListSiglasEnum = 'AC' | 'AL' | 'AP' | 'AV' | 'BJ' | 'BA' | 'BO' | 'BV' | 'CL' | 'CJ' | 'CZ' | 'CM' | 'CP' | 'CN' | 'CR' | 'CS' | 'CH' | 'CO' | 'CT' | 'DI' | 'ED' | 'EN' | 'EL' | 'ES' | 'EX' | 'FA' | 'GV' | 'GP' | 'JD' | 'JS' | 'LG' | 'MC' | 'MT' | 'ML' | 'PJ' | 'PE' | 'PR' | 'PS' | 'PZ' | 'PL' | 'PB' | 'PG' | 'PC' | 'PT' | 'RM' | 'RP' | 'RR' | 'RO' | 'SD' | 'SR' | 'SU' | 'TR' | 'UR' | 'VP' | 'VC';
+
+/**
+ * LroeList_SistemaAmortizacionEnum
+ *
+ * Closed list `SistemaAmortizacionEnum` of the Batuz schema. Codes: `1` (`Amortización por tablas (coeficiente máximo)`), `2` (`Libertad de amortización`), `3` (`Amortización conjunta`), `4` (`Amortización decreciente`), `5` (`Bienes usados`), `6` (`Por turnos`), `7` (`Otros`).
+ */
+export type LroeListSistemaAmortizacionEnum = '1' | '2' | '3' | '4' | '5' | '6' | '7';
+
+/**
+ * LroeList_SituacionInmuebleEnum
+ *
+ * Closed list `SituacionInmuebleEnum` of the Batuz schema. Codes: `1` (`Inmueble con referencia catastral situado en cualquier punto del territorio español, excepto País Vasco y Navarra`), `2` (`Inmueble con referencia catastral/número fijo situado en la Comunidad Autónoma del País Vasco o en la Comunidad Foral de Navarra`), `3` (`Inmueble en cualquiera de las situaciones anteriores, pero sin referencia catastral ni número fijo`), `4` (`Inmueble situado en el extranjero`).
+ */
+export type LroeListSituacionInmuebleEnum = '1' | '2' | '3' | '4';
+
+/**
+ * LroeList_SubTipoBienEnum
+ *
+ * Closed list `SubTipoBienEnum` of the Batuz schema. Codes: `A1` (`Casa, habitación y oficina, uso comercial y/o servicios`), `A2` (`Uso industrial`), `B1` (`Casa, habitación y oficina, uso comercial y/o servicios`), `B2` (`Uso industrial`), `H1` (`Uso industrial`), `H2` (`Otros usos`).
+ */
+export type LroeListSubTipoBienEnum = 'A1' | 'A2' | 'B1' | 'B2' | 'H1' | 'H2';
+
+/**
+ * LroeList_TerritorioAltaActividadEnum
+ *
+ * Closed list `TerritorioAltaActividadEnum` of the Batuz schema. Codes: `1` (`Araba`), `2` (`Bizkaia`), `3` (`Gipuzkoa`), `4` (`Navarra`), `5` (`Estado`).
+ */
+export type LroeListTerritorioAltaActividadEnum = '1' | '2' | '3' | '4' | '5';
+
+/**
+ * LroeList_TipoAgrupacionEnum
+ *
+ * Closed list `TipoAgrupacionEnum` of the Batuz schema. Codes: `A` (`Amortización conjunta`), `T` (`Telefonía`), `V` (`Vehículos`).
+ */
+export type LroeListTipoAgrupacionEnum = 'A' | 'T' | 'V';
+
+/**
+ * LroeList_TipoBienEnum
+ *
+ * Closed list `TipoBienEnum` of the Batuz schema. Codes: `A` (`Local`), `B` (`Otros inmuebles`), `C` (`Medios de transporte`), `D` (`Teléfono fijo`), `E` (`Teléfono móvil`), `G` (`Mobiliario`), `H` (`Maquinaria`), `I` (`Equipo informático`), `J` (`Instalaciones`), `K` (`Inmovilizaciones intangibles`), `L` (`Otros inmovilizados materiales`), `M` (`Inmovilizaciones materiales en curso`), `N` (`Solar`), `O` (`Moldes, modelos, troqueles y matrices / Útiles y herramientas`).
+ */
+export type LroeListTipoBienEnum = 'A' | 'B' | 'C' | 'D' | 'E' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O';
+
+/**
+ * LroeList_TipoDeclaradoEnum
+ *
+ * Closed list `TipoDeclaradoEnum` of the Batuz schema. Codes: `D` (`Destinatario o destinataria`), `R` (`Remitente`).
+ */
+export type LroeListTipoDeclaradoEnum = 'D' | 'R';
+
+/**
+ * LroeList_TipoDocumentoIdentificativoEnum
+ *
+ * Closed list `TipoDocumentoIdentificativoEnum` of the Batuz schema. Codes: `02` (`NIF-IVA`), `03` (`Pasaporte`), `04` (`Documento oficial de identificación expedido por el país o territorio de residencia`), `05` (`Certificado Residencia`), `06` (`Otro documento Probatorio`).
+ */
+export type LroeListTipoDocumentoIdentificativoEnum = '02' | '03' | '04' | '05' | '06';
+
+/**
+ * LroeList_TipoIngresoEnum
+ *
+ * Closed list `TipoIngresoEnum` of the Batuz schema. Codes: `1` (`Percepciones incapacidad temporal`), `2` (`Subvenciones (subgrupo 74)`), `3` (`Ingresos financieros (subgrupo 76)`), `4` (`Ingresos extraordinarios y otros (subgrupos 73, 77 y 79)`), `5` (`Ingresos por periodificación`), `6` (`Transmisión de bien afecto (pérdida o ganancia patrimonial en el IRPF) a plazos`).
+ */
+export type LroeListTipoIngresoEnum = '1' | '2' | '3' | '4' | '5' | '6';
+
+/**
+ * LroeList_TipoOperacionEntidadSinFinesLucrativosEnum
+ *
+ * Closed list `TipoOperacionEntidadSinFinesLucrativosEnum` of the Batuz schema. Codes: `C` (`Compras: adquisiciones de bienes y servicios`), `V` (`Ventas: entregas de bienes y prestaciones de servicios`).
+ */
+export type LroeListTipoOperacionEntidadSinFinesLucrativosEnum = 'C' | 'V';
+
+/**
+ * LroeList_TipoOperacionIntracomunitariaEnum
+ *
+ * Closed list `TipoOperacionIntracomunitariaEnum` of the Batuz schema. Codes: `A` (`Envío o recepción de bienes para la realización de los informes periciales o trabajos mencionados en el artículo 70 Uno 7.º b) de la Norma Foral del IVA`), `B` (`Transferencias de bienes y adquisiciones intracomunitarias de bienes (artículo 9.3 y 16. 2 de la Norma Foral del IVA) incluidas, en ambos casos, las contempladas en las excepciones correspondientes a las letras e), f) y g) del artículo 9.3 de la Norma Foral del IVA`).
+ */
+export type LroeListTipoOperacionIntracomunitariaEnum = 'A' | 'B';
+
+/**
+ * LroeList_TipoOperacionProvisionSuplidoEnum
+ *
+ * Closed list `TipoOperacionProvisionSuplidoEnum` of the Batuz schema. Codes: `A` (`Provisión de fondos`), `B` (`Suplidos`).
+ */
+export type LroeListTipoOperacionProvisionSuplidoEnum = 'A' | 'B';
+
+/**
+ * LroeList_TipoOperacionVentasEnConsignaEnum
+ *
+ * Closed list `TipoOperacionVentasEnConsignaEnum` of the Batuz schema. Codes: `01` (`Expedición`), `02` (`Sustitución del destinatario o de la destinataria inicial`), `03` (`Entrega al destinatario o a la destinataria inicial o al sustituto o a la sustituta`), `04` (`Entrega distinta al destinatario o destinataria inicial o al sustituto o a la sustituta`), `05` (`Expedición a otro país`), `06` (`Destrucción, perdida, robo`), `07` (`Devolución al territorio de aplicación del impuesto dentro del plazo de 12 meses`), `08` (`Transcurso del plazo de 12 meses sin adquisición por el destinatario o la destinataria inicial o del sustituto o de la sustituta`), `09` (`Recepción`), `10` (`Adquisición`), `11` (`Retirada de bienes por parte del vendedor o de la vendedora`), `12` (`Destrucción o desaparición`).
+ */
+export type LroeListTipoOperacionVentasEnConsignaEnum = '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12';
+
+/**
+ * LroeList_TipoVehiculoEnum
+ *
+ * Closed list `TipoVehiculoEnum` of the Batuz schema. Codes: `T` (`Turismo`), `C` (`Camión`), `O` (`Otros`).
+ */
+export type LroeListTipoVehiculoEnum = 'T' | 'C' | 'O';
+
+/**
+ * LroeList_TituloEnum
+ *
+ * Closed list `TituloEnum` of the Batuz schema. Codes: `P` (`Propiedad`), `A` (`Alquiler`), `F` (`Arrendamiento financiero`), `O` (`Otros`).
+ */
+export type LroeListTituloEnum = 'P' | 'A' | 'F' | 'O';
+
+/**
+ * LroeProfile
+ *
+ * The LROE profile of your company: the Batuz model it keeps (`140` for natural persons and attribution entities, `240` for legal persons), its activities (IAE epigraphs), the cash-basis criteria, the four-day deadline and the automatic submission. There is one per company, so it has no `id`. A company that has no profile yet gets an empty one: `model: null`, `complete: false` and `missing_fields` with what it lacks.
+ */
+export type LroeProfile = {
+    object: 'lroe_profile';
+    /**
+     * Batuz model of the company: `140` or `240`; `null` while there is no profile.
+     */
+    model: '140' | '240' | null;
+    /**
+     * Kind of taxpayer of the model 140: `natural_person` or `attribution_entity`; `null` in the model 240 and without a profile.
+     */
+    taxpayer_kind: 'natural_person' | 'attribution_entity' | null;
+    /**
+     * Activities of the company, each one with its IAE epigraph. Exactly one is the default.
+     */
+    activities: Array<{
+        /**
+         * UUID v7 of the activity.
+         */
+        id: string;
+        /**
+         * IAE epigraph code.
+         */
+        epigraph: string;
+        /**
+         * Description of the activity, or `null`.
+         */
+        description: string | null;
+        /**
+         * Whether it is the default activity: the epigraph that fills the entries that do not name one.
+         */
+        is_default: boolean;
+    }>;
+    /**
+     * Whether the company applies the VAT cash-basis regime.
+     */
+    vat_cash_basis: boolean;
+    /**
+     * Date the VAT cash-basis regime started, or `null`.
+     */
+    vat_cash_basis_since: string | null;
+    /**
+     * Whether the company applies the collections and payments criterion (model 140 only).
+     */
+    collections_and_payments_criterion: boolean;
+    /**
+     * Date the collections and payments criterion started, or `null`.
+     */
+    collections_and_payments_since: string | null;
+    /**
+     * Whether the company has the four-day deadline to record its entries.
+     */
+    four_day_deadline: boolean;
+    /**
+     * Whether pending entries are submitted to Batuz automatically.
+     */
+    auto_send: boolean;
+    /**
+     * First fiscal year in which Factuarea records the capital goods (a product decision, not a legal start date); only with the model 140, otherwise `null`.
+     */
+    capital_goods_first_year: number | null;
+    /**
+     * Whether the profile has everything it needs to submit entries.
+     */
+    complete: boolean;
+    /**
+     * Names of what the profile still lacks (`model`, `activities`…); empty when `complete`.
+     */
+    missing_fields: Array<string>;
+};
+
+/**
+ * LroeSubmission
+ *
+ * A submission to the entries service of Bizkaia: a batch of entries of one chapter and fiscal year, with the verdict of Batuz. It is also the snapshot of the event `lroe.batch_processed`. The count of submissions per state of a list (`counts_by_status`) is not part of one submission: it travels in the envelope of the list.
+ */
+export type LroeSubmission = {
+    /**
+     * UUID v7 of the submission.
+     */
+    id: string;
+    object: 'lroe_submission';
+    /**
+     * Batuz model of the submission.
+     */
+    model: '140' | '240';
+    /**
+     * Fiscal year of the submission.
+     */
+    fiscal_year: number;
+    /**
+     * Chapter of the submission (`2.1`, `6`).
+     */
+    chapter: string;
+    /**
+     * Batuz operation: `A00` (create), `M00` (modify), `AN0` (annul) or `C00` (query).
+     */
+    operation: 'A00' | 'M00' | 'AN0' | 'C00';
+    /**
+     * State of the submission. `correct`, `partially_correct` and `incorrect` are the verdicts of Batuz; `transport_error` is a failure to reach it and can be retried, like `incorrect`.
+     */
+    status: 'prepared' | 'sent' | 'correct' | 'partially_correct' | 'incorrect' | 'transport_error';
+    /**
+     * Entries the submission carries.
+     */
+    entries_count: number;
+    /**
+     * Entries per verdict.
+     */
+    counts: {
+        /**
+         * Accepted without errors.
+         */
+        correct: number;
+        /**
+         * Accepted with errors.
+         */
+        with_errors: number;
+        /**
+         * Rejected.
+         */
+        incorrect: number;
+    };
+    /**
+     * When it was sent to Batuz, or `null`.
+     */
+    sent_at: string | null;
+    /**
+     * When the answer was processed, or `null`.
+     */
+    processed_at: string | null;
+    /**
+     * Global response code of Batuz, or `null`.
+     */
+    response_code: string | null;
+    /**
+     * `automatic` (the automatic submission) or `manual` (a person asked for it; also a retry).
+     */
+    trigger: 'automatic' | 'manual';
+    /**
+     * Name of the person who launched it; `null` when it is automatic or the person could not be resolved.
+     */
+    launched_by: string | null;
+    /**
+     * Entries accepted with errors or rejected in this submission (up to 50), with the codes and messages of Batuz. Only in the detail of a submission: empty in a list.
+     */
+    attention_entries: Array<{
+        /**
+         * UUID v7 of the entry.
+         */
+        entry_id: string;
+        /**
+         * Number of the document of the entry.
+         */
+        document_number: string;
+        /**
+         * Name of the counterparty of the entry (the supplier or the customer of its document), or `null` when the entry has none.
+         */
+        counterparty: string | null;
+        /**
+         * What Batuz answered for the entry in this submission.
+         */
+        status: 'registered_with_errors' | 'rejected';
+        /**
+         * Codes of Batuz, as it sent them.
+         */
+        codes: Array<string>;
+        /**
+         * Messages of Batuz, in Spanish as it sends them.
+         */
+        messages: Array<string>;
+    }>;
+};
+
+/**
+ * LroeSubmissionCountsByStatus
+ *
+ * Number of submissions of the company per state: the `counts_by_status` key of the envelope of `GET /v1/companies/{company}/lroe/submissions`, always with the six states (a state that has none is `0`). It counts every submission of the `model` and `fiscal_year` filters of the list, not only the ones of the page: `chapter`, `status` and `search` narrow the list but not these counts.
+ */
+export type LroeSubmissionCountsByStatus = {
+    /**
+     * Submissions in the state `prepared`.
+     */
+    prepared: number;
+    /**
+     * Submissions in the state `sent`.
+     */
+    sent: number;
+    /**
+     * Submissions in the state `correct`.
+     */
+    correct: number;
+    /**
+     * Submissions in the state `partially_correct`.
+     */
+    partially_correct: number;
+    /**
+     * Submissions in the state `incorrect`.
+     */
+    incorrect: number;
+    /**
+     * Submissions in the state `transport_error`.
+     */
+    transport_error: number;
+};
+
+/**
+ * LroeSummary
+ *
+ * The counts of your Batuz book for one fiscal year, and the deadlines that are coming. It is not an entity, so it has no `id`, and it carries no amounts or tax IDs.
+ */
+export type LroeSummary = {
+    object: 'lroe_summary';
+    /**
+     * Fiscal year the counts are of.
+     */
+    fiscal_year: number;
+    /**
+     * Entries per chapter and state.
+     */
+    chapters: Array<{
+        /**
+         * Batuz model of the chapter.
+         */
+        model: '140' | '240';
+        /**
+         * Chapter number (`2.1`, `6`).
+         */
+        chapter: string;
+        /**
+         * Number of entries per state of the entry (`needs_review`, `pending`, `submitted`, `registered`, `registered_with_errors`, `rejected`, `excluded`, `annulled`). A state that has none is absent and counts as zero.
+         */
+        by_status: {
+            [key: string]: number;
+        };
+    }>;
+    /**
+     * Entries ready to be submitted, in every chapter.
+     */
+    pending_total: number;
+    /**
+     * Entries that wait for a person to complete them, in every chapter.
+     */
+    needs_review_total: number;
+    /**
+     * The deadlines of the entries that are not recorded yet, one per regime and date.
+     */
+    deadlines: Array<{
+        /**
+         * Regime of the deadline: `quarterly`, `four_day` or `annual`.
+         */
+        regime: 'quarterly' | 'four_day' | 'annual';
+        /**
+         * Last day to record the entries.
+         */
+        due_on: string;
+        /**
+         * Entries ready to be submitted that are due that day. It is a count, not an amount.
+         */
+        pending: number;
+        /**
+         * Entries that still need a person and are due that day.
+         */
+        needs_review: number;
+        /**
+         * Whether the deadline has passed.
+         */
+        overdue: boolean;
+    }>;
 };
 
 /**
@@ -19877,6 +26655,14 @@ export type NifTransfer = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
 };
 
 /**
@@ -19950,6 +26736,14 @@ export type NifTransferWithSecret = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
     /**
      * The plaintext secret, returned ONCE and never again. Treat it as a credential: anyone holding it can take the NIF (or only the recipient account, when one is set). `null` only in an idempotent replay of the issuance, because the secret is never stored.
      */
@@ -20050,7 +26844,7 @@ export type Notification = {
      */
     entity_type: string | null;
     /**
-     * UUID of the related resource, or `null`. For task notifications (`entity_type` = `task`) it is the UUID of the task, ready for `GET /v1/companies/{company}/tasks/{task}`.
+     * UUID of the related resource, or `null`. For task notifications (`entity_type` = `task`) it is the UUID of the task, ready for `GET /v1/companies/{company}/tasks/{task}`. Also `null` when the credential does not cover the read scope of the related document.
      */
     entity_id: string | null;
     /**
@@ -22385,6 +29179,35 @@ export type PreviewPurchaseReorderSuggestionRequest = {
 };
 
 /**
+ * PreviewRequirementRemissionV1Request
+ *
+ * Count what a requirement remission would send, without creating anything or calling the AEAT. Send exactly one of `period` (`from` and `to`) or `record_ids` (1 to 1,000 ids), and optionally the `reference` (letters and digits only, 1 to 18 characters) to learn whether it is open, closed or has a remission in progress.
+ */
+export type PreviewRequirementRemissionV1Request = {
+    /**
+     * Optional reference of the requirement (`RefRequerimiento`). Only ASCII letters and digits are accepted, from 1 to 18 characters (`^[A-Za-z0-9]{1,18}$`), with no inner spaces, hyphens, slashes, dots or accented letters, because the AEAT rejects any other character; spaces at either end are trimmed. A value that breaks this format is rejected with 422: `error.code` `invalid_param_value`, `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`. When sent, the response reports whether it is `open`, `closed` or `in_progress`.
+     */
+    reference?: string | null;
+    /**
+     * Select every signed NO VERI*FACTU record issued in a period. Send it or `record_ids`, never both.
+     */
+    period?: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive), by issue date.
+         */
+        from?: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `period.from`.
+         */
+        to?: string;
+    };
+    /**
+     * Public identifiers (UUID v7) of the records to send, from 1 to 1,000 and without repeats. Each must be a VeriFactu billing record of your company generated in NO VERI*FACTU with its signed XML stored; they are sent in chain order. Send it or `period`, never both.
+     */
+    record_ids?: Array<string>;
+};
+
+/**
  * PreviewTaskTimeInvoiceV1Request
  */
 export type PreviewTaskTimeInvoiceV1Request = {
@@ -22516,6 +29339,10 @@ export type Product = {
     object: 'product';
     name: string;
     sku: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology, up to 64 characters), as opposed to the ones of its variants and presentations. Unique in the catalog of your company together with those. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. `null` when the product has none. `all` view only.
+     */
+    barcode?: string | null;
     price?: Money;
     currency: string;
     /**
@@ -23255,6 +30082,10 @@ export type Proforma = {
      * Indicates whether the shareable public link is currently active.
      */
     link_is_active: boolean;
+    /**
+     * State of the public share link: `never_activated` (never shared, it does not open), `active` or `revoked` (switched off by the owner). `link_is_active` is `true` only when it is `active`.
+     */
+    link_state: 'never_activated' | 'active' | 'revoked';
     /**
      * Sales order this proforma was converted into, as `{id, number, status, status_label, created_at}`, or `null` when it was not converted into one. A proforma converted into a sales order is in the `converted` status.
      */
@@ -24176,15 +31007,19 @@ export type PublicDocumentStatus = {
 export type PublicLink = {
     object: 'public_link';
     /**
-     * Absolute URL of the public link to share with the client.
+     * Absolute URL of the public link to share with the client, or `null` while the link is not open (`state` is `never_activated` or `revoked`, or it has expired): it is activated when the document is sent or shared.
      */
-    url: string;
+    url: string | null;
     /**
      * UUID v7 of the document the link points to.
      */
     id: string;
     /**
-     * Indicates whether the public link is currently active.
+     * State of the public link: `never_activated` (never turned on: it is activated when the document is sent or shared), `active` (open right now) or `revoked` (turned off by the owner).
+     */
+    state: 'never_activated' | 'active' | 'revoked';
+    /**
+     * Indicates whether the public link is currently active (`true` only when `state` is `active`).
      */
     enabled: boolean;
     /**
@@ -24453,7 +31288,7 @@ export type PurchaseInvoiceLine = {
     subtotal: string;
     taxes: string;
     /**
-     * Withholding amount of the line (`subtotal * retention_rate / 100`). The line total follows `subtotal + taxes − retention_amount + surcharge_amount`.
+     * Withholding amount of the line (`subtotal * retention_rate / 100`). It subtracts from the line `total`.
      */
     retention_amount: string;
     /**
@@ -24464,6 +31299,9 @@ export type PurchaseInvoiceLine = {
      * Whether the line VAT is deductible. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]).
      */
     vat_deductible: boolean;
+    /**
+     * Amount of the line that is paid to the supplier, so the line totals add up to the purchase invoice `total`. It is `subtotal + taxes − retention_amount + surcharge_amount`, except when the purchase invoice self-assesses the VAT (`operation_class` `intracomunitaria` or `isp`): then it is `subtotal − retention_amount + surcharge_amount`, because the self-assessed VAT is declared by the buyer and not paid to the supplier. That VAT is still reported in `taxes`.
+     */
     total: string;
     /**
      * LIVA exemption cause (E1–E6) or non-subjection cause (N1/N2) declared for this line, or null when the line does not declare one.
@@ -27711,6 +34549,10 @@ export type Quote = {
      */
     link_is_active: boolean;
     /**
+     * State of the public share link: `never_activated` (never shared, it does not open), `active` or `revoked` (switched off by the owner). `link_is_active` is `true` only when it is `active`.
+     */
+    link_state: 'never_activated' | 'active' | 'revoked';
+    /**
      * Sales order this quote was converted into, as `{id, number, status, status_label, created_at}`, or `null` when it was not converted into one. A quote converted into a sales order is in the `converted` status.
      */
     sales_order: {
@@ -27966,6 +34808,26 @@ export type ReceiveStockTransferRequest = {
          */
         destination_location_id?: string | null;
     }>;
+};
+
+/**
+ * ReconcileLroeChapterV1Request
+ *
+ * Queue the check of what Batuz holds for one chapter and fiscal year. `model`, `chapter` and `fiscal_year` are required.
+ */
+export type ReconcileLroeChapterV1Request = {
+    /**
+     * Batuz model of the chapter: `140` or `240`.
+     */
+    model: '140' | '240';
+    /**
+     * Chapter to check against what Batuz holds (`2.1`, `6`…). It must belong to the model.
+     */
+    chapter: string;
+    /**
+     * Fiscal year to check (four digits).
+     */
+    fiscal_year: number;
 };
 
 /**
@@ -28616,6 +35478,35 @@ export type RefundReturnRequest = {
 };
 
 /**
+ * RegeneratedPublicLink
+ *
+ * Result of regenerating the public link of a document: the new secret that identifies it and the URL that carries it. The previous URL and the public `id` of the document stop opening it. The secret is returned in plaintext exactly once; repeating the request with the same `Idempotency-Key` returns this body with `secret` and `url` as `null`.
+ */
+export type RegeneratedPublicLink = {
+    object: 'public_link_regeneration';
+    /**
+     * New secret of the link: 64 lowercase hexadecimal characters, the last segment of `url`. Shown once; it cannot be read again, and the idempotent replay returns `null`. Treat it as a credential: whoever has it opens the document.
+     */
+    secret: string | null;
+    /**
+     * Absolute public URL ready to send to the recipient (`/d/{secret}`). It replaces the previous one, which stops opening the document immediately. `null` in the idempotent replay, because it carries the secret.
+     */
+    url: string | null;
+    /**
+     * Expiration of the link (ISO 8601). Regenerating does not change it.
+     */
+    expires_at: string;
+    /**
+     * State of the link after regenerating: always `active`, because only an active link can be regenerated.
+     */
+    state: 'active';
+    /**
+     * Moment the secret was replaced (ISO 8601).
+     */
+    regenerated_at: string;
+};
+
+/**
  * RegisterCompanyRepresentationV1Request
  *
  * Register the representation that authorizes Factuarea to remit your VeriFactu records to AEAT on your behalf. Send `multipart/form-data`: `kind`, `signer_name`, `signer_tax_id` and `granted_on` are required, plus the evidence — `document` (PDF, up to 5 MB) for the signed annex I, and `document` or `power_of_attorney_reference` for a power of attorney. The optional `valid_until` sets the last day of validity: without it the representation does not expire. An active representation that already exists is revoked and kept in the history.
@@ -28737,6 +35628,38 @@ export type RegisterPurchaseInvoicePaymentRequest = {
     bank_account_id?: number | null;
     reference?: string | null;
     notes?: string | null;
+};
+
+/**
+ * RegisterSubmissionAuthorizationV1Request
+ *
+ * Register the authorization that lets Factuarea submit your TicketBAI files with its own certificate on your behalf. Send `multipart/form-data`: `kind`, `signer_name`, `signer_tax_id`, `granted_on` and `document` (the signed PDF, up to 10 MB) are required; `valid_until` is optional and, without it, the authorization does not expire. A current authorization is replaced and kept in the history.
+ */
+export type RegisterSubmissionAuthorizationV1Request = {
+    /**
+     * Annex the authorization is made under: `gipuzkoa_social_collaboration` or `bizkaia_lroe_representation`.
+     */
+    kind: AuthorizationKind;
+    /**
+     * Name of the person who signed the authorization (2 to 255 characters).
+     */
+    signer_name: string;
+    /**
+     * Tax ID (NIF) of the signer.
+     */
+    signer_tax_id: string;
+    /**
+     * Date on which the authorization was granted (`YYYY-MM-DD`). It cannot be in the future.
+     */
+    granted_on: string;
+    /**
+     * Last day of validity (`YYYY-MM-DD`), optional: without it the authorization does not expire. It must be later than `granted_on`.
+     */
+    valid_until?: string | null;
+    /**
+     * The signed authorization as a PDF (up to 10 MB, validated by magic bytes). It is custodied encrypted, counts against your storage quota and is downloaded with `GET …/ticketbai/authorization/file`.
+     */
+    document: Blob | File;
 };
 
 /**
@@ -32571,13 +39494,17 @@ export type SalesOrderPublicLink = {
      */
     object: 'public_link';
     /**
-     * Absolute URL of the public page of the order.
+     * Absolute URL of the public page of the order, or `null` while the link is not open (`state` is `never_activated` or `revoked`, or it has expired).
      */
-    url: string;
+    url: string | null;
     /**
      * Opaque identifier (UUID v7) of the sales order the link points to.
      */
     id: string;
+    /**
+     * State of the order public link: `never_activated` (never turned on: it is activated when the order is sent or shared), `active` (open right now) or `revoked` (turned off by the owner).
+     */
+    state: 'never_activated' | 'active' | 'revoked';
     /**
      * Whether the link opens now: neither revoked nor expired.
      */
@@ -33370,7 +40297,7 @@ export type SendAccountWebhookTestV1Request = {
     /**
      * Event type to simulate. It must be one the endpoint subscribes to; when omitted the first subscribed type is used.
      */
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | null;
 };
 
 /**
@@ -33497,6 +40424,26 @@ export type SendInvoiceRequest = {
      * UUID of the presentation the caller reviewed. If it is no longer the current presentation of the document the request is rejected with 409 and nothing is changed. It only takes effect when revisioned presentation is enabled for the company; otherwise it is ignored. Only for re-sending an invoice that already has a retained capture; when a draft is issued and sent in one step it is not needed, because the email carries the capture the issue just left.
      */
     expected_presentation_uuid?: string | null;
+};
+
+/**
+ * SendLroeSubmissionsV1Request
+ *
+ * Queue the submission of the pending LROE entries. Every field is optional and only narrows what is sent; `chapter` needs its `model`.
+ */
+export type SendLroeSubmissionsV1Request = {
+    /**
+     * Batuz model to limit the submission to: `140` or `240`. Required when you send `chapter`.
+     */
+    model?: '140' | '240' | null;
+    /**
+     * Only the entries of this chapter (`2.1`, `6`…); send `model` with it. Omit it to send every pending chapter.
+     */
+    chapter?: string | null;
+    /**
+     * Only the entries of this fiscal year (four digits). Omit it to send every year.
+     */
+    fiscal_year?: number | null;
 };
 
 /**
@@ -33635,7 +40582,7 @@ export type SendStockTransferV1Request = {
  * Trigger a test delivery to the webhook endpoint. `type` is optional: when omitted the endpoint first subscribed event is used; when set it must belong to the closed event catalog and be one of the endpoint subscribed events (otherwise 422).
  */
 export type SendTestEventRequest = {
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | null;
 };
 
 /**
@@ -37173,9 +44120,9 @@ export type TaskEntityLink = {
      */
     entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
     /**
-     * UUID of the linked entity.
+     * UUID of the linked entity. `null` when the credential does not cover the read scope of the linked document (the link is still returned, with its `entity_type`).
      */
-    entity_id: string;
+    entity_id: string | null;
     /**
      * `false` when the entity was deleted or its module is no longer accessible, or when the key lacks the read scope of the entity resource (for example `invoices:read`); the link is still returned, with `summary: null`.
      */
@@ -38659,6 +45606,687 @@ export type TenantPdfTemplateList = {
 };
 
 /**
+ * TicketBaiAuthorization
+ *
+ * The authorization that lets Factuarea submit your TicketBAI files with its own certificate on your behalf. The signed copy is never part of the response: download it with `GET /v1/companies/{company}/ticketbai/authorization/file`.
+ */
+export type TicketBaiAuthorization = {
+    /**
+     * UUID v7 of the authorization.
+     */
+    id: string;
+    object: 'ticketbai_authorization';
+    /**
+     * Annex the authorization is made under.
+     */
+    kind: 'gipuzkoa_social_collaboration' | 'bizkaia_lroe_representation';
+    /**
+     * State: `active`, `expired` (`valid_until` passed) or `revoked` (terminal).
+     */
+    status: 'active' | 'expired' | 'revoked';
+    /**
+     * Name of the person who signs.
+     */
+    signer_name: string;
+    /**
+     * Tax ID of the person who signs.
+     */
+    signer_tax_id: string;
+    /**
+     * Date the authorization was granted.
+     */
+    granted_on: string;
+    /**
+     * Last day of validity, or `null` when it does not expire.
+     */
+    valid_until: string | null;
+    /**
+     * When it was revoked, or `null`.
+     */
+    revoked_at: string | null;
+    /**
+     * Whether the signed copy is custodied.
+     */
+    has_document: boolean;
+};
+
+/**
+ * TicketBaiChainValidation
+ *
+ * Result of recomputing and verifying the chain of the TicketBAI altas of your company; no record is changed. Returned by `POST /v1/companies/{company}/ticketbai/chain/validate`, a read.
+ */
+export type TicketBaiChainValidation = {
+    object: 'ticketbai_chain_validation';
+    /**
+     * Whether there is no anomaly.
+     */
+    valid: boolean;
+    /**
+     * Altas checked.
+     */
+    records_checked: number;
+    /**
+     * Anomalies found, in chain order.
+     */
+    anomalies: Array<{
+        /**
+         * Position where the anomaly is detected.
+         */
+        position: number;
+        /**
+         * Anomaly: a position is missing between two altas, the link does not match the previous one, an alta has no link, or the stored TBAI code does not match the signature.
+         */
+        code: 'position_gap' | 'link_mismatch' | 'link_missing' | 'identifier_mismatch';
+        /**
+         * Message in Spanish.
+         */
+        message: string;
+        /**
+         * UUID v7 of the record of that position, or `null` when it is a gap (the missing record).
+         */
+        record_id: string | null;
+        /**
+         * Issued number of its invoice, or `null` without a record.
+         */
+        invoice_number: string | null;
+    }>;
+    /**
+     * When the validation was run.
+     */
+    checked_at: string;
+};
+
+/**
+ * TicketBaiConfig
+ *
+ * TicketBAI configuration of your company: activation, signing mode and credential, the requirements to activate it, the software data and the notification emails. Returned by `GET /v1/companies/{company}/ticketbai/config` and `PATCH /v1/companies/{company}/ticketbai/settings`. No certificate, key or password is ever exposed.
+ */
+export type TicketBaiConfig = {
+    object: 'ticketbai_config';
+    /**
+     * Whether TicketBAI is effectively active for the company: its settings are active AND the instance has TicketBAI switched on.
+     */
+    enabled: boolean;
+    /**
+     * Foral territory: the one of the active settings and, if there are none, the one of the confirmed tax authority; `null` when it is not a foral one.
+     */
+    territory: 'araba' | 'bizkaia' | 'gipuzkoa' | null;
+    /**
+     * Effective competent tax authority of the company. Only `araba`, `bizkaia` and `gipuzkoa` can activate TicketBAI.
+     */
+    tax_authority: 'aeat' | 'araba' | 'bizkaia' | 'gipuzkoa' | 'navarra';
+    /**
+     * Environment of the tax authority services. It is set by the Factuarea instance, not per company.
+     */
+    environment: 'test' | 'production';
+    /**
+     * When TicketBAI was activated, or `null`.
+     */
+    activated_at: string | null;
+    /**
+     * When TicketBAI was deactivated, or `null`.
+     */
+    deactivated_at: string | null;
+    /**
+     * Signing mode in use or chosen: `own_certificate` or `third_party` (Factuarea signs under a submission authorization).
+     */
+    signing_mode: 'own_certificate' | 'third_party';
+    /**
+     * Signing modes this instance offers to the company.
+     */
+    available_signing_modes: Array<'own_certificate' | 'third_party'>;
+    /**
+     * Both signing modes with their own availability.
+     */
+    signing_modes: Array<{
+        value: 'own_certificate' | 'third_party';
+        /**
+         * Whether the mode can be used today.
+         */
+        available: boolean;
+        /**
+         * Why it cannot be used: `authorization_missing` (third party without a submission authorization), `third_party_disabled` (this instance does not offer it in the territory) or `certificate_missing` (no usable certificate of yours); `null` when available.
+         */
+        unavailable_reason: 'authorization_missing' | 'third_party_disabled' | 'certificate_missing' | null;
+    }>;
+    /**
+     * The credential the files are signed with, or `null` when there is none. Holder and validity only: nothing that can sign.
+     */
+    signing_credential: {
+        /**
+         * Holder of the certificate.
+         */
+        holder_name: string;
+        /**
+         * End of validity of the certificate, or `null`.
+         */
+        valid_until: string | null;
+        /**
+         * Where the credential comes from: your own certificate, an authorization to sign on your behalf or the certificate of Factuarea.
+         */
+        kind: 'own_certificate' | 'representation' | 'system_certificate';
+    } | null;
+    /**
+     * Checklist to activate TicketBAI, in order.
+     */
+    requirements: Array<{
+        /**
+         * Requirement.
+         */
+        key: 'foral_authority_confirmed' | 'territory_available' | 'issuer_profile_complete' | 'company_not_sandbox' | 'signing_credential' | 'lroe_profile';
+        /**
+         * Whether it is met.
+         */
+        met: boolean;
+        /**
+         * Why it is not met, when the key has a reason to give; otherwise `null`.
+         */
+        detail: string | null;
+    }>;
+    /**
+     * Data of the TicketBAI software that signs the files.
+     */
+    software: {
+        /**
+         * Tax ID of the software developer.
+         */
+        developer_tax_id: string;
+        /**
+         * Name of the software developer.
+         */
+        developer_name: string;
+        /**
+         * Software name.
+         */
+        name: string;
+        /**
+         * Software version.
+         */
+        version: string;
+    };
+    /**
+     * Emails that receive the TicketBAI notices (up to 5).
+     */
+    notification_emails: Array<string>;
+    /**
+     * Whether the company can, in principle, activate TicketBAI: its tax authority is a confirmed foral one and the territory is offered by this instance.
+     */
+    available: boolean;
+    /**
+     * The first of those two requirements that is not met, or `null` when `available`.
+     */
+    unavailable_reason: 'foral_authority_confirmed' | 'territory_available' | null;
+};
+
+/**
+ * TicketBaiCorrectableField
+ *
+ * A field of a TicketBAI record that can be corrected: its key (the one of `changes`), type, limits and current value.
+ */
+export type TicketBaiCorrectableField = {
+    /**
+     * Key of the field; the same one `changes` uses.
+     */
+    key: string;
+    /**
+     * Type of the value.
+     */
+    type: 'boolean' | 'string' | 'enum' | 'decimal' | 'date' | 'integer' | 'list' | 'object';
+    /**
+     * Whether the element is mandatory in the file: its value cannot be left empty.
+     */
+    required: boolean;
+    /**
+     * Whether THIS file has the data; when `false`, `current_value` is `null` and changing it is rejected with `field_not_applicable`.
+     */
+    applicable: boolean;
+    /**
+     * Whether the data only identifies or labels: it is shown and never sent as a change.
+     */
+    read_only: boolean;
+    /**
+     * Only the limits that apply, among `values`, `max_length`, `min_length`, `pattern`, `decimals`, `max_integer_digits`, `min`, `min_items`, `max_items` and `distinct`.
+     */
+    limits: {
+        [key: string]: unknown;
+    };
+    /**
+     * In a list of scalars, the type of each element; otherwise `null`.
+     */
+    item_type: string | null;
+    /**
+     * In a list of objects or in an object, its subfields.
+     */
+    item_fields: Array<TicketBaiCorrectableField>;
+    /**
+     * Current value, with the same shape `changes` takes plus the read-only data (`label`, `nature`, `is_foreign`, `editable_fields`): a scalar, a list, a map or `null`. Its shape depends on the field, so it has no `type`. The MCP withholds the fiscal values (`current_value_withheld`).
+     */
+    current_value: unknown;
+};
+
+/**
+ * TicketBaiCorrection
+ *
+ * A correction (Zuzendu) of a TicketBAI record: a new file the tax authority receives to fix or amend the original.
+ */
+export type TicketBaiCorrection = {
+    /**
+     * UUID v7 of the correction.
+     */
+    id: string;
+    object: 'ticketbai_correction';
+    /**
+     * Kind of correction.
+     */
+    kind: 'subsanacion' | 'modificacion' | 'subsanacion_anulacion';
+    /**
+     * State of the correction with the tax authority.
+     */
+    status: 'pending' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error';
+    /**
+     * When the correction was submitted, or `null` while it is `pending`.
+     */
+    submitted_at: string | null;
+    /**
+     * Answer of the tax authority.
+     */
+    response: {
+        /**
+         * Response code, or `null`.
+         */
+        code: string | null;
+        messages: Array<{
+            /**
+             * Code of the message.
+             */
+            code: string;
+            /**
+             * Description of the message.
+             */
+            description: string;
+        }>;
+    };
+    created_at: string;
+};
+
+/**
+ * TicketBaiRecord
+ *
+ * A TicketBAI record: the signed file (alta) or the cancellation file (anulación) of an invoice, with its place in the chain and its state with the foral tax authority. It never carries the XML, the full signature, the receipt or the issuer tax ID: the XML is downloaded with `GET /v1/companies/{company}/ticketbai/records/{record}/xml`.
+ */
+export type TicketBaiRecord = {
+    /**
+     * UUID v7 of the TicketBAI record.
+     */
+    id: string;
+    object: 'ticketbai_record';
+    /**
+     * Kind of file: `alta` (the invoice) or `anulacion` (its cancellation).
+     */
+    kind: 'alta' | 'anulacion';
+    /**
+     * Foral territory the file belongs to and is submitted to.
+     */
+    territory: 'araba' | 'bizkaia' | 'gipuzkoa';
+    /**
+     * UUID v7 of the invoice the file belongs to.
+     */
+    invoice_id: string | null;
+    /**
+     * Full issued number of the invoice (series prefix included).
+     */
+    invoice_number: string;
+    /**
+     * Series as written in the file (`SerieFactura`), or `null` when the invoice has none.
+     */
+    series: string | null;
+    /**
+     * Number without the series prefix, as written in the file (`NumFactura`).
+     */
+    number: string;
+    /**
+     * Issue date of the invoice (`YYYY-MM-DD`, Europe/Madrid).
+     */
+    issue_date: string;
+    /**
+     * State of the file with the tax authority. `blocked` needs an action from you (a certificate or an authorization is missing) and holds back the chain; `error` retries by itself with a backoff.
+     */
+    status: 'pending' | 'blocked' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error' | 'corrected' | 'resubmitted_without_guarantor';
+    /**
+     * Position in the chain of your company; `null` in a cancellation file, which is not chained.
+     */
+    chain_position: number | null;
+    /**
+     * TBAI code (`TBAI-…`) of the file; `null` only in a cancellation file that has none.
+     */
+    tbai_identifier: string | null;
+    /**
+     * URL of the tax authority verification QR; `null` in a cancellation file, which has no QR.
+     */
+    qr_url: string | null;
+    /**
+     * Who signed the file: `own_certificate` (your certificate) or `third_party` (the certificate of Factuarea under an authorization).
+     */
+    signing_mode: 'own_certificate' | 'third_party';
+    /**
+     * When the file was last submitted, or `null` if it never was.
+     */
+    submitted_at: string | null;
+    /**
+     * When the tax authority received the file, or `null` until then.
+     */
+    accepted_at: string | null;
+    /**
+     * Last answer of the tax authority.
+     */
+    response: {
+        /**
+         * Last response code (up to 20 characters; the four-digit ones of Gipuzkoa are kept whole), or `null`.
+         */
+        code: string | null;
+        /**
+         * Messages of the last answer, in Spanish as the tax authority sends them.
+         */
+        messages: Array<string>;
+    };
+    /**
+     * Submission attempts made so far.
+     */
+    attempts: number;
+    /**
+     * When the next automatic attempt is due; only in `error`.
+     */
+    next_retry_at: string | null;
+    /**
+     * Why the file is `blocked` (for example `signing_certificate_unavailable`, `submission_authorization_missing` or `sender_certificate_rejected`), or `null`.
+     */
+    block_reason: string | null;
+    /**
+     * Number of corrections created for this file.
+     */
+    corrections_count: number;
+    created_at: string;
+    /**
+     * Name of the recipient when the file was signed; `null` in a simplified invoice with no recipient. Not published by the MCP.
+     */
+    client_name: string | null;
+    /**
+     * Total of the invoice as a decimal string with two decimals. Not published by the MCP.
+     */
+    total_amount: string;
+    /**
+     * Total VAT quota at signing as a decimal string with two decimals, or `null`. Not published by the MCP.
+     */
+    vat_amount: string | null;
+    /**
+     * Invoice type written in the file (`TipoFactura`), or `null` in a cancellation file.
+     */
+    invoice_kind: 'F1' | 'F2' | 'F3' | 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | null;
+    /**
+     * First ten and last eight characters of the signature separated by `…`; `null` when the file is not signed. Never the whole signature. Not published by the MCP.
+     */
+    signature_excerpt: string | null;
+    /**
+     * The record before this one in the chain of your company and territory, or `null` in the first.
+     */
+    previous_record: {
+        /**
+         * UUID v7 of the previous record.
+         */
+        id: string;
+        /**
+         * Invoice number of the previous record.
+         */
+        invoice_number: string;
+    } | null;
+    /**
+     * The last correction of the record, or `null` if there is none.
+     */
+    last_correction: {
+        /**
+         * When the correction was created.
+         */
+        corrected_at: string;
+        /**
+         * Kind of correction.
+         */
+        kind: 'subsanacion' | 'modificacion' | 'subsanacion_anulacion';
+        /**
+         * Keys of `changes` the correction carried.
+         */
+        fields: Array<string>;
+    } | null;
+};
+
+/**
+ * TicketBaiRecordCorrectableData
+ *
+ * What can be corrected in a TicketBAI record today: the correctable fields with their current value and limits, and the data that cannot change. A record that is not corrected is not an error: `correctable` is `false` and `reason` says why. Returned by `GET /v1/companies/{company}/ticketbai/records/{record}/correctable-data`.
+ */
+export type TicketBaiRecordCorrectableData = {
+    object: 'ticketbai_record_correctable_data';
+    /**
+     * UUID v7 of the record.
+     */
+    record_id: string;
+    /**
+     * Kind of the record.
+     */
+    record_kind: 'alta' | 'anulacion';
+    /**
+     * State of the record.
+     */
+    record_status: 'pending' | 'blocked' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error' | 'corrected' | 'resubmitted_without_guarantor';
+    /**
+     * Territory of the record.
+     */
+    territory: 'araba' | 'bizkaia' | 'gipuzkoa';
+    /**
+     * Whether the record admits a correction today.
+     */
+    correctable: boolean;
+    /**
+     * Kind of correction the record admits, or `null` when it is not correctable.
+     */
+    kind: 'subsanacion' | 'modificacion' | 'subsanacion_anulacion' | null;
+    /**
+     * `false` for the subsanation of a cancellation (it sends no changes) and when the record is not correctable.
+     */
+    accepts_changes: boolean;
+    /**
+     * Why it is not correctable, or `null`.
+     */
+    reason: 'territory_not_supported' | 'record_state_not_correctable' | 'correction_in_progress' | null;
+    /**
+     * The reason in Spanish, ready to show, or `null`.
+     */
+    reason_message: string | null;
+    /**
+     * The correctable fields of the record, in order (the catalog has thirteen keys; the ones that do not apply to this file are marked `applicable: false`); empty when the record is not correctable or takes no changes.
+     */
+    fields: Array<TicketBaiCorrectableField>;
+    /**
+     * The data that CANNOT be corrected, read from the signed file; `null` when the record is not correctable. The MCP never returns it (`fixed_data_withheld`).
+     */
+    fixed_data: {
+        /**
+         * Invoice number.
+         */
+        invoice_number: string;
+        /**
+         * Issue date.
+         */
+        issue_date: string;
+        /**
+         * Recipient name.
+         */
+        recipient_name: string | null;
+        /**
+         * Recipient tax ID.
+         */
+        recipient_tax_id: string | null;
+        /**
+         * Taxable base, decimal string with two decimals.
+         */
+        taxable_base: string;
+        vat_breakdown: Array<{
+            /**
+             * VAT rate, decimal string.
+             */
+            rate: string;
+            /**
+             * Base of the rate, decimal string with two decimals.
+             */
+            base: string;
+            /**
+             * Quota of the rate, decimal string with two decimals.
+             */
+            vat: string;
+        }>;
+        /**
+         * Total VAT quota, decimal string with two decimals.
+         */
+        vat_amount: string;
+        /**
+         * Total of the invoice, decimal string with two decimals.
+         */
+        total_amount: string;
+    } | null;
+};
+
+/**
+ * TicketBaiRetryBlocked
+ *
+ * Result of reactivating the blocked TicketBAI records. Returned by `POST /v1/companies/{company}/ticketbai/records/retry-blocked`.
+ */
+export type TicketBaiRetryBlocked = {
+    object: 'ticketbai_retry_blocked';
+    /**
+     * Records that left the `blocked` status (blocked before minus blocked after, never negative).
+     */
+    reactivated: number;
+};
+
+/**
+ * TicketBaiSoftware
+ *
+ * Data of the TicketBAI software of Factuarea: the same for every company. Returned by `GET /v1/companies/{company}/ticketbai/software`.
+ */
+export type TicketBaiSoftware = {
+    object: 'ticketbai_software';
+    /**
+     * Tax ID of the software developer.
+     */
+    developer_tax_id: string;
+    /**
+     * Name of the software developer.
+     */
+    developer_name: string;
+    /**
+     * Software name.
+     */
+    name: string;
+    /**
+     * Software version.
+     */
+    version: string;
+    /**
+     * Licence of the software in each territory.
+     */
+    licenses: Array<{
+        /**
+         * Territory.
+         */
+        territory: 'araba' | 'bizkaia' | 'gipuzkoa';
+        /**
+         * Licence identifier in that territory.
+         */
+        license: string;
+    }>;
+};
+
+/**
+ * TicketBaiStats
+ *
+ * Counters of the TicketBAI records of your company. Returned by `GET /v1/companies/{company}/ticketbai/stats`.
+ */
+export type TicketBaiStats = {
+    object: 'ticketbai_stats';
+    /**
+     * Records of the company (altas and anulaciones).
+     */
+    total: number;
+    /**
+     * Count by status, with every status (also the ones at zero).
+     */
+    by_status: {
+        [key: string]: number;
+    };
+    /**
+     * Last position of the chain of altas, or `null` with none.
+     */
+    last_chain_position: number | null;
+    /**
+     * Creation instant of the oldest `pending` record, or `null`.
+     */
+    oldest_pending_at: string | null;
+    /**
+     * Altas signed in the current calendar year (Europe/Madrid).
+     */
+    signed_this_year: number;
+    /**
+     * Records submitted in that year, whatever the outcome.
+     */
+    sent_this_year: number;
+    /**
+     * The last submission, or `null` if there is none.
+     */
+    last_submission: {
+        /**
+         * UUID v7 of the record.
+         */
+        record_id: string;
+        /**
+         * Invoice number of the record.
+         */
+        invoice_number: string;
+        /**
+         * Status of the record.
+         */
+        status: string;
+        /**
+         * When it was submitted.
+         */
+        submitted_at: string;
+        /**
+         * Duration of the last attempt in milliseconds, or `null`.
+         */
+        duration_ms: number | null;
+    } | null;
+    /**
+     * Result of the last chain validation, or `null` if it was never run.
+     */
+    last_chain_validation: {
+        /**
+         * Whether the chain was intact.
+         */
+        valid: boolean;
+        /**
+         * Altas checked.
+         */
+        records_checked: number;
+        /**
+         * Anomalies found.
+         */
+        anomalies_count: number;
+        /**
+         * When it was run.
+         */
+        checked_at: string;
+    } | null;
+};
+
+/**
  * TimeBalance
  *
  * The time balance of an arbitrary period (`from`/`to`) of an employee for the Control Horario (time tracking) module. A computed resource with no entity identity: it is keyed by employee + period, so it exposes `employee_id` (UUID v7) and never an `id`. It is the same contract the monthly close reuses over closed periods. Totals are in minutes; `days` is the daily breakdown.
@@ -39488,7 +47116,7 @@ export type UpdateAccountWebhookV1Request = {
     /**
      * Complete new list of event types (at least one): the company events of the public catalog and the `account.*` events (`AccountEventType`). It replaces the current list and cannot be `null`.
      */
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
     /**
      * New relationship filter: `own`, `managed` or `all`. Cannot be `null`.
      */
@@ -39758,7 +47386,7 @@ export type UpdateCarrierRequest = {
 /**
  * UpdateCompanyV1Request
  *
- * Partial update of the profile of a company (tax ID) of your account (business name, fiscal address, contact details). Omitted fields keep their current value; send `""` to clear a field. `country_aeat_zone` is derived from the postal code, and `tax_id` is immutable after creation (sending it returns 422).
+ * Partial update of the profile of a company (tax ID) of your account (business name, fiscal address, contact details). Omitted fields keep their current value; send `""` to clear a field. `country_aeat_zone` is derived from the postal code, `tax_authority` (`aeat`, `araba`, `bizkaia` or `gipuzkoa`) confirms the competent tax authority, and `tax_id` is immutable after creation (sending it returns 422). While TicketBAI is active, changing `tax_authority` returns 422 `tax_authority_locked_by_ticketbai`.
  */
 export type UpdateCompanyV1Request = {
     /**
@@ -39797,6 +47425,10 @@ export type UpdateCompanyV1Request = {
      * Contact phone number.
      */
     phone?: string | null;
+    /**
+     * Competent tax authority of the company: `aeat`, `araba`, `bizkaia` or `gipuzkoa` (`navarra` is reserved and returns 422). Omitted or `""`, it keeps its current value. While TicketBAI is active, a change returns 422 `tax_authority_locked_by_ticketbai`.
+     */
+    tax_authority?: 'aeat' | 'araba' | 'bizkaia' | 'gipuzkoa' | 'navarra' | null;
 };
 
 /**
@@ -39908,11 +47540,6 @@ export type UpdateCustomerProfileV1Request = {
 
 /**
  * UpdateDeliveryNotePublicLinkRequest
- *
- * Public REST API v1 — PATCH /v1/companies/{company}/delivery-notes/{delivery_note}/public-link.
- *
- * Required body: `action` ∈ {revoke, activate, extend, reset}. `extend_days`
- * is required when `action=extend`.
  */
 export type UpdateDeliveryNotePublicLinkRequest = {
     action: 'revoke' | 'activate' | 'extend' | 'reset' | 'publish';
@@ -40406,6 +48033,67 @@ export type UpdateInvoiceRequest = {
 };
 
 /**
+ * UpdateLroeProfileV1Request
+ *
+ * Partially update the LROE profile of the company. Every field is optional except `model` the first time; a field you omit keeps its saved value, `activities` replaces the saved list as a whole and an explicit `null` clears `taxpayer_kind` and the `…_since` dates.
+ */
+export type UpdateLroeProfileV1Request = {
+    /**
+     * Batuz model of the book: `140` (natural persons and attribution entities) or `240` (legal persons). Required the first time, when the company has no profile; it cannot be changed once Batuz holds entries of the other model (`lroe_profile_model_locked`).
+     */
+    model?: '140' | '240';
+    /**
+     * Kind of taxpayer of the model 140: `natural_person` or `attribution_entity`. It does not apply to the model 240 (send `null`). An explicit `null` clears it.
+     */
+    taxpayer_kind?: 'natural_person' | 'attribution_entity' | null;
+    /**
+     * The activities of the company, up to 50. When sent, the list REPLACES the saved one (`[]` empties it); an activity that carries its `id` keeps it. Exactly one must be the default (`is_default`).
+     */
+    activities?: Array<{
+        /**
+         * Identifier (UUID v7) of an activity of the saved list, to keep it. Omit it for a new one.
+         */
+        id?: string | null;
+        /**
+         * IAE epigraph code of the activity, from the official list (`GET /v1/companies/{company}/lroe/epigraphs`).
+         */
+        epigraph: string;
+        /**
+         * Free description of the activity (up to 191 characters), or `null`.
+         */
+        description?: string | null;
+        /**
+         * Whether it is the default activity: the epigraph that fills the entries that do not name one. Exactly one activity is.
+         */
+        is_default?: boolean;
+    }>;
+    /**
+     * Whether the company applies the VAT cash-basis regime.
+     */
+    vat_cash_basis?: boolean;
+    /**
+     * Date the VAT cash-basis regime started (`YYYY-MM-DD`). Required when `vat_cash_basis` is `true`; an explicit `null` clears it.
+     */
+    vat_cash_basis_since?: string | null;
+    /**
+     * Whether the company applies the collections and payments criterion (model 140 only).
+     */
+    collections_and_payments_criterion?: boolean;
+    /**
+     * Date the collections and payments criterion started (`YYYY-MM-DD`). Required when `collections_and_payments_criterion` is `true`; an explicit `null` clears it.
+     */
+    collections_and_payments_since?: string | null;
+    /**
+     * Whether the company has the four-day deadline to record its entries (large company, VAT group or monthly refund).
+     */
+    four_day_deadline?: boolean;
+    /**
+     * Whether the pending entries are submitted to Batuz automatically.
+     */
+    auto_send?: boolean;
+};
+
+/**
  * UpdatePackImageV1Request
  *
  * Edit one image of the pack gallery. Send `alt`, `position` or both; what you omit does not change.
@@ -40634,6 +48322,10 @@ export type UpdateProductRequest = {
      * Third-party integration key from your ERP/CRM. Partial update: an absent value is preserved. Free-form, up to 100 characters; unique per company.
      */
     external_id?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters. Partial update: an absent value is preserved and `null` or an empty value removes it. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     catalog_availability_mode?: 'open' | 'closed';
     option_groups?: Array<{
         /**
@@ -40740,7 +48432,7 @@ export type UpdateProductVariantRequest = {
      */
     manage_stock: boolean;
     /**
-     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise); to move the balance use `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`.
+     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise): it never overwrites the balance silently, it enters the stock ledger as a manual adjustment in the default warehouse, exactly like `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`, and shows up in the stock movements. When the variant starts managing its own stock it starts at zero and this quantity enters as a goods-in movement. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
      */
     stock: number;
     low_stock_threshold?: number | null;
@@ -40777,12 +48469,6 @@ export type UpdateProductVariantRequest = {
 
 /**
  * UpdateProformaPublicLinkRequest
- *
- * Public REST API v1 — PATCH /v1/companies/{company}/proformas/{proforma}/public-link.
- *
- * `SchemaName` disambiguates the OpenAPI schema: Quote and Proforma declare
- * structurally identical request bodies, so without a unique name they would
- * collide in `components.schemas`.
  */
 export type UpdateProformaPublicLinkRequest = {
     action: 'revoke' | 'activate' | 'extend' | 'reset' | 'publish';
@@ -42552,6 +50238,30 @@ export type UpdateTaxRequest = {
 };
 
 /**
+ * UpdateTicketBaiSettingsV1Request
+ *
+ * Activate or deactivate TicketBAI and change its signing mode or notification emails. Every field is optional: send only what changes. `enabled: true` activates it with the signing mode sent or, without one, the saved mode; `enabled: false` deactivates it (`reason` is kept in the audit trail). Activating needs a confirmed foral tax authority and the requirements of `GET …/ticketbai/config`; the files already signed are never withdrawn.
+ */
+export type UpdateTicketBaiSettingsV1Request = {
+    /**
+     * `true` activates TicketBAI for the company and `false` deactivates it. Omitted, the activation does not change.
+     */
+    enabled?: boolean;
+    /**
+     * Who signs the files: `own_certificate` (your own certificate, the default) or `third_party` (Factuarea signs with its certificate under a submission authorization, which some territories require). Activating without it keeps the mode already saved.
+     */
+    signing_mode?: 'own_certificate' | 'third_party';
+    /**
+     * Emails that receive the TicketBAI notices (up to 5). Replaces the current list; `[]` clears it.
+     */
+    notification_emails?: Array<string>;
+    /**
+     * Why TicketBAI is deactivated (up to 255 characters), kept in the audit trail. Only used with `enabled: false`.
+     */
+    reason?: string | null;
+};
+
+/**
  * UpdateTimeTrackingSettingsRequest
  */
 export type UpdateTimeTrackingSettingsRequest = {
@@ -42774,7 +50484,7 @@ export type UpdateWebhookEndpointRequest = {
      * New HTTPS URL that receives the signed events (up to 2048 characters). Omit the field to keep the current one.
      */
     url?: string | null;
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -42837,6 +50547,16 @@ export type UploadCompanyCertificateV1Request = {
      */
     certificate_file: Blob | File;
     certificate_password: string;
+};
+
+/**
+ * UploadContactLogoV1Request
+ */
+export type UploadContactLogoV1Request = {
+    /**
+     * Contact logo: JPEG, PNG, GIF or WebP, up to 2 MB and at least 48 px per side.
+     */
+    logo: Blob | File;
 };
 
 /**
@@ -43346,6 +51066,182 @@ export type VeriFactuRecord = {
      * For a record AEAT accepted with errors (`status` `accepted` with an `aeat_error_code`), whether AEAT requires a subsanation of that admissible error: every `2xxx` code does except `2004` (FechaHoraHusoGenRegistro) and `2009` (ClaveRegimen with IPSI), which AEAT exempts (AEAT «Validaciones» v1.2.2, §4.3.1). `false` for a warning that is not an AEAT code (`duplicate_annulled`: review the invoice instead). `null` when the record is not accepted with a warning.
      */
     aeat_warning_requires_subsanation: boolean | null;
+    /**
+     * VeriFactu mode the record was generated in, which is fixed for the life of the record and is NOT the current mode of your company: `verifactu` (sent to AEAT automatically) or `no_verifactu` (signed and stored, and sent only through a requirement remission). A company that switches mode keeps the mode of its earlier records. `null` only for a record the instance cannot classify.
+     */
+    generation_mode: 'verifactu' | 'no_verifactu' | null;
+};
+
+/**
+ * VeriFactuRequirementRemission
+ *
+ * A requirement remission: the sending to AEAT, through its requirement service, of the NO VERI*FACTU records you signed and that a requirement asks for. It is processed in the background in envelopes of up to 1,000 records, and it keeps the answer of each envelope and the result of each record. Poll it until `status` is final (`completed`, `completed_with_errors` or `failed`).
+ */
+export type VeriFactuRequirementRemission = {
+    /**
+     * UUID v7 of the remission.
+     */
+    id: string;
+    object: 'verifactu_requirement_remission';
+    /**
+     * Reference of the AEAT requirement (`RefRequerimiento`): ASCII letters and digits only (`^[A-Za-z0-9]{1,18}$`), 1 to 18 characters. All the remissions that answer one requirement share it. A remission stored before this format was enforced may keep an older reference.
+     */
+    reference: string;
+    /**
+     * Whether this remission closes the requirement: its last envelope carries `FinRequerimiento=S`. The reference is closed when AEAT accepts that envelope (in full or partially), and no further remission with it is admitted.
+     */
+    final: boolean;
+    /**
+     * Lifecycle: `pending` (waiting its turn), `submitting` (envelopes going out), `completed` (every record `accepted` or `duplicate`), `completed_with_errors` (some record `accepted_with_errors` or `rejected`) or `failed` (no usable presenter or transport retries exhausted). The last three are final.
+     */
+    status: 'pending' | 'submitting' | 'completed' | 'completed_with_errors' | 'failed';
+    /**
+     * Why a `failed` remission stopped, or `null`: `TRANSPORT_EXHAUSTED` (an envelope kept failing at the network or server level), or the code of the presenter problem (`MISSING_CERTIFICATE`, `MISSING_REPRESENTATION`, `SYSTEM_CERTIFICATE_UNAVAILABLE`, `PRESENTER_NOT_ENABLED`, `SUBMISSION_REJECTED`).
+     */
+    failure_code: string | null;
+    /**
+     * When the remission was requested, ISO 8601.
+     */
+    requested_at: string;
+    /**
+     * When the remission reached a final status, ISO 8601. `null` while it is `pending` or `submitting`.
+     */
+    finished_at: string | null;
+    /**
+     * Number of records selected, whatever their result.
+     */
+    record_count: number;
+    /**
+     * Records of the remission by result. It always carries the six keys, with 0 when there is none.
+     */
+    totals: {
+        /**
+         * Records of the remission in `pending`.
+         */
+        pending: number;
+        /**
+         * Records of the remission in `accepted`.
+         */
+        accepted: number;
+        /**
+         * Records of the remission in `accepted_with_errors`.
+         */
+        accepted_with_errors: number;
+        /**
+         * Records of the remission in `rejected`.
+         */
+        rejected: number;
+        /**
+         * Records of the remission in `duplicate`.
+         */
+        duplicate: number;
+        /**
+         * Records of the remission in `not_sent`.
+         */
+        not_sent: number;
+    };
+    /**
+     * The envelopes of the remission in `sequence` order.
+     */
+    submissions: Array<VeriFactuRequirementRemissionSubmission>;
+};
+
+/**
+ * VeriFactuRequirementRemissionLine
+ *
+ * A billing record included in a requirement remission and its result. It has no identity of its own: `record_id` identifies it, and it is the cursor of the list.
+ */
+export type VeriFactuRequirementRemissionLine = {
+    object: 'verifactu_requirement_remission_line';
+    /**
+     * UUID v7 of the VeriFactu billing record this line sends.
+     */
+    record_id: string;
+    /**
+     * Full number of the invoice of the record, series included, as it goes in the XML.
+     */
+    invoice_number: string;
+    /**
+     * Record type: `alta` (registration) or `anulacion` (cancellation). Events are never sent in a requirement remission.
+     */
+    record_type: 'alta' | 'anulacion';
+    /**
+     * Envelope this record travels in.
+     */
+    sequence: number;
+    /**
+     * Result of the record: `pending` (not answered yet), `accepted`, `accepted_with_errors`, `rejected`, `duplicate` (AEAT already had it) or `not_sent` (the remission failed before it was sent: create another remission of the same reference with these records).
+     */
+    status: 'pending' | 'accepted' | 'accepted_with_errors' | 'rejected' | 'duplicate' | 'not_sent';
+    /**
+     * Error or warning code AEAT returned for the record, or `SCHEMA_INVALID` when the record does not meet the AEAT XML schema and was never sent, or `XML_NOT_STORED` when its signed XML is no longer stored. `null` without an error.
+     */
+    aeat_error_code: string | null;
+    /**
+     * Description that goes with `aeat_error_code`. `null` without an error.
+     */
+    aeat_error_description: string | null;
+};
+
+/**
+ * VeriFactuRequirementRemissionPreview
+ *
+ * What a requirement remission would send, without creating it or calling AEAT: the eligible records, the envelopes they would go in and, when you pass a `reference`, whether it is open, closed or in progress.
+ */
+export type VeriFactuRequirementRemissionPreview = {
+    object: 'verifactu_requirement_remission_preview';
+    /**
+     * Records that would be sent: NO VERI*FACTU records with a stored signed XML.
+     */
+    eligible_count: number;
+    /**
+     * Envelopes they would go in (up to 1,000 records each). 0 when there is nothing to send.
+     */
+    submission_count: number;
+    /**
+     * Maximum number of records one remission admits. Creating a remission above it answers 422 `verifactu_requirement_too_many_records`; here it is only reported.
+     */
+    max_records: number;
+    /**
+     * State of the `reference` you passed: `open` (more remissions are admitted), `closed` (a final remission already closed it: creating another answers 409 `verifactu_requirement_already_finalized`) or `in_progress` (another remission with it is still `pending` or `submitting`: 409 `verifactu_requirement_remission_in_progress`). `null` when you did not pass one.
+     */
+    reference_state: 'open' | 'closed' | 'in_progress' | null;
+};
+
+/**
+ * VeriFactuRequirementRemissionSubmission
+ *
+ * One envelope of a requirement remission: up to 1,000 records sent to AEAT in one call of its requirement service, with the answer AEAT gave. Envelopes go out in `sequence` order, and only the last envelope of a `final` remission carries `fin_requerimiento: true`.
+ */
+export type VeriFactuRequirementRemissionSubmission = {
+    /**
+     * Position of the envelope in the remission, starting at 1. The records go in chain order, so envelope 1 holds the first ones.
+     */
+    sequence: number;
+    /**
+     * Number of records planned for this envelope. Records that do not meet the AEAT XML schema are rejected locally and do not travel, so fewer can reach AEAT than this number.
+     */
+    record_count: number;
+    /**
+     * Whether this envelope carries the end-of-requirement mark (`FinRequerimiento=S`). Only the last envelope of a `final` remission does.
+     */
+    fin_requerimiento: boolean;
+    /**
+     * Overall result of the envelope as AEAT answered it (`EstadoEnvio`): `Correcto`, `ParcialmenteCorrecto` or `Incorrecto`. `null` until AEAT has answered it. The result of each record is in the lines of the remission.
+     */
+    estado_envio: 'Correcto' | 'ParcialmenteCorrecto' | 'Incorrecto' | null;
+    /**
+     * Secure Verification Code (Código Seguro de Verificación) AEAT returned for the envelope. `null` until AEAT answers, and when it rejects the whole envelope.
+     */
+    csv: string | null;
+    /**
+     * Times the envelope was sent. A network or server failure is retried with a growing wait, up to a maximum; a locally rejected envelope has 0.
+     */
+    attempts: number;
+    /**
+     * When the envelope was last sent, ISO 8601. `null` while it has not been sent.
+     */
+    sent_at: string | null;
 };
 
 /**
@@ -43824,7 +51720,10 @@ export type WebhookDelivery = {
     };
     completed_at: string | null;
     created_at: string;
-    payload: WebhookEventPayload;
+    /**
+     * Event payload delivered to the endpoint. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    payload: WebhookEventPayload | null;
 };
 
 /**
@@ -43843,7 +51742,7 @@ export type WebhookEndpoint = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -43890,7 +51789,7 @@ export type WebhookEndpointWithSecret = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.ticketbai_submitted' | 'invoice.ticketbai_failed' | 'invoice.metadata_changed' | 'lroe.batch_processed' | 'lroe.entry_rejected' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -43979,8 +51878,16 @@ export type WebhookEventPayload = ({
 } & WebhookEventPayloadInvoiceVerifactuSubmitted) | ({
     type: 'invoice.verifactu_failed';
 } & WebhookEventPayloadInvoiceVerifactuFailed) | ({
+    type: 'invoice.ticketbai_submitted';
+} & WebhookEventPayloadInvoiceTicketbaiSubmitted) | ({
+    type: 'invoice.ticketbai_failed';
+} & WebhookEventPayloadInvoiceTicketbaiFailed) | ({
     type: 'invoice.metadata_changed';
 } & WebhookEventPayloadInvoiceMetadataChanged) | ({
+    type: 'lroe.batch_processed';
+} & WebhookEventPayloadLroeBatchProcessed) | ({
+    type: 'lroe.entry_rejected';
+} & WebhookEventPayloadLroeEntryRejected) | ({
     type: 'quote.created';
 } & WebhookEventPayloadQuoteCreated) | ({
     type: 'quote.updated';
@@ -46733,6 +54640,80 @@ export type WebhookEventPayloadInvoiceSubstitutedByComplete = {
 };
 
 /**
+ * WebhookEventPayloadInvoiceTicketbaiFailed
+ *
+ * Webhook delivery body for the `invoice.ticketbai_failed` event.
+ */
+export type WebhookEventPayloadInvoiceTicketbaiFailed = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `invoice.ticketbai_failed`.
+     */
+    type: 'invoice.ticketbai_failed';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataInvoiceTicketbaiFailed;
+};
+
+/**
+ * WebhookEventPayloadInvoiceTicketbaiSubmitted
+ *
+ * Webhook delivery body for the `invoice.ticketbai_submitted` event.
+ */
+export type WebhookEventPayloadInvoiceTicketbaiSubmitted = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `invoice.ticketbai_submitted`.
+     */
+    type: 'invoice.ticketbai_submitted';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataInvoiceTicketbaiSubmitted;
+};
+
+/**
  * WebhookEventPayloadInvoiceUnsent
  *
  * Webhook delivery body for the `invoice.unsent` event.
@@ -46878,6 +54859,80 @@ export type WebhookEventPayloadInvoiceVerifactuSubmitted = {
      */
     correlation_id: string | null;
     data: EventDataInvoiceVerifactuSubmitted;
+};
+
+/**
+ * WebhookEventPayloadLroeBatchProcessed
+ *
+ * Webhook delivery body for the `lroe.batch_processed` event.
+ */
+export type WebhookEventPayloadLroeBatchProcessed = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `lroe.batch_processed`.
+     */
+    type: 'lroe.batch_processed';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataLroeBatchProcessed;
+};
+
+/**
+ * WebhookEventPayloadLroeEntryRejected
+ *
+ * Webhook delivery body for the `lroe.entry_rejected` event.
+ */
+export type WebhookEventPayloadLroeEntryRejected = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `lroe.entry_rejected`.
+     */
+    type: 'lroe.entry_rejected';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataLroeEntryRejected;
 };
 
 /**
@@ -52496,7 +60551,7 @@ export type EventWritable = {
      */
     type: string;
     /**
-     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill. Distinct from `id`, which identifies the event itself.
+     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill, and `null` when the credential does not cover the read scope of the document that produced the event. Distinct from `id`, which identifies the event itself.
      */
     aggregate_id: string | null;
     /**
@@ -52515,7 +60570,10 @@ export type EventWritable = {
      * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`, which reflects the key environment (live vs sandbox): a test delivery may be issued in either, so e.g. `livemode: true, test: true` is valid.
      */
     test: boolean;
-    data: EventDataWritable;
+    /**
+     * Event payload. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    data: EventDataWritable | null;
     /**
      * Unix timestamp (seconds) of when the event was created.
      */
@@ -52576,8 +60634,16 @@ export type EventDataWritable = ({
 } & EventDataInvoiceVerifactuSubmittedWritable) | ({
     type: 'invoice.verifactu_failed';
 } & EventDataInvoiceVerifactuFailedWritable) | ({
+    type: 'invoice.ticketbai_submitted';
+} & EventDataInvoiceTicketbaiSubmittedWritable) | ({
+    type: 'invoice.ticketbai_failed';
+} & EventDataInvoiceTicketbaiFailedWritable) | ({
     type: 'invoice.metadata_changed';
 } & EventDataInvoiceMetadataChangedWritable) | ({
+    type: 'lroe.batch_processed';
+} & EventDataLroeBatchProcessed) | ({
+    type: 'lroe.entry_rejected';
+} & EventDataLroeEntryRejected) | ({
     type: 'quote.created';
 } & EventDataQuoteCreated) | ({
     type: 'quote.updated';
@@ -53274,6 +61340,31 @@ export type EventDataInvoiceSubstitutedByCompleteWritable = {
 };
 
 /**
+ * EventDataInvoiceTicketbaiFailed
+ *
+ * Payload (`data`) emitted with the `invoice.ticketbai_failed` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataInvoiceTicketbaiFailedWritable = {
+    type: 'invoice.ticketbai_failed';
+    object: InvoiceWritable;
+    ticketbai_record_id: string | null;
+    error_code: string | null;
+    error_message: string | null;
+};
+
+/**
+ * EventDataInvoiceTicketbaiSubmitted
+ *
+ * Payload (`data`) emitted with the `invoice.ticketbai_submitted` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataInvoiceTicketbaiSubmittedWritable = {
+    type: 'invoice.ticketbai_submitted';
+    object: InvoiceWritable;
+    ticketbai_record_id: string | null;
+    tbai_identifier: string | null;
+};
+
+/**
  * EventDataInvoiceUnsent
  *
  * Payload (`data`) emitted with the `invoice.unsent` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
@@ -53623,6 +61714,14 @@ export type InvoiceWritable = {
      */
     verifactu_status: string;
     /**
+     * Fiscal system that records the invoice: `ticketbai` when it has a TicketBAI file (TicketBAI wins even if `verifactu_status` also applies), otherwise `verifactu` when it has a VeriFactu record, otherwise `null`. Always present; `verifactu_status` does not change.
+     */
+    fiscal_system: 'verifactu' | 'ticketbai' | null;
+    /**
+     * Status of the TicketBAI file of the invoice, the one of its LAST record (the cancellation file when there is one, otherwise the alta). `not_applicable` means the invoice has no TicketBAI file; `resubmitted_without_guarantor` is published as `corrected`. Filter the list with `ticketbai_status`.
+     */
+    ticketbai_status: 'not_applicable' | 'pending' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error' | 'blocked' | 'corrected';
+    /**
      * Amount collected for this invoice along its rectification chain, derived from the payment ledger. Without corrective invoices it is the sum of the payments registered on the invoice. A corrective invoice that replaces the original also counts the payments registered on that original (`inherited_paid_amount`), and an original replaced by a corrective invoice publishes `0.00`.
      */
     paid_amount: string;
@@ -53804,7 +61903,7 @@ export type InvoiceWithCheckoutBlocksWritable = InvoiceWritable & {
         expires_at: string;
     } | null;
     /**
-     * Public link of the invoice (`/d/{id}`) from which the end customer downloads it — the same as `public_link.url`. `null` while the invoice is a draft or when its public link is disabled.
+     * Public link of the invoice (`/d/{secret}`) from which the end customer downloads it — the same as `public_link.url`. `{secret}` is an opaque 64-hexadecimal-character identifier, not the `id` of the invoice: whoever has the URL opens the document, so treat it as a credential. `null` while the link is not active (the invoice is a draft, the link was never activated, was revoked or has expired); sharing or sending the invoice activates it.
      */
     public_url?: string | null;
 };
@@ -54010,7 +62109,10 @@ export type WebhookDeliveryWritable = {
     };
     completed_at: string | null;
     created_at: string;
-    payload: WebhookEventPayloadWritable;
+    /**
+     * Event payload delivered to the endpoint. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    payload: WebhookEventPayloadWritable | null;
 };
 
 /**
@@ -54067,8 +62169,16 @@ export type WebhookEventPayloadWritable = ({
 } & WebhookEventPayloadInvoiceVerifactuSubmittedWritable) | ({
     type: 'invoice.verifactu_failed';
 } & WebhookEventPayloadInvoiceVerifactuFailedWritable) | ({
+    type: 'invoice.ticketbai_submitted';
+} & WebhookEventPayloadInvoiceTicketbaiSubmittedWritable) | ({
+    type: 'invoice.ticketbai_failed';
+} & WebhookEventPayloadInvoiceTicketbaiFailedWritable) | ({
     type: 'invoice.metadata_changed';
 } & WebhookEventPayloadInvoiceMetadataChangedWritable) | ({
+    type: 'lroe.batch_processed';
+} & WebhookEventPayloadLroeBatchProcessed) | ({
+    type: 'lroe.entry_rejected';
+} & WebhookEventPayloadLroeEntryRejected) | ({
     type: 'quote.created';
 } & WebhookEventPayloadQuoteCreated) | ({
     type: 'quote.updated';
@@ -55341,6 +63451,80 @@ export type WebhookEventPayloadInvoiceSubstitutedByCompleteWritable = {
 };
 
 /**
+ * WebhookEventPayloadInvoiceTicketbaiFailed
+ *
+ * Webhook delivery body for the `invoice.ticketbai_failed` event.
+ */
+export type WebhookEventPayloadInvoiceTicketbaiFailedWritable = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `invoice.ticketbai_failed`.
+     */
+    type: 'invoice.ticketbai_failed';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataInvoiceTicketbaiFailedWritable;
+};
+
+/**
+ * WebhookEventPayloadInvoiceTicketbaiSubmitted
+ *
+ * Webhook delivery body for the `invoice.ticketbai_submitted` event.
+ */
+export type WebhookEventPayloadInvoiceTicketbaiSubmittedWritable = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `invoice.ticketbai_submitted`.
+     */
+    type: 'invoice.ticketbai_submitted';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataInvoiceTicketbaiSubmittedWritable;
+};
+
+/**
  * WebhookEventPayloadInvoiceUnsent
  *
  * Webhook delivery body for the `invoice.unsent` event.
@@ -55946,6 +64130,213 @@ export type IfNoneMatch = string;
  * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
  */
 export type FactuareaVersion = string;
+
+export type PublicApiV1LroeCashReceiptsProposalsPreviewData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * Fiscal year of the proposal, four digits and not later than the current year. Required.
+         */
+        fiscal_year: number;
+    };
+    url: '/companies/{company}/lroe/cash-receipts-proposals';
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsPreviewErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `fiscal_year` is required) or `business_rule_violation` with the subcode `lroe_profile_incomplete` or `lroe_authority_not_bizkaia`.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsPreviewError = PublicApiV1LroeCashReceiptsProposalsPreviewErrors[keyof PublicApiV1LroeCashReceiptsProposalsPreviewErrors];
+
+export type PublicApiV1LroeCashReceiptsProposalsPreviewResponses = {
+    /**
+     * The proposal of the year: one line per counterparty with what accepting it would do to the book, and the cash receipts that nobody can be attributed to. Every amount is a decimal string with two decimals. Nothing is created.
+     */
+    200: {
+        data: LroeCashReceiptsProposal;
+    };
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsPreviewResponse = PublicApiV1LroeCashReceiptsProposalsPreviewResponses[keyof PublicApiV1LroeCashReceiptsProposalsPreviewResponses];
+
+export type PublicApiV1LroeCashReceiptsProposalsAcceptData = {
+    body: AcceptCashReceiptsProposalV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/cash-receipts-proposals';
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsAcceptErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_conflict`: another acceptance of the cash receipts proposal of the same company was applying one of the same counterparties at that moment, and this request could not complete. Nothing was saved; send it again after a few seconds and the proposal will already include what the other acceptance created.
+     */
+    409: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of `fiscal_year`, `lines` or `lines.N.counterparty_key`, `action` or `total`, or more lines than the cap) or `business_rule_violation` with the subcode `cash_receipts_proposal_outdated` (the proposal changed since you saw it: preview it again), `cash_receipts_line_not_proposed` (a line names a counterparty with nothing to accept; `error.param` `lines`), `lroe_profile_incomplete` or `lroe_authority_not_bizkaia`. Nothing is accepted.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsAcceptError = PublicApiV1LroeCashReceiptsProposalsAcceptErrors[keyof PublicApiV1LroeCashReceiptsProposalsAcceptErrors];
+
+export type PublicApiV1LroeCashReceiptsProposalsAcceptResponses = {
+    /**
+     * The proposal read again after accepting the lines. There is no `Location`.
+     */
+    200: {
+        data: LroeCashReceiptsProposal;
+    };
+};
+
+export type PublicApiV1LroeCashReceiptsProposalsAcceptResponse = PublicApiV1LroeCashReceiptsProposalsAcceptResponses[keyof PublicApiV1LroeCashReceiptsProposalsAcceptResponses];
+
+export type PublicApiV1ContactsLogoAcceptData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo/accept';
+};
+
+export type PublicApiV1ContactsLogoAcceptErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoAcceptError = PublicApiV1ContactsLogoAcceptErrors[keyof PublicApiV1ContactsLogoAcceptErrors];
+
+export type PublicApiV1ContactsLogoAcceptResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoAcceptResponse = PublicApiV1ContactsLogoAcceptResponses[keyof PublicApiV1ContactsLogoAcceptResponses];
 
 export type PublicApiV1AccountNifTransfersAcceptData = {
     body: AcceptNifTransferV1Request;
@@ -57781,7 +66172,7 @@ export type PublicApiV1InvoicesAnnulErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. If the invoice has a TicketBAI file, annulling it also generates and signs its cancellation file in the same operation, and a failure is rejected with `ticketbai_not_eligible`, whose `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the cancellation file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). The invoice stays issued and not annulled.
      */
     422: Error;
     /**
@@ -57803,6 +66194,76 @@ export type PublicApiV1InvoicesAnnulResponses = {
 };
 
 export type PublicApiV1InvoicesAnnulResponse = PublicApiV1InvoicesAnnulResponses[keyof PublicApiV1InvoicesAnnulResponses];
+
+export type PublicApiV1LroeEntriesAnnulData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}/annul';
+};
+
+export type PublicApiV1LroeEntriesAnnulErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`). Nothing changes.
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_entry_not_editable`: the state of the entry does not admit the change, or `lroe_operation_not_allowed` (the chapter or the remote state of the entry does not admit an annulment), or `lroe_authority_not_bizkaia`. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesAnnulError = PublicApiV1LroeEntriesAnnulErrors[keyof PublicApiV1LroeEntriesAnnulErrors];
+
+export type PublicApiV1LroeEntriesAnnulResponses = {
+    /**
+     * The entry with `pending_operation` `AN0`: the annulment is sent to Batuz in the next submission.
+     */
+    200: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesAnnulResponse = PublicApiV1LroeEntriesAnnulResponses[keyof PublicApiV1LroeEntriesAnnulResponses];
 
 export type PublicApiV1ManagedAccountsImportsCreateData = {
     body: ManagedAccountImportV1Request;
@@ -68425,7 +76886,7 @@ export type PublicApiV1AutomationsRulesListData = {
         /**
          * Module key of the rule’s trigger, as the catalogue publishes it (e.g. `invoices`, `sales_orders`). A module outside your plan returns no rules; an unknown key is rejected. Exact match on `module`.
          */
-        module?: 'invoices' | 'quotes' | 'proformas' | 'delivery_notes' | 'transport_documents' | 'purchase_invoices' | 'recurring_invoices' | 'contacts' | 'products' | 'packs' | 'tax_settings' | 'series_settings' | 'facturae' | 'integration_stripe' | 'integration_gocardless' | 'integrations' | 'control_horario' | 'automations' | 'tasks' | 'sales_orders' | 'purchase_orders' | 'warehouses' | 'fulfilment' | 'returns';
+        module?: 'invoices' | 'quotes' | 'proformas' | 'delivery_notes' | 'transport_documents' | 'purchase_invoices' | 'recurring_invoices' | 'contacts' | 'products' | 'packs' | 'tax_settings' | 'series_settings' | 'facturae' | 'verifactu' | 'integration_stripe' | 'integration_gocardless' | 'integrations' | 'control_horario' | 'automations' | 'tasks' | 'sales_orders' | 'purchase_orders' | 'warehouses' | 'fulfilment' | 'returns';
         /**
          * Creation date (ISO 8601). Greater than or equal to the given value.
          */
@@ -69291,7 +77752,7 @@ export type PublicApiV1InvoicesCorrectiveErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -70124,6 +78585,10 @@ export type PublicApiV1InvoicesListData = {
          */
         verifactu_status?: 'no_verifactu' | 'pending' | 'accepted' | 'rejected' | null;
         /**
+         * TicketBAI status: `not_applicable` (no TicketBAI file), `pending`, `submitted`, `accepted`, `accepted_with_warnings`, `rejected`, `error`, `blocked` or `corrected`.
+         */
+        ticketbai_status?: 'not_applicable' | 'pending' | 'submitted' | 'accepted' | 'accepted_with_warnings' | 'rejected' | 'error' | 'blocked' | 'corrected' | null;
+        /**
          * Delivery filter, independent of the fiscal status: `true` returns only invoices delivered to the customer and `false` only the rest.
          */
         is_sent?: 'true' | 'false' | '1' | '0' | null;
@@ -70354,7 +78819,7 @@ export type PublicApiV1InvoicesCreateErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics. A line that chooses a catalog tax by id (`tax_rate_id`, `retention_rate_id`, `surcharge_rate_id`) and contradicts it is rejected with `parameter_invalid_value` (subcode `tax_rate_mismatch`): the tax is of another class than its field (for example a withholding tax in `surcharge_rate_id`), or the declared `tax_rate`, `retention_rate` or `surcharge_rate` differs from the percentage of the chosen tax. `error.param` is `lines.N.tax_rate`, `lines.N.retention_rate` or `lines.N.surcharge_rate`, and `error.line_index` is N (the zero-based index of the line). Nothing is saved: send only the id, or the percentage of that tax. invoice_due_date_not_last_instalment (param due_on): with a nonempty schedule the invoice falls due on its last instalment, so issuing it with a missing or different due_on is rejected before a number is assigned and nothing is issued. issue_date_before_series_last_issue_date (param issued_on): an invoice that is issued in this call (`options`, `payment` or `type: F2`) is dated the day of issue, and it is rejected when the series already has an issued invoice with a later date; no number is consumed.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics. A line that chooses a catalog tax by id (`tax_rate_id`, `retention_rate_id`, `surcharge_rate_id`) and contradicts it is rejected with `parameter_invalid_value` (subcode `tax_rate_mismatch`): the tax is of another class than its field (for example a withholding tax in `surcharge_rate_id`), or the declared `tax_rate`, `retention_rate` or `surcharge_rate` differs from the percentage of the chosen tax. `error.param` is `lines.N.tax_rate`, `lines.N.retention_rate` or `lines.N.surcharge_rate`, and `error.line_index` is N (the zero-based index of the line). Nothing is saved: send only the id, or the percentage of that tax. invoice_due_date_not_last_instalment (param due_on): with a nonempty schedule the invoice falls due on its last instalment, so issuing it with a missing or different due_on is rejected before a number is assigned and nothing is issued. issue_date_before_series_last_issue_date (param issued_on): an invoice that is issued in this call (`options`, `payment` or `type: F2`) is dated the day of issue, and it is rejected when the series already has an issued invoice with a later date; no number is consumed. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -70527,6 +78992,184 @@ export type PublicApiV1InvoicesVerifactuCreateResponses = {
 
 export type PublicApiV1InvoicesVerifactuCreateResponse = PublicApiV1InvoicesVerifactuCreateResponses[keyof PublicApiV1InvoicesVerifactuCreateResponses];
 
+export type PublicApiV1LroeEntriesListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Batuz model: `140` or `240`. Any other value is rejected with 422 `invalid_param_value`.
+         */
+        model?: '140' | '240';
+        /**
+         * Fiscal year, four digits and not later than the current year.
+         */
+        fiscal_year?: number;
+        /**
+         * Chapter (`2.1`, `5.1`, `6`…), as in `GET …/lroe/chapters`. Unknown values return 400 `parameter_invalid_enum`. The number exists in both models: combine it with `model`.
+         */
+        chapter?: string;
+        /**
+         * States, comma separated, no spaces: `needs_review`, `pending`, `submitted`, `registered`, `registered_with_errors`, `rejected`, `excluded`, `annulled`. Unknown values return 400.
+         */
+        status?: string;
+        /**
+         * Only entries projected from this kind of source: `ticketbai_record`, `invoice`, `purchase_invoice`, `fixed_asset`, `computed` or `manual`.
+         */
+        source_type?: 'ticketbai_record' | 'invoice' | 'purchase_invoice' | 'fixed_asset' | 'computed' | 'manual';
+        /**
+         * Only the entries of this source document: its `id` (UUID v7) in its own resource. Combine it with `source_type`.
+         */
+        source_id?: string;
+        /**
+         * Only the entries that the submission with this `id` (UUID v7) carried.
+         */
+        submission_id?: string;
+        /**
+         * Free-text search (up to 120 characters), case-insensitive, over the counterparty and the document number of the entry.
+         */
+        search?: string;
+        /**
+         * `updated_at`, `fiscal_year`, `chapter` (model, then chapter) or `status`; prefix `-` for descending. Default: creation order. With `sort`, `id` breaks ties in the same direction.
+         */
+        sort?: 'updated_at' | '-updated_at' | 'fiscal_year' | '-fiscal_year' | 'chapter' | '-chapter' | 'status' | '-status';
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * `next_cursor` of the previous page; it only moves forward (`ending_before` is not accepted). With `sort`, a cursor that is not an entry of your company returns 400 `parameter_invalid_cursor`.
+         */
+        starting_after?: string;
+    };
+    url: '/companies/{company}/lroe/entries';
+};
+
+export type PublicApiV1LroeEntriesListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of `model`, `fiscal_year`, `source_type`, `source_id`, `submission_id` or `search`) or `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesListError = PublicApiV1LroeEntriesListErrors[keyof PublicApiV1LroeEntriesListErrors];
+
+export type PublicApiV1LroeEntriesListResponses = {
+    /**
+     * A page of entries with the cursor of the next one. Without `sort` they come in creation order (ascending `id`); with `sort`, ordered by that field with the `id` breaking ties in the same direction. The list only moves forward.
+     */
+    200: {
+        data: Array<LroeEntry>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1LroeEntriesListResponse = PublicApiV1LroeEntriesListResponses[keyof PublicApiV1LroeEntriesListResponses];
+
+export type PublicApiV1LroeEntriesCreateData = {
+    /**
+     * The manual entry to create: the variant of its chapter (`model` and `chapter` select it).
+     */
+    body: LroeEntryCreate;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries';
+};
+
+export type PublicApiV1LroeEntriesCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of the field) or the entry cannot be created: `lroe_entry_incomplete` (the body lacks what the `manual_descriptor` of the chapter requires: `error.param` is the first missing path and `error.details.field_errors` lists them all), or `business_rule_violation` with the subcode `lroe_profile_incomplete`, `lroe_operation_not_allowed` (the chapter is projected from its source and is not entered by hand), `lroe_unknown_chapter`, `lroe_invalid_entry_data` or `lroe_authority_not_bizkaia`. Nothing is created.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesCreateError = PublicApiV1LroeEntriesCreateErrors[keyof PublicApiV1LroeEntriesCreateErrors];
+
+export type PublicApiV1LroeEntriesCreateResponses = {
+    /**
+     * The manual entry was created, or an annulled manual entry with the same natural key was reactivated: the `id` is that of the live entry and `Location` points to it.
+     */
+    201: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesCreateResponse = PublicApiV1LroeEntriesCreateResponses[keyof PublicApiV1LroeEntriesCreateResponses];
+
 export type PublicApiV1AccountNifTransfersListData = {
     body?: never;
     headers?: {
@@ -70632,7 +79275,7 @@ export type PublicApiV1AccountNifTransfersCreateErrors = {
      */
     404: Error;
     /**
-     * Validation failed — e.g. the API key plan limit was reached, or an invoice language outside the allowed catalog (`es`, `en`, `ca`). The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * Validation failed (`invalid_param_value`: a field of the body is malformed, for example a `reduce_seats_on_accept` or an `accept_offer_package_loss` that is not a boolean), or a business rule rejected the issuance (`business_rule_violation`): an `expires_at` in the past, unreadable or above the product ceiling (`param` `expires_at`), or `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`). The latter means that the reduction asked for by `reduce_seats_on_accept` (the default) would end an offer package with minimums: no transfer is created, `error.details` carries the package (`package_id`, `name`, `effective_at`) and its `lines` (`from_price`, `to_price`, `interval`, `concept`), and the request is repeated with `accept_offer_package_loss: true` to confirm the loss or with `reduce_seats_on_accept: false` to keep the seats. The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -71625,7 +80268,7 @@ export type PublicApiV1ProductsVariantsCreateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -73363,6 +82006,157 @@ export type PublicApiV1RecurringInvoicesCreateResponses = {
 };
 
 export type PublicApiV1RecurringInvoicesCreateResponse = PublicApiV1RecurringInvoicesCreateResponses[keyof PublicApiV1RecurringInvoicesCreateResponses];
+
+export type PublicApiV1VerifactuRequirementRemissionsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of remissions to return. Integer between 1 and 100. Defaults to 25. A non-integer or out-of-range value returns 400.
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `id` of the last of the remissions on the previous page. Forward only; a malformed cursor returns 400.
+         */
+        starting_after?: string;
+        /**
+         * Reference of the requirement (`RefRequerimiento`): ASCII letters and digits, 1 to 18 characters. A value in another format is not rejected; it matches no remission. Exact match on `reference`.
+         */
+        reference?: string;
+        /**
+         * Status of the remission. Exact match on `status`.
+         */
+        status?: 'pending' | 'submitting' | 'completed' | 'completed_with_errors' | 'failed';
+    };
+    url: '/companies/{company}/verifactu/requirement-remissions';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListError = PublicApiV1VerifactuRequirementRemissionsListErrors[keyof PublicApiV1VerifactuRequirementRemissionsListErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsListResponses = {
+    /**
+     * A page of requirement remissions, oldest first, each with its envelopes and the count of its records per result.
+     */
+    200: {
+        data: Array<VeriFactuRequirementRemission>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListResponse = PublicApiV1VerifactuRequirementRemissionsListResponses[keyof PublicApiV1VerifactuRequirementRemissionsListResponses];
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateData = {
+    body: CreateRequirementRemissionV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * A `record_ids` entry does not exist or belongs to another company (`verifactu_record_not_found`, with `error.param` `record_ids.N`, counted from 0). Nothing is created.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `verifactu_requirement_already_finalized`: a `final` remission of the same `reference` already ended with its closing envelope accepted by AEAT (in full or partially), so the requirement is closed and admits no further remission. Nothing was created; use the reference of a new requirement. `POST …/requirement-remissions/preview` tells you beforehand with `reference_state: closed`. `verifactu_requirement_remission_in_progress`: another remission of the same `reference` is still `pending` or `submitting`. Nothing was created; poll that remission until its `status` is final and then send this one. `POST …/requirement-remissions/preview` tells you beforehand with `reference_state: in_progress`.
+     */
+    409: Error;
+    /**
+     * Validation failed (`invalid_param_value`; a `reference` with anything other than ASCII letters and digits, or longer than 18 characters, has `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`), or the selection cannot be sent: `verifactu_record_not_remittable_on_requirement` (a `record_ids` entry was not generated in NO VERI*FACTU or has no stored signature), `verifactu_requirement_no_eligible_records` (the period has no signed NO VERI*FACTU record) or `verifactu_requirement_too_many_records` (the selection is above the cap per remission). If the company has no usable presenter (certificate or representation), the answer carries the code that already names that cause, such as `verifactu_not_eligible`. Nothing is created.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateError = PublicApiV1VerifactuRequirementRemissionsCreateErrors[keyof PublicApiV1VerifactuRequirementRemissionsCreateErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateResponses = {
+    /**
+     * The remission was created in `pending` and is processed in the background. `Location` points to it: poll it until its `status` is final. Repeating the request with the same `Idempotency-Key` returns the same remission without sending anything again.
+     */
+    202: {
+        data: VeriFactuRequirementRemission;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateResponse = PublicApiV1VerifactuRequirementRemissionsCreateResponses[keyof PublicApiV1VerifactuRequirementRemissionsCreateResponses];
 
 export type PublicApiV1ReturnsListData = {
     body?: never;
@@ -76013,6 +84807,142 @@ export type PublicApiV1PdfTemplatesCreateResponses = {
 };
 
 export type PublicApiV1PdfTemplatesCreateResponse = PublicApiV1PdfTemplatesCreateResponses[keyof PublicApiV1PdfTemplatesCreateResponses];
+
+export type PublicApiV1TicketbaiRecordsCorrectionsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}/corrections';
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsListError = PublicApiV1TicketbaiRecordsCorrectionsListErrors[keyof PublicApiV1TicketbaiRecordsCorrectionsListErrors];
+
+export type PublicApiV1TicketbaiRecordsCorrectionsListResponses = {
+    /**
+     * Every correction of the record, from the oldest to the newest, with the answer of the tax authority. The list is not paginated.
+     */
+    200: {
+        data: Array<TicketBaiCorrection>;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsListResponse = PublicApiV1TicketbaiRecordsCorrectionsListResponses[keyof PublicApiV1TicketbaiRecordsCorrectionsListResponses];
+
+export type PublicApiV1TicketbaiRecordsCorrectionsCreateData = {
+    body: CreateTicketBaiCorrectionV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}/corrections';
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`). Nothing is created.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked` with `subcode` `chain_position_conflict`: another process was generating TicketBAI files for the company at the same time and this one could not take its place in the chain. Nothing was written; send the request again.
+     */
+    409: Error;
+    /**
+     * Validation failed or the correction cannot be created: `invalid_param_value` (the body is malformed), or `business_rule_violation` with the subcode `record_state_not_correctable` (the record does not admit that kind of correction in its state), `correction_in_progress` (another correction of the record is still pending), `requires_corrective_invoice` (the change alters the amounts: issue a corrective invoice), `unknown_correction_field` (`error.param` `changes.<path>`), `unknown_correction_kind` (`error.param` `kind`), `nothing_to_correct`, `invalid_correction_value` and `field_not_applicable` (`error.param` `changes.<path>`), `schema_violation` (the resulting file does not meet the tax authority schema) or `territory_not_supported` (Bizkaia records are not corrected through this API). Nothing is created.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsCreateError = PublicApiV1TicketbaiRecordsCorrectionsCreateErrors[keyof PublicApiV1TicketbaiRecordsCorrectionsCreateErrors];
+
+export type PublicApiV1TicketbaiRecordsCorrectionsCreateResponses = {
+    /**
+     * The correction was created in `pending` and is submitted in the background; the record becomes `corrected` only when the tax authority receives it. Repeating the request with the same `Idempotency-Key` returns the same correction. There is no `Location`: list the corrections of the record to follow it.
+     */
+    202: {
+        data: TicketBaiCorrection;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectionsCreateResponse = PublicApiV1TicketbaiRecordsCorrectionsCreateResponses[keyof PublicApiV1TicketbaiRecordsCorrectionsCreateResponses];
 
 export type PublicApiV1TransportDocumentsIndexData = {
     body?: never;
@@ -78712,6 +87642,213 @@ export type PublicApiV1InvoicesUpdateResponses = {
 };
 
 export type PublicApiV1InvoicesUpdateResponse = PublicApiV1InvoicesUpdateResponses[keyof PublicApiV1InvoicesUpdateResponses];
+
+export type PublicApiV1LroeEntriesDeleteData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}';
+};
+
+export type PublicApiV1LroeEntriesDeleteErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`). Nothing is deleted.
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_entry_not_editable`: the state of the entry does not admit the change (only a manual entry that was never submitted is deleted: annul the others), or `lroe_authority_not_bizkaia`. Nothing is deleted.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesDeleteError = PublicApiV1LroeEntriesDeleteErrors[keyof PublicApiV1LroeEntriesDeleteErrors];
+
+export type PublicApiV1LroeEntriesDeleteResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1LroeEntriesDeleteResponse = PublicApiV1LroeEntriesDeleteResponses[keyof PublicApiV1LroeEntriesDeleteResponses];
+
+export type PublicApiV1LroeEntriesShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}';
+};
+
+export type PublicApiV1LroeEntriesShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesShowError = PublicApiV1LroeEntriesShowErrors[keyof PublicApiV1LroeEntriesShowErrors];
+
+export type PublicApiV1LroeEntriesShowResponses = {
+    /**
+     * The entry. One replaced because a field of its identity changed is still a 200: `superseded_by` is the `id` of its successor.
+     */
+    200: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesShowResponse = PublicApiV1LroeEntriesShowResponses[keyof PublicApiV1LroeEntriesShowResponses];
+
+export type PublicApiV1LroeEntriesUpdateData = {
+    /**
+     * The change: the variant of the chapter of the entry, with exactly one of `supplement` or `data`.
+     */
+    body: LroeEntryUpdate;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}';
+};
+
+export type PublicApiV1LroeEntriesUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`). Nothing changes.
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `model` or `chapter` differ from the entry, a field of `supplement` is outside its list, or `supplement` is sent for a chapter that declares none) or the change is rejected: `lroe_entry_incomplete` (`error.param` is the first missing path and `error.details.field_errors` lists them all), or `business_rule_violation` with the subcode `lroe_entry_not_editable`, `lroe_entry_key_change` (the `data` of a manual entry cannot change the fields that identify it: delete the entry if it was never submitted, or annul it if Batuz holds it, and create another), `lroe_entry_key_conflict` (a change of `supplement` moves the entry to an identity that another live entry already has), `lroe_profile_incomplete`, `lroe_operation_not_allowed`, `lroe_invalid_entry_data` or `lroe_authority_not_bizkaia`. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesUpdateError = PublicApiV1LroeEntriesUpdateErrors[keyof PublicApiV1LroeEntriesUpdateErrors];
+
+export type PublicApiV1LroeEntriesUpdateResponses = {
+    /**
+     * The entry after the change. When a changed field belongs to the identity of the entry the response is its REPLACEMENT: its `id` can differ from the one in the URL, and the entry of the URL points to it with `superseded_by`.
+     */
+    200: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesUpdateResponse = PublicApiV1LroeEntriesUpdateResponses[keyof PublicApiV1LroeEntriesUpdateResponses];
 
 export type PublicApiV1PacksDeleteData = {
     body?: never;
@@ -84681,6 +93818,62 @@ export type PublicApiV1FixedAssetsDisposeResponses = {
 
 export type PublicApiV1FixedAssetsDisposeResponse = PublicApiV1FixedAssetsDisposeResponses[keyof PublicApiV1FixedAssetsDisposeResponses];
 
+export type PublicApiV1TicketbaiAuthorizationFileData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/authorization/file';
+};
+
+export type PublicApiV1TicketbaiAuthorizationFileErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The company has no authorization, or the authorization has no custodied copy (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiAuthorizationFileError = PublicApiV1TicketbaiAuthorizationFileErrors[keyof PublicApiV1TicketbaiAuthorizationFileErrors];
+
+export type PublicApiV1TicketbaiAuthorizationFileResponses = {
+    /**
+     * The signed copy of the most recent authorization exactly as it was custodied (`application/pdf`), as an attachment.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1TicketbaiAuthorizationFileResponse = PublicApiV1TicketbaiAuthorizationFileResponses[keyof PublicApiV1TicketbaiAuthorizationFileResponses];
+
 export type PublicApiV1ContactsImportsErrorsData = {
     body?: never;
     headers?: {
@@ -85694,6 +94887,74 @@ export type PublicApiV1InvoicesPdfResponses = {
 };
 
 export type PublicApiV1InvoicesPdfResponse = PublicApiV1InvoicesPdfResponses[keyof PublicApiV1InvoicesPdfResponses];
+
+export type PublicApiV1LroeSubmissionsFileData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE submission.
+         */
+        submission: string;
+        /**
+         * File of the LROE submission to download: `request` (what Factuarea sent to Batuz) or `response` (what Batuz answered).
+         */
+        kind: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/submissions/{submission}/files/{kind}';
+};
+
+export type PublicApiV1LroeSubmissionsFileErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The submission does not exist or belongs to another company, `kind` is not `request` or `response`, or the file was not stored (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSubmissionsFileError = PublicApiV1LroeSubmissionsFileErrors[keyof PublicApiV1LroeSubmissionsFileErrors];
+
+export type PublicApiV1LroeSubmissionsFileResponses = {
+    /**
+     * The file of the submission exactly as it was stored, as an attachment: `application/xml`, uncompressed. `request` is what Factuarea sent to Batuz and `response` what Batuz answered.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1LroeSubmissionsFileResponse = PublicApiV1LroeSubmissionsFileResponses[keyof PublicApiV1LroeSubmissionsFileResponses];
 
 export type PublicApiV1ManagedAccountsImportsTemplateData = {
     body?: never;
@@ -86917,6 +96178,135 @@ export type PublicApiV1TaxReportsDownloadResponses = {
 
 export type PublicApiV1TaxReportsDownloadResponse = PublicApiV1TaxReportsDownloadResponses[keyof PublicApiV1TaxReportsDownloadResponses];
 
+export type PublicApiV1TicketbaiRecordsXmlData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}/xml';
+};
+
+export type PublicApiV1TicketbaiRecordsXmlErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsXmlError = PublicApiV1TicketbaiRecordsXmlErrors[keyof PublicApiV1TicketbaiRecordsXmlErrors];
+
+export type PublicApiV1TicketbaiRecordsXmlResponses = {
+    /**
+     * The XML of the record exactly as it was signed and stored, as an attachment. It is never regenerated.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1TicketbaiRecordsXmlResponse = PublicApiV1TicketbaiRecordsXmlResponses[keyof PublicApiV1TicketbaiRecordsXmlResponses];
+
+export type PublicApiV1TicketbaiRecordsXmlArchiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive), by submission date of each record or, if it was never submitted, by creation date.
+         */
+        from: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `from`.
+         */
+        to: string;
+    };
+    url: '/companies/{company}/ticketbai/records/xml-archive';
+};
+
+export type PublicApiV1TicketbaiRecordsXmlArchiveErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`from` and `to` are required `YYYY-MM-DD` dates and `from` cannot be after `to`), or the period holds more documents than the archive cap (`ticketbai_xml_archive_too_large`). Nothing is generated: narrow the period.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsXmlArchiveError = PublicApiV1TicketbaiRecordsXmlArchiveErrors[keyof PublicApiV1TicketbaiRecordsXmlArchiveErrors];
+
+export type PublicApiV1TicketbaiRecordsXmlArchiveResponses = {
+    /**
+     * A ZIP with one signed XML file per record of the period, named `<series>-<number>-<alta|anulacion>.xml`, exactly as stored. It has no entries when the period has no records.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1TicketbaiRecordsXmlArchiveResponse = PublicApiV1TicketbaiRecordsXmlArchiveResponses[keyof PublicApiV1TicketbaiRecordsXmlArchiveResponses];
+
 export type PublicApiV1TransportDocumentsIssuanceProofData = {
     body?: never;
     headers?: {
@@ -87056,6 +96446,195 @@ export type PublicApiV1TransportDocumentsPdfResponses = {
 };
 
 export type PublicApiV1TransportDocumentsPdfResponse = PublicApiV1TransportDocumentsPdfResponses[keyof PublicApiV1TransportDocumentsPdfResponses];
+
+export type PublicApiV1VerifactuEventsXmlData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the VeriFactu event.
+         */
+        event: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/events/{event}/xml';
+};
+
+export type PublicApiV1VerifactuEventsXmlErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The event does not exist or belongs to another company (`verifactu_record_not_found`), or it has no stored XML (`verifactu_record_xml_not_stored`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuEventsXmlError = PublicApiV1VerifactuEventsXmlErrors[keyof PublicApiV1VerifactuEventsXmlErrors];
+
+export type PublicApiV1VerifactuEventsXmlResponses = {
+    /**
+     * The XML of the event exactly as it was stored, as an attachment. An event generated in NO VERI*FACTU carries its XAdES signature.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuEventsXmlResponse = PublicApiV1VerifactuEventsXmlResponses[keyof PublicApiV1VerifactuEventsXmlResponses];
+
+export type PublicApiV1VerifactuRecordsXmlData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the VeriFactu billing record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/records/{record}/xml';
+};
+
+export type PublicApiV1VerifactuRecordsXmlErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`verifactu_record_not_found`), or it has no stored XML (`verifactu_record_xml_not_stored`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRecordsXmlError = PublicApiV1VerifactuRecordsXmlErrors[keyof PublicApiV1VerifactuRecordsXmlErrors];
+
+export type PublicApiV1VerifactuRecordsXmlResponses = {
+    /**
+     * The XML of the record exactly as it was stored, as an attachment. A NO VERI*FACTU record carries its XAdES signature; a VERI*FACTU record is returned unsigned.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuRecordsXmlResponse = PublicApiV1VerifactuRecordsXmlResponses[keyof PublicApiV1VerifactuRecordsXmlResponses];
+
+export type PublicApiV1VerifactuRecordsXmlArchiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive): by issue date for billing records and by generation date for events.
+         */
+        from: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `from`.
+         */
+        to: string;
+    };
+    url: '/companies/{company}/verifactu/records/xml-archive';
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`from` and `to` are required `YYYY-MM-DD` dates and `from` cannot be after `to`), or the period holds more documents than the archive cap or would exceed its size cap (`verifactu_xml_archive_too_large`). Nothing is generated: narrow the period.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveError = PublicApiV1VerifactuRecordsXmlArchiveErrors[keyof PublicApiV1VerifactuRecordsXmlArchiveErrors];
+
+export type PublicApiV1VerifactuRecordsXmlArchiveResponses = {
+    /**
+     * A ZIP with one XML file per record of the period, exactly as stored: `facturacion/` for billing records and `eventos/` for events. It has no entries when the period has no records.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveResponse = PublicApiV1VerifactuRecordsXmlArchiveResponses[keyof PublicApiV1VerifactuRecordsXmlArchiveResponses];
 
 export type PublicApiV1AutomationsRulesDryRunData = {
     body: DryRunAutomationRuleV1Request;
@@ -87652,6 +97231,76 @@ export type PublicApiV1ManagedAccountsManagementEndResponses = {
 };
 
 export type PublicApiV1ManagedAccountsManagementEndResponse = PublicApiV1ManagedAccountsManagementEndResponses[keyof PublicApiV1ManagedAccountsManagementEndResponses];
+
+export type PublicApiV1LroeEntriesExcludeData = {
+    body: ExcludeLroeEntryV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}/exclude';
+};
+
+export type PublicApiV1LroeEntriesExcludeErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`). Nothing changes.
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `reason` is required and takes 1 to 255 characters) or `business_rule_violation` with the subcode `lroe_entry_not_editable`: the state of the entry does not admit the change, or `lroe_authority_not_bizkaia`. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesExcludeError = PublicApiV1LroeEntriesExcludeErrors[keyof PublicApiV1LroeEntriesExcludeErrors];
+
+export type PublicApiV1LroeEntriesExcludeResponses = {
+    /**
+     * The entry, now `excluded`. One that Batuz already holds is annulled in the next submission.
+     */
+    200: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesExcludeResponse = PublicApiV1LroeEntriesExcludeResponses[keyof PublicApiV1LroeEntriesExcludeResponses];
 
 export type PublicApiV1InvoicesExportExcelData = {
     body?: ExportInvoicesExcelV1Request;
@@ -88405,6 +98054,70 @@ export type PublicApiV1InvoicesFindByNumberResponses = {
 };
 
 export type PublicApiV1InvoicesFindByNumberResponse = PublicApiV1InvoicesFindByNumberResponses[keyof PublicApiV1InvoicesFindByNumberResponses];
+
+export type PublicApiV1LroeEntriesFindBySourceData = {
+    body: FindLroeEntryBySourceV1Request;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/find-by-source';
+};
+
+export type PublicApiV1LroeEntriesFindBySourceErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of `source_type`, `source_id`, `chapter` or `fiscal_year`) or `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesFindBySourceError = PublicApiV1LroeEntriesFindBySourceErrors[keyof PublicApiV1LroeEntriesFindBySourceErrors];
+
+export type PublicApiV1LroeEntriesFindBySourceResponses = {
+    /**
+     * The entries that the source produced, in the envelope of a list with `has_more` always `false` and `next_cursor` `null`. A source that does not exist or belongs to another company answers an empty list.
+     */
+    200: {
+        data: Array<LroeEntry>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1LroeEntriesFindBySourceResponse = PublicApiV1LroeEntriesFindBySourceResponses[keyof PublicApiV1LroeEntriesFindBySourceResponses];
 
 export type PublicApiV1ProductsFindByExternalIdData = {
     body: FindProductByExternalIdRequest;
@@ -93212,6 +102925,66 @@ export type PublicApiV1InvoicesStatsResponses = {
 
 export type PublicApiV1InvoicesStatsResponse = PublicApiV1InvoicesStatsResponses[keyof PublicApiV1InvoicesStatsResponses];
 
+export type PublicApiV1InvoicesTicketbaiGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the invoice.
+         */
+        invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/invoices/{invoice}/ticketbai';
+};
+
+export type PublicApiV1InvoicesTicketbaiGetErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The invoice does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1InvoicesTicketbaiGetError = PublicApiV1InvoicesTicketbaiGetErrors[keyof PublicApiV1InvoicesTicketbaiGetErrors];
+
+export type PublicApiV1InvoicesTicketbaiGetResponses = {
+    /**
+     * The TicketBAI files of the invoice. An invoice of your company with no file answers `data: null`; `ticketbai_enabled` tells whether TicketBAI is active for the company.
+     */
+    200: InvoiceTicketBai;
+};
+
+export type PublicApiV1InvoicesTicketbaiGetResponse = PublicApiV1InvoicesTicketbaiGetResponses[keyof PublicApiV1InvoicesTicketbaiGetResponses];
+
 export type PublicApiV1CompaniesIssuingReadinessData = {
     body?: never;
     headers?: {
@@ -93384,6 +103157,267 @@ export type PublicApiV1ProductsLowStockReportResponses = {
 };
 
 export type PublicApiV1ProductsLowStockReportResponse = PublicApiV1ProductsLowStockReportResponses[keyof PublicApiV1ProductsLowStockReportResponses];
+
+export type PublicApiV1LroeProfileShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/profile';
+};
+
+export type PublicApiV1LroeProfileShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeProfileShowError = PublicApiV1LroeProfileShowErrors[keyof PublicApiV1LroeProfileShowErrors];
+
+export type PublicApiV1LroeProfileShowResponses = {
+    /**
+     * The LROE profile of the company. A company with no profile yet gets an empty one: `model: null`, `complete: false` and `missing_fields` with what it lacks.
+     */
+    200: {
+        data: LroeProfile;
+    };
+};
+
+export type PublicApiV1LroeProfileShowResponse = PublicApiV1LroeProfileShowResponses[keyof PublicApiV1LroeProfileShowResponses];
+
+export type PublicApiV1LroeProfileUpdateData = {
+    body?: UpdateLroeProfileV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/profile';
+};
+
+export type PublicApiV1LroeProfileUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of the field: `model`, `taxpayer_kind`, `activities` and `activities.N.epigraph`, `id`, `description` or `is_default`, the dates, the booleans, more activities than the cap; or a missing `model` on a company with no profile), or `business_rule_violation` with the subcode `lroe_invalid_profile` (`error.param` `activities.N.epigraph`, `activities.N.description` or `activities.N.is_default` for the activity that fails, `vat_cash_basis_since`, `collections_and_payments_criterion`, `collections_and_payments_since` or `taxpayer_kind`), `lroe_profile_model_locked` (`error.param` `model`) or `lroe_authority_not_bizkaia`. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeProfileUpdateError = PublicApiV1LroeProfileUpdateErrors[keyof PublicApiV1LroeProfileUpdateErrors];
+
+export type PublicApiV1LroeProfileUpdateResponses = {
+    /**
+     * The profile after the change, read again, with its `complete` and `missing_fields`.
+     */
+    200: {
+        data: LroeProfile;
+    };
+};
+
+export type PublicApiV1LroeProfileUpdateResponse = PublicApiV1LroeProfileUpdateResponses[keyof PublicApiV1LroeProfileUpdateResponses];
+
+export type PublicApiV1LroeSubmissionsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE submission.
+         */
+        submission: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/submissions/{submission}';
+};
+
+export type PublicApiV1LroeSubmissionsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The submission does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSubmissionsShowError = PublicApiV1LroeSubmissionsShowErrors[keyof PublicApiV1LroeSubmissionsShowErrors];
+
+export type PublicApiV1LroeSubmissionsShowResponses = {
+    /**
+     * The submission, with who launched it and the entries accepted with errors or rejected (`attention_entries`, up to 50) with the codes and messages of Batuz.
+     */
+    200: {
+        data: LroeSubmission;
+    };
+};
+
+export type PublicApiV1LroeSubmissionsShowResponse = PublicApiV1LroeSubmissionsShowResponses[keyof PublicApiV1LroeSubmissionsShowResponses];
+
+export type PublicApiV1LroeSummaryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Fiscal year of the counts, four digits and not later than the current year. Omit it for the current one.
+         */
+        fiscal_year?: number;
+    };
+    url: '/companies/{company}/lroe/summary';
+};
+
+export type PublicApiV1LroeSummaryErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `fiscal_year` is not four digits or is in the future) or `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSummaryError = PublicApiV1LroeSummaryErrors[keyof PublicApiV1LroeSummaryErrors];
+
+export type PublicApiV1LroeSummaryResponses = {
+    /**
+     * The counts of the book for the fiscal year: entries per chapter and state, those ready to send, those that need review and the coming deadlines. It carries no amounts or tax IDs.
+     */
+    200: {
+        data: LroeSummary;
+    };
+};
+
+export type PublicApiV1LroeSummaryResponse = PublicApiV1LroeSummaryResponses[keyof PublicApiV1LroeSummaryResponses];
 
 export type PublicApiV1AccountShowData = {
     body?: never;
@@ -95927,6 +105961,207 @@ export type PublicApiV1StripeAutoinvoicingConfigUpdateResponses = {
 
 export type PublicApiV1StripeAutoinvoicingConfigUpdateResponse = PublicApiV1StripeAutoinvoicingConfigUpdateResponses[keyof PublicApiV1StripeAutoinvoicingConfigUpdateResponses];
 
+export type PublicApiV1TicketbaiAuthorizationRevokeData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * Reason for the revocation (3 to 500 characters). Required.
+         */
+        reason: string;
+    };
+    url: '/companies/{company}/ticketbai/authorization';
+};
+
+export type PublicApiV1TicketbaiAuthorizationRevokeErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`reason` is required, 3 to 500 characters) or `business_rule_violation` with the subcode `invalid_submission_authorization`: there is no authorization in force to revoke. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiAuthorizationRevokeError = PublicApiV1TicketbaiAuthorizationRevokeErrors[keyof PublicApiV1TicketbaiAuthorizationRevokeErrors];
+
+export type PublicApiV1TicketbaiAuthorizationRevokeResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1TicketbaiAuthorizationRevokeResponse = PublicApiV1TicketbaiAuthorizationRevokeResponses[keyof PublicApiV1TicketbaiAuthorizationRevokeResponses];
+
+export type PublicApiV1TicketbaiAuthorizationShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/authorization';
+};
+
+export type PublicApiV1TicketbaiAuthorizationShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The company has never had a submission authorization (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiAuthorizationShowError = PublicApiV1TicketbaiAuthorizationShowErrors[keyof PublicApiV1TicketbaiAuthorizationShowErrors];
+
+export type PublicApiV1TicketbaiAuthorizationShowResponses = {
+    /**
+     * The most recent submission authorization in any status (`active`, `expired` or `revoked`). The signed copy is not part of the response.
+     */
+    200: {
+        data: TicketBaiAuthorization;
+    };
+};
+
+export type PublicApiV1TicketbaiAuthorizationShowResponse = PublicApiV1TicketbaiAuthorizationShowResponses[keyof PublicApiV1TicketbaiAuthorizationShowResponses];
+
+export type PublicApiV1TicketbaiAuthorizationRegisterData = {
+    body: RegisterSubmissionAuthorizationV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/authorization';
+};
+
+export type PublicApiV1TicketbaiAuthorizationRegisterErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The operation requires a payment that could not be completed: either no payment method is on file (`error.details.payment_setup_url` links to the Billing Portal where it can be set up), the immediate charge was declined by the payment provider, the account lacks the plan or add-on this operation bills against, the annual document limit is reached (`plan_limit_exceeded`, with `error.details.period_end` indicating the end of the period — wait until it has ended or upgrade the plan to continue now), or the account has reached its maximum usage (`storage_quota_exceeded`, raised by upload operations such as signing a delivery note or attaching a file to an expense — contact support before retrying). Nothing was created or modified — resolve the cause and retry the same request. Version note: `error.type` is `payment_required_error` from `Factuarea-Version: 2026-09-01` onwards; earlier versions receive `invalid_request_error` for the three codes that predate that cut (`payment_method_required`, `employee_seat_payment_method_required` and `employee_seat_charge_failed`; every other 402 code, such as `addon_required`, `plan_limit_exceeded` or the additional tax ID codes, is newer and always carries `payment_required_error`). `error.code` is stable across every version.
+     */
+    402: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The packaged download you asked for is too large to build, so nothing was generated and no file was left on the server. Two catalog codes carry this status, both with `error.type: invalid_request_error`: `export_document_cap_exceeded` (the request covers more documents than the cap for that artifact allows — narrow the date range or export in batches) and `export_byte_cap_exceeded` (the artifact would weigh more than the byte cap; `error.subcode` says whether it was rejected up front from the size estimate, `before_writing`, or aborted mid-packaging, `while_writing`, in which case the partial file was deleted and nothing is served). Retrying the same request unchanged returns the same error — ask for less, do not wait. A third, unrelated code shares this status on every write operation: `payload_too_large`, raised when the REQUEST body exceeds the 1 MB limit, which is about what you send and not about the size of what you asked to build.
+     */
+    413: Error;
+    /**
+     * Validation failed (`document` must be a PDF of up to 10 MB, `error.param` `document`; `granted_on` cannot be in the future; `valid_until` must be later) or `business_rule_violation` with the subcode `invalid_submission_authorization`. Nothing is stored.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiAuthorizationRegisterError = PublicApiV1TicketbaiAuthorizationRegisterErrors[keyof PublicApiV1TicketbaiAuthorizationRegisterErrors];
+
+export type PublicApiV1TicketbaiAuthorizationRegisterResponses = {
+    /**
+     * The authorization was registered and is in force; a current one is replaced and kept in the history. `Location` points to it.
+     */
+    201: {
+        data: TicketBaiAuthorization;
+    };
+};
+
+export type PublicApiV1TicketbaiAuthorizationRegisterResponse = PublicApiV1TicketbaiAuthorizationRegisterResponses[keyof PublicApiV1TicketbaiAuthorizationRegisterResponses];
+
 export type PublicApiV1TasksActivitiesListData = {
     body?: never;
     headers?: {
@@ -96721,6 +106956,242 @@ export type PublicApiV1PdfTemplatesRevisionResponses = {
 };
 
 export type PublicApiV1PdfTemplatesRevisionResponse = PublicApiV1PdfTemplatesRevisionResponses[keyof PublicApiV1PdfTemplatesRevisionResponses];
+
+export type PublicApiV1TicketbaiConfigData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/config';
+};
+
+export type PublicApiV1TicketbaiConfigErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiConfigError = PublicApiV1TicketbaiConfigErrors[keyof PublicApiV1TicketbaiConfigErrors];
+
+export type PublicApiV1TicketbaiConfigResponses = {
+    /**
+     * The TicketBAI configuration of your company, with its signing modes, activation checklist and software data. No certificate or key is returned.
+     */
+    200: {
+        data: TicketBaiConfig;
+    };
+};
+
+export type PublicApiV1TicketbaiConfigResponse = PublicApiV1TicketbaiConfigResponses[keyof PublicApiV1TicketbaiConfigResponses];
+
+export type PublicApiV1TicketbaiRecordsCorrectableDataData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}/correctable-data';
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectableDataErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectableDataError = PublicApiV1TicketbaiRecordsCorrectableDataErrors[keyof PublicApiV1TicketbaiRecordsCorrectableDataErrors];
+
+export type PublicApiV1TicketbaiRecordsCorrectableDataResponses = {
+    /**
+     * What the record admits today: the correctable fields with their current value and limits, and the data that cannot change. A record that is not corrected is not an error: `correctable` is `false` and `reason` says why.
+     */
+    200: {
+        data: TicketBaiRecordCorrectableData;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsCorrectableDataResponse = PublicApiV1TicketbaiRecordsCorrectableDataResponses[keyof PublicApiV1TicketbaiRecordsCorrectableDataResponses];
+
+export type PublicApiV1TicketbaiSoftwareData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/software';
+};
+
+export type PublicApiV1TicketbaiSoftwareErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiSoftwareError = PublicApiV1TicketbaiSoftwareErrors[keyof PublicApiV1TicketbaiSoftwareErrors];
+
+export type PublicApiV1TicketbaiSoftwareResponses = {
+    /**
+     * The data of the TicketBAI software of Factuarea and its licence in each territory. The same for every company.
+     */
+    200: {
+        data: TicketBaiSoftware;
+    };
+};
+
+export type PublicApiV1TicketbaiSoftwareResponse = PublicApiV1TicketbaiSoftwareResponses[keyof PublicApiV1TicketbaiSoftwareResponses];
+
+export type PublicApiV1TicketbaiStatsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/stats';
+};
+
+export type PublicApiV1TicketbaiStatsErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiStatsError = PublicApiV1TicketbaiStatsErrors[keyof PublicApiV1TicketbaiStatsErrors];
+
+export type PublicApiV1TicketbaiStatsResponses = {
+    /**
+     * The counters of the TicketBAI records of the company, with the last submission and the last chain validation.
+     */
+    200: {
+        data: TicketBaiStats;
+    };
+};
+
+export type PublicApiV1TicketbaiStatsResponse = PublicApiV1TicketbaiStatsResponses[keyof PublicApiV1TicketbaiStatsResponses];
 
 export type PublicApiV1TimeTrackingSettingsShowData = {
     body?: never;
@@ -97886,6 +108357,76 @@ export type PublicApiV1WarehousesImportResponses = {
 
 export type PublicApiV1WarehousesImportResponse = PublicApiV1WarehousesImportResponses[keyof PublicApiV1WarehousesImportResponses];
 
+export type PublicApiV1LroeEntriesIncludeData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE entry.
+         */
+        entry: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/entries/{entry}/include';
+};
+
+export type PublicApiV1LroeEntriesIncludeErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The entry does not exist or belongs to another company (`resource_not_found`). Nothing changes.
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_entry_not_editable`: the state of the entry does not admit the change (only an `excluded` entry is included again), `lroe_profile_incomplete` or `lroe_authority_not_bizkaia`. Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEntriesIncludeError = PublicApiV1LroeEntriesIncludeErrors[keyof PublicApiV1LroeEntriesIncludeErrors];
+
+export type PublicApiV1LroeEntriesIncludeResponses = {
+    /**
+     * The entry, back in the book.
+     */
+    200: {
+        data: LroeEntry;
+    };
+};
+
+export type PublicApiV1LroeEntriesIncludeResponse = PublicApiV1LroeEntriesIncludeResponses[keyof PublicApiV1LroeEntriesIncludeResponses];
+
 export type PublicApiV1AccountInvitationsListData = {
     body?: never;
     headers?: {
@@ -98144,7 +108685,7 @@ export type PublicApiV1InvoicesIssueErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics. invoice_due_date_not_last_instalment (param due_on): with a nonempty schedule the invoice falls due on its last instalment, so issuing it with a missing or different due_on is rejected before a number is assigned and nothing is issued. issue_date_before_series_last_issue_date (param issued_on): the invoice is dated the day of issue, so issuing it is rejected when the series already has an issued invoice with a later date; no number is consumed and the invoice stays a draft.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. invalid_invoice_payment_terms identifies an exact field such as payment_terms.N.id/due_date/amount/payment_means/account/iban/bic or payment_terms for ordering, sign and exact total_to_pay balance. New issue/corrective requires 02/04 account before commit; draft saving may omit it. No partial write occurs and account values are never echoed in diagnostics. invoice_due_date_not_last_instalment (param due_on): with a nonempty schedule the invoice falls due on its last instalment, so issuing it with a missing or different due_on is rejected before a number is assigned and nothing is issued. issue_date_before_series_last_issue_date (param issued_on): the invoice is dated the day of issue, so issuing it is rejected when the series already has an issued invoice with a later date; no number is consumed and the invoice stays a draft. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -102256,6 +112797,167 @@ export type PublicApiV1InvoicesStatusesResponses = {
 
 export type PublicApiV1InvoicesStatusesResponse = PublicApiV1InvoicesStatusesResponses[keyof PublicApiV1InvoicesStatusesResponses];
 
+export type PublicApiV1LroeChaptersListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Only the chapters of this Batuz model: `140` or `240`. Omit it for the chapters of the model of your LROE profile (all 33 while the profile has no model).
+         */
+        model?: '140' | '240';
+    };
+    url: '/companies/{company}/lroe/chapters';
+};
+
+export type PublicApiV1LroeChaptersListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `model` is not `140` or `240`) or `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeChaptersListError = PublicApiV1LroeChaptersListErrors[keyof PublicApiV1LroeChaptersListErrors];
+
+export type PublicApiV1LroeChaptersListResponses = {
+    /**
+     * The chapters of the Batuz bulk submission, flat and not paginated: there is no `has_more` or `next_cursor`.
+     */
+    200: {
+        data: Array<LroeChapter>;
+    };
+};
+
+export type PublicApiV1LroeChaptersListResponse = PublicApiV1LroeChaptersListResponses[keyof PublicApiV1LroeChaptersListResponses];
+
+export type PublicApiV1LroeSubmissionsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Batuz model: `140` or `240`. Any other value is rejected with 422 `invalid_param_value`.
+         */
+        model?: '140' | '240';
+        /**
+         * Fiscal year, four digits and not later than the current year.
+         */
+        fiscal_year?: number;
+        /**
+         * Chapter (`2.1`, `5.1`, `6`…), as in `GET …/lroe/chapters`. Unknown values return 400 `parameter_invalid_enum`. The number exists in both models: combine it with `model`.
+         */
+        chapter?: string;
+        /**
+         * States, comma separated, no spaces: `prepared`, `sent`, `correct`, `partially_correct`, `incorrect`, `transport_error`. Unknown values return 400. `counts_by_status` ignores this filter.
+         */
+        status?: string;
+        /**
+         * Free-text search (up to 60 characters), case-insensitive, over the submissions.
+         */
+        search?: string;
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `next_cursor` of the previous page, which is the `id` of the last object of that page. The list only moves forward: `ending_before` is not accepted.
+         */
+        starting_after?: string;
+    };
+    url: '/companies/{company}/lroe/submissions';
+};
+
+export type PublicApiV1LroeSubmissionsListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of `model`, `fiscal_year` or `search`) or `business_rule_violation` with the subcode `lroe_authority_not_bizkaia`: the competent tax authority of the company is not Bizkaia, so it has no LROE book.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSubmissionsListError = PublicApiV1LroeSubmissionsListErrors[keyof PublicApiV1LroeSubmissionsListErrors];
+
+export type PublicApiV1LroeSubmissionsListResponses = {
+    /**
+     * A page of submissions, with the cursor of the next one and `counts_by_status`: the submissions per state (the six states, `0` when a state has none) of the `model` and `fiscal_year` filters, not only those of the page (`chapter`, `status` and `search` narrow the list but not these counts). `attention_entries` is empty in a list; read the submission to get it. The list only moves forward.
+     */
+    200: {
+        data: Array<LroeSubmission>;
+        has_more: boolean;
+        next_cursor: string | null;
+        counts_by_status: LroeSubmissionCountsByStatus;
+    };
+};
+
+export type PublicApiV1LroeSubmissionsListResponse = PublicApiV1LroeSubmissionsListResponses[keyof PublicApiV1LroeSubmissionsListResponses];
+
 export type PublicApiV1ManagedAccountsListData = {
     body?: never;
     headers?: {
@@ -104464,6 +115166,87 @@ export type PublicApiV1RecurringInvoicesLogsResponses = {
 
 export type PublicApiV1RecurringInvoicesLogsResponse = PublicApiV1RecurringInvoicesLogsResponses[keyof PublicApiV1RecurringInvoicesLogsResponses];
 
+export type PublicApiV1VerifactuRequirementRemissionsLinesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the requirement remission.
+         */
+        remission: string;
+    };
+    query?: {
+        /**
+         * Number of lines to return. Integer between 1 and 100. Defaults to 25. A non-integer or out-of-range value returns 400.
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `next_cursor` of the previous page, which is the `record_id` of its last line. Forward only; a malformed cursor returns 400.
+         */
+        starting_after?: string;
+        /**
+         * Result of the record in the remission. Exact match on `status`.
+         */
+        status?: 'pending' | 'accepted' | 'accepted_with_errors' | 'rejected' | 'duplicate' | 'not_sent';
+    };
+    url: '/companies/{company}/verifactu/requirement-remissions/{remission}/lines';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The remission does not exist or belongs to another company (`verifactu_requirement_remission_not_found`).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesError = PublicApiV1VerifactuRequirementRemissionsLinesErrors[keyof PublicApiV1VerifactuRequirementRemissionsLinesErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesResponses = {
+    /**
+     * A page of the records of the remission, in chain order, each with its AEAT result.
+     */
+    200: {
+        data: Array<VeriFactuRequirementRemissionLine>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesResponse = PublicApiV1VerifactuRequirementRemissionsLinesResponses[keyof PublicApiV1VerifactuRequirementRemissionsLinesResponses];
+
 export type PublicApiV1ReturnsCorrectiveCandidatesListData = {
     body?: never;
     headers?: {
@@ -106586,6 +117369,111 @@ export type PublicApiV1TaxReportsHistoryResponses = {
 
 export type PublicApiV1TaxReportsHistoryResponse = PublicApiV1TaxReportsHistoryResponses[keyof PublicApiV1TaxReportsHistoryResponses];
 
+export type PublicApiV1TicketbaiRecordsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Statuses, comma separated: `pending`, `blocked`, `submitted`, `accepted`, `accepted_with_warnings`, `rejected`, `error`, `corrected`, `resubmitted_without_guarantor`. Exact match on `status`.
+         */
+        status?: string;
+        /**
+         * Kind of record: `alta` or `anulacion`. Exact match on `kind`.
+         */
+        kind?: 'alta' | 'anulacion';
+        /**
+         * Foral territory of the record. Exact match on `territory`.
+         */
+        territory?: 'araba' | 'bizkaia' | 'gipuzkoa';
+        /**
+         * Only the records of this invoice (its `id`, UUID v7). It must be an invoice of your company. Exact match on `invoice_id`.
+         */
+        invoice_id?: string;
+        /**
+         * From this invoice issue date (`YYYY-MM-DD`, inclusive). Exact match on `from`.
+         */
+        from?: string;
+        /**
+         * Up to this invoice issue date (`YYYY-MM-DD`, inclusive, not before `from`). Exact match on `to`.
+         */
+        to?: string;
+        /**
+         * Text to look for in the series, the number, the TBAI code or the client name (up to 100 characters). Exact match on `search`.
+         */
+        search?: string;
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: pass the `id` of the last object on the previous page (the `next_cursor` of the previous response).
+         */
+        starting_after?: string;
+        /**
+         * Cursor for backward pagination: pass the `id` of the first object on the current page.
+         */
+        ending_before?: string;
+    };
+    url: '/companies/{company}/ticketbai/records';
+};
+
+export type PublicApiV1TicketbaiRecordsListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsListError = PublicApiV1TicketbaiRecordsListErrors[keyof PublicApiV1TicketbaiRecordsListErrors];
+
+export type PublicApiV1TicketbaiRecordsListResponses = {
+    /**
+     * A page of TicketBAI records (altas and anulaciones), newest first, with the cursor of the next page. It never carries the XML, the full signature or the receipt.
+     */
+    200: {
+        data: Array<TicketBaiRecord>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsListResponse = PublicApiV1TicketbaiRecordsListResponses[keyof PublicApiV1TicketbaiRecordsListResponses];
+
 export type PublicApiV1TimeCorrectionsListData = {
     body?: never;
     headers?: {
@@ -107428,7 +118316,7 @@ export type PublicApiV1InvoicesMarkSentErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. issue_date_before_series_last_issue_date (param issued_on): before API version `2026-10-01` this operation issues a draft, dated the day of issue; when the series already has an issued invoice with a later date it is rejected and no number is consumed.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. issue_date_before_series_last_issue_date (param issued_on): before API version `2026-10-01` this operation issues a draft, dated the day of issue; when the series already has an issued invoice with a later date it is rejected and no number is consumed. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -108752,6 +119640,66 @@ export type PublicApiV1GoodsReceiptsPostResponses = {
 
 export type PublicApiV1GoodsReceiptsPostResponse = PublicApiV1GoodsReceiptsPostResponses[keyof PublicApiV1GoodsReceiptsPostResponses];
 
+export type PublicApiV1TicketbaiAuthorizationDocumentData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/authorization/document';
+};
+
+export type PublicApiV1TicketbaiAuthorizationDocumentErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `invalid_submission_authorization`: there is no document to prepare (the company has no foral tax authority confirmed, or its territory does not require a submission authorization).
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiAuthorizationDocumentError = PublicApiV1TicketbaiAuthorizationDocumentErrors[keyof PublicApiV1TicketbaiAuthorizationDocumentErrors];
+
+export type PublicApiV1TicketbaiAuthorizationDocumentResponses = {
+    /**
+     * The PDF of the authorization to sign, with the data of your company and of Factuarea already filled in, as an attachment.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1TicketbaiAuthorizationDocumentResponse = PublicApiV1TicketbaiAuthorizationDocumentResponses[keyof PublicApiV1TicketbaiAuthorizationDocumentResponses];
+
 export type PublicApiV1PdfArtifactsPrepareData = {
     /**
      * Internal reversible preparation/rendering uses the existing idempotency policy; the same key and raw body replay, another body with that key is rejected with `422 idempotency_key_reused` before admission.
@@ -109670,6 +120618,68 @@ export type PublicApiV1RecurringInvoicesPreviewResponses = {
 };
 
 export type PublicApiV1RecurringInvoicesPreviewResponse = PublicApiV1RecurringInvoicesPreviewResponses[keyof PublicApiV1RecurringInvoicesPreviewResponses];
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewData = {
+    body?: PreviewRequirementRemissionV1Request;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions/preview';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * A `record_ids` entry does not exist or belongs to another company (`verifactu_record_not_found`, with `error.param` `record_ids.N`, counted from 0).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`; a `reference` sent with anything other than ASCII letters and digits, or longer than 18 characters, has `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`), or a `record_ids` entry is not eligible (`verifactu_record_not_remittable_on_requirement`, with `error.param` `record_ids.N`). A selection above the cap per remission is not an error here: `max_records` reports it.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewError = PublicApiV1VerifactuRequirementRemissionsPreviewErrors[keyof PublicApiV1VerifactuRequirementRemissionsPreviewErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewResponses = {
+    /**
+     * What the remission would send: eligible records, envelopes and, with a `reference`, whether it is open, closed or in progress. Nothing was created and the AEAT was not called.
+     */
+    200: {
+        data: VeriFactuRequirementRemissionPreview;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewResponse = PublicApiV1VerifactuRequirementRemissionsPreviewResponses[keyof PublicApiV1VerifactuRequirementRemissionsPreviewResponses];
 
 export type PublicApiV1ReturnsRefundPreviewData = {
     body?: never;
@@ -110767,6 +121777,72 @@ export type PublicApiV1StockTransfersReceiveResponses = {
 
 export type PublicApiV1StockTransfersReceiveResponse = PublicApiV1StockTransfersReceiveResponses[keyof PublicApiV1StockTransfersReceiveResponses];
 
+export type PublicApiV1LroeReconciliationsCreateData = {
+    body: ReconcileLroeChapterV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/reconciliations';
+};
+
+export type PublicApiV1LroeReconciliationsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `model`, `chapter` and `fiscal_year` are required) or `business_rule_violation` with the subcode `lroe_profile_incomplete`, `lroe_unknown_chapter` (the chapter does not belong to the model), `lroe_operation_not_allowed` or `lroe_authority_not_bizkaia`. Nothing is queued.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeReconciliationsCreateError = PublicApiV1LroeReconciliationsCreateErrors[keyof PublicApiV1LroeReconciliationsCreateErrors];
+
+export type PublicApiV1LroeReconciliationsCreateResponses = {
+    /**
+     * The reconciliation was accepted and a single job was queued to query Batuz; it has not run yet. `object` is `lroe_reconciliation` and `chapter` and `fiscal_year` echo the request. The result arrives in the state of the entries, the events `lroe.*` and your webhooks. Repeating the request with the same `Idempotency-Key` returns the same answer and queues nothing new.
+     */
+    202: {
+        data: LroeAcceptedOperation;
+    };
+};
+
+export type PublicApiV1LroeReconciliationsCreateResponse = PublicApiV1LroeReconciliationsCreateResponses[keyof PublicApiV1LroeReconciliationsCreateResponses];
+
 export type PublicApiV1TimeEntriesManualData = {
     body: RecordManualTimeEntryRequest;
     headers?: {
@@ -111141,6 +122217,341 @@ export type PublicApiV1ReturnsRefundResponses = {
 };
 
 export type PublicApiV1ReturnsRefundResponse = PublicApiV1ReturnsRefundResponses[keyof PublicApiV1ReturnsRefundResponses];
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the delivery note.
+         */
+        delivery_note: string;
+    };
+    query?: never;
+    url: '/companies/{company}/delivery-notes/{delivery_note}/public-link/regenerate';
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The delivery note does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateError = PublicApiV1DeliveryNotesPublicLinkRegenerateErrors[keyof PublicApiV1DeliveryNotesPublicLinkRegenerateErrors];
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateResponse = PublicApiV1DeliveryNotesPublicLinkRegenerateResponses[keyof PublicApiV1DeliveryNotesPublicLinkRegenerateResponses];
+
+export type PublicApiV1InvoicesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the invoice.
+         */
+        invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/invoices/{invoice}/public-link/regenerate';
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The invoice does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateError = PublicApiV1InvoicesPublicLinkRegenerateErrors[keyof PublicApiV1InvoicesPublicLinkRegenerateErrors];
+
+export type PublicApiV1InvoicesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateResponse = PublicApiV1InvoicesPublicLinkRegenerateResponses[keyof PublicApiV1InvoicesPublicLinkRegenerateResponses];
+
+export type PublicApiV1ProformasPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the proforma.
+         */
+        proforma: string;
+    };
+    query?: never;
+    url: '/companies/{company}/proformas/{proforma}/public-link/regenerate';
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The proforma does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateError = PublicApiV1ProformasPublicLinkRegenerateErrors[keyof PublicApiV1ProformasPublicLinkRegenerateErrors];
+
+export type PublicApiV1ProformasPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateResponse = PublicApiV1ProformasPublicLinkRegenerateResponses[keyof PublicApiV1ProformasPublicLinkRegenerateResponses];
+
+export type PublicApiV1QuotesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the quote.
+         */
+        quote: string;
+    };
+    query?: never;
+    url: '/companies/{company}/quotes/{quote}/public-link/regenerate';
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The quote does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateError = PublicApiV1QuotesPublicLinkRegenerateErrors[keyof PublicApiV1QuotesPublicLinkRegenerateErrors];
+
+export type PublicApiV1QuotesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateResponse = PublicApiV1QuotesPublicLinkRegenerateResponses[keyof PublicApiV1QuotesPublicLinkRegenerateResponses];
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the sales order.
+         */
+        sales_order: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/{sales_order}/public-link/regenerate';
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The sales order does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateError = PublicApiV1SalesOrdersPublicLinkRegenerateErrors[keyof PublicApiV1SalesOrdersPublicLinkRegenerateErrors];
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateResponse = PublicApiV1SalesOrdersPublicLinkRegenerateResponses[keyof PublicApiV1SalesOrdersPublicLinkRegenerateResponses];
 
 export type PublicApiV1ManagedAccountsClaimTokensCreateData = {
     body?: ReissueManagedAccountClaimV1Request;
@@ -111820,6 +123231,146 @@ export type PublicApiV1AccountConnectReturnDomainsDeleteResponses = {
 };
 
 export type PublicApiV1AccountConnectReturnDomainsDeleteResponse = PublicApiV1AccountConnectReturnDomainsDeleteResponses[keyof PublicApiV1AccountConnectReturnDomainsDeleteResponses];
+
+export type PublicApiV1ContactsLogoRemoveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo';
+};
+
+export type PublicApiV1ContactsLogoRemoveErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoRemoveError = PublicApiV1ContactsLogoRemoveErrors[keyof PublicApiV1ContactsLogoRemoveErrors];
+
+export type PublicApiV1ContactsLogoRemoveResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoRemoveResponse = PublicApiV1ContactsLogoRemoveResponses[keyof PublicApiV1ContactsLogoRemoveResponses];
+
+export type PublicApiV1ContactsLogoUploadData = {
+    body: UploadContactLogoV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo';
+};
+
+export type PublicApiV1ContactsLogoUploadErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoUploadError = PublicApiV1ContactsLogoUploadErrors[keyof PublicApiV1ContactsLogoUploadErrors];
+
+export type PublicApiV1ContactsLogoUploadResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoUploadResponse = PublicApiV1ContactsLogoUploadResponses[keyof PublicApiV1ContactsLogoUploadResponses];
 
 export type PublicApiV1PurchaseOrdersLinesDeleteData = {
     body?: never;
@@ -114420,6 +125971,76 @@ export type PublicApiV1AccountWebhooksDeliveriesRetryResponses = {
 
 export type PublicApiV1AccountWebhooksDeliveriesRetryResponse = PublicApiV1AccountWebhooksDeliveriesRetryResponses[keyof PublicApiV1AccountWebhooksDeliveriesRetryResponses];
 
+export type PublicApiV1TicketbaiRecordsRetryBlockedData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/retry-blocked';
+};
+
+export type PublicApiV1TicketbaiRecordsRetryBlockedErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked` with `subcode` `chain_position_conflict`: another process was generating TicketBAI files for the company at the same time and this one could not take its place in the chain. Nothing was written; send the request again.
+     */
+    409: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsRetryBlockedError = PublicApiV1TicketbaiRecordsRetryBlockedErrors[keyof PublicApiV1TicketbaiRecordsRetryBlockedErrors];
+
+export type PublicApiV1TicketbaiRecordsRetryBlockedResponses = {
+    /**
+     * The blocked records of the company were reactivated and are scheduled to be sent again; `reactivated` is how many left the `blocked` status. It is 0 when there was none. Repeating the request with the same `Idempotency-Key` returns the same answer.
+     */
+    202: {
+        data: TicketBaiRetryBlocked;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsRetryBlockedResponse = PublicApiV1TicketbaiRecordsRetryBlockedResponses[keyof PublicApiV1TicketbaiRecordsRetryBlockedResponses];
+
 export type PublicApiV1VerifactuRecordsRetryBlockedData = {
     body?: never;
     headers: {
@@ -114485,6 +126106,76 @@ export type PublicApiV1VerifactuRecordsRetryBlockedResponses = {
 };
 
 export type PublicApiV1VerifactuRecordsRetryBlockedResponse = PublicApiV1VerifactuRecordsRetryBlockedResponses[keyof PublicApiV1VerifactuRecordsRetryBlockedResponses];
+
+export type PublicApiV1LroeSubmissionsRetryData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the LROE submission.
+         */
+        submission: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/submissions/{submission}/retry';
+};
+
+export type PublicApiV1LroeSubmissionsRetryErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The submission does not exist or belongs to another company (`resource_not_found`). Nothing is queued.
+     */
+    404: Error;
+    /**
+     * `business_rule_violation` with the subcode `lroe_submission_not_retryable` (only a submission with no answer, `transport_error`, or rejected as a whole, `incorrect`, is retried) or `lroe_authority_not_bizkaia`. Nothing is queued.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSubmissionsRetryError = PublicApiV1LroeSubmissionsRetryErrors[keyof PublicApiV1LroeSubmissionsRetryErrors];
+
+export type PublicApiV1LroeSubmissionsRetryResponses = {
+    /**
+     * The retry was accepted and a single job was queued; Batuz has not been called yet. `object` is `lroe_submission_retry` and `id` is the submission being retried (`chapter` and `fiscal_year` are `null`). The result arrives in the status of the submission, the events `lroe.*` and your webhooks. Repeating the request with the same `Idempotency-Key` returns the same answer and queues nothing new.
+     */
+    202: {
+        data: LroeAcceptedOperation;
+    };
+};
+
+export type PublicApiV1LroeSubmissionsRetryResponse = PublicApiV1LroeSubmissionsRetryResponses[keyof PublicApiV1LroeSubmissionsRetryResponses];
 
 export type PublicApiV1PurchaseScansRetryData = {
     body: VersionedPurchaseScanRequest;
@@ -114563,6 +126254,80 @@ export type PublicApiV1PurchaseScansRetryResponses = {
 };
 
 export type PublicApiV1PurchaseScansRetryResponse = PublicApiV1PurchaseScansRetryResponses[keyof PublicApiV1PurchaseScansRetryResponses];
+
+export type PublicApiV1TicketbaiRecordsRetryData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}/retry';
+};
+
+export type PublicApiV1TicketbaiRecordsRetryErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked` with `subcode` `chain_position_conflict`: another process was generating TicketBAI files for the company at the same time and this one could not take its place in the chain. Nothing was written; send the request again.
+     */
+    409: Error;
+    /**
+     * `business_rule_violation` with the subcode `record_not_retryable` (the record is accepted, in flight or rejected: a rejected one is corrected, not retried) or `territory_not_supported` (Bizkaia records are not retried through this API). Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsRetryError = PublicApiV1TicketbaiRecordsRetryErrors[keyof PublicApiV1TicketbaiRecordsRetryErrors];
+
+export type PublicApiV1TicketbaiRecordsRetryResponses = {
+    /**
+     * The record after the retry: a blocked record is back to `pending`. The same signed file is sent again; it is never rewritten.
+     */
+    200: {
+        data: TicketBaiRecord;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsRetryResponse = PublicApiV1TicketbaiRecordsRetryResponses[keyof PublicApiV1TicketbaiRecordsRetryResponses];
 
 export type PublicApiV1VerifactuEventsRetryData = {
     body?: never;
@@ -116647,6 +128412,155 @@ export type PublicApiV1ContactsSearchResponses = {
 
 export type PublicApiV1ContactsSearchResponse = PublicApiV1ContactsSearchResponses[keyof PublicApiV1ContactsSearchResponses];
 
+export type PublicApiV1ContactsLogoSearchData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo/search';
+};
+
+export type PublicApiV1ContactsLogoSearchErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoSearchError = PublicApiV1ContactsLogoSearchErrors[keyof PublicApiV1ContactsLogoSearchErrors];
+
+export type PublicApiV1ContactsLogoSearchResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoSearchResponse = PublicApiV1ContactsLogoSearchResponses[keyof PublicApiV1ContactsLogoSearchResponses];
+
+export type PublicApiV1LroeEpigraphsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Search text (up to 60 characters), over the code and the description of the epigraph.
+         */
+        q?: string;
+        /**
+         * Only the epigraphs that apply to this Batuz model: `140` or `240`.
+         */
+        model?: '140' | '240';
+        /**
+         * Only the epigraphs of this kind of taxpayer: `natural_person` or `attribution_entity`.
+         */
+        taxpayer_kind?: 'natural_person' | 'attribution_entity';
+        /**
+         * Number of epigraphs to return, between 1 and 100 (default 50). There is no cursor: narrow the search with `q`.
+         */
+        limit?: number;
+    };
+    url: '/companies/{company}/lroe/epigraphs';
+};
+
+export type PublicApiV1LroeEpigraphsListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, with the `param` of `q`, `model`, `taxpayer_kind` or `limit`).
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeEpigraphsListError = PublicApiV1LroeEpigraphsListErrors[keyof PublicApiV1LroeEpigraphsListErrors];
+
+export type PublicApiV1LroeEpigraphsListResponses = {
+    /**
+     * The epigraphs that match, flat and not paginated, at most `limit` of them. A global catalog: it is the same for every company.
+     */
+    200: {
+        data: Array<IaeEpigraph>;
+    };
+};
+
+export type PublicApiV1LroeEpigraphsListResponse = PublicApiV1LroeEpigraphsListResponses[keyof PublicApiV1LroeEpigraphsListResponses];
+
 export type PublicApiV1ProductsSearchData = {
     body?: never;
     headers?: {
@@ -117334,7 +129248,7 @@ export type PublicApiV1InvoicesSendErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. issue_date_before_series_last_issue_date (param issued_on): a draft is issued, dated the day of issue, before it is sent; when the series already has an issued invoice with a later date the call is rejected, no number is consumed and nothing is sent.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. issue_date_before_series_last_issue_date (param issued_on): a draft is issued, dated the day of issue, before it is sent; when the series already has an issued invoice with a later date the call is rejected, no number is consumed and nothing is sent. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -117435,6 +129349,72 @@ export type PublicApiV1InvoicesSendReminderResponses = {
 };
 
 export type PublicApiV1InvoicesSendReminderResponse = PublicApiV1InvoicesSendReminderResponses[keyof PublicApiV1InvoicesSendReminderResponses];
+
+export type PublicApiV1LroeSubmissionsSendData = {
+    body?: SendLroeSubmissionsV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/lroe/submissions/send';
+};
+
+export type PublicApiV1LroeSubmissionsSendErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `chapter` without its `model`, or an invalid `model`, `chapter` or `fiscal_year`) or `business_rule_violation` with the subcode `lroe_profile_incomplete`, `lroe_unknown_chapter`, `lroe_operation_not_allowed` or `lroe_authority_not_bizkaia`. Nothing is queued.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1LroeSubmissionsSendError = PublicApiV1LroeSubmissionsSendErrors[keyof PublicApiV1LroeSubmissionsSendErrors];
+
+export type PublicApiV1LroeSubmissionsSendResponses = {
+    /**
+     * The request was accepted and a single job was queued to compose and send the pending entries; Batuz has not been called yet. `object` is `lroe_send_request` and `chapter` and `fiscal_year` echo the request. The result arrives in the status of the submissions, the events `lroe.*` and your webhooks. Repeating the request with the same `Idempotency-Key` returns the same answer and queues nothing new.
+     */
+    202: {
+        data: LroeAcceptedOperation;
+    };
+};
+
+export type PublicApiV1LroeSubmissionsSendResponse = PublicApiV1LroeSubmissionsSendResponses[keyof PublicApiV1LroeSubmissionsSendResponses];
 
 export type PublicApiV1ProformasSendData = {
     /**
@@ -119761,6 +131741,68 @@ export type PublicApiV1MonthlyTimeRecordClosesShowResponses = {
 
 export type PublicApiV1MonthlyTimeRecordClosesShowResponse = PublicApiV1MonthlyTimeRecordClosesShowResponses[keyof PublicApiV1MonthlyTimeRecordClosesShowResponses];
 
+export type PublicApiV1VerifactuRequirementRemissionsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the requirement remission.
+         */
+        remission: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions/{remission}';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The remission does not exist or belongs to another company (`verifactu_requirement_remission_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowError = PublicApiV1VerifactuRequirementRemissionsShowErrors[keyof PublicApiV1VerifactuRequirementRemissionsShowErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsShowResponses = {
+    /**
+     * The requirement remission with its envelopes and the count of its records per result.
+     */
+    200: {
+        data: VeriFactuRequirementRemission;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowResponse = PublicApiV1VerifactuRequirementRemissionsShowResponses[keyof PublicApiV1VerifactuRequirementRemissionsShowResponses];
+
 export type PublicApiV1EmployeeSeatOfferRedemptionsShowData = {
     body?: never;
     headers?: {
@@ -120693,6 +132735,68 @@ export type PublicApiV1StorefrontSessionsUpdateResponses = {
 };
 
 export type PublicApiV1StorefrontSessionsUpdateResponse = PublicApiV1StorefrontSessionsUpdateResponses[keyof PublicApiV1StorefrontSessionsUpdateResponses];
+
+export type PublicApiV1TicketbaiRecordsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the TicketBAI record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/records/{record}';
+};
+
+export type PublicApiV1TicketbaiRecordsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`resource_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiRecordsShowError = PublicApiV1TicketbaiRecordsShowErrors[keyof PublicApiV1TicketbaiRecordsShowErrors];
+
+export type PublicApiV1TicketbaiRecordsShowResponses = {
+    /**
+     * The TicketBAI record. Never the XML, the full signature or the receipt.
+     */
+    200: {
+        data: TicketBaiRecord;
+    };
+};
+
+export type PublicApiV1TicketbaiRecordsShowResponse = PublicApiV1TicketbaiRecordsShowResponses[keyof PublicApiV1TicketbaiRecordsShowResponses];
 
 export type PublicApiV1TimeCorrectionsShowData = {
     body?: never;
@@ -121724,7 +133828,7 @@ export type PublicApiV1InvoicesSubstituteSimplifiedErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. With TicketBAI active, an invoice whose signed TicketBAI file cannot be generated is rejected with `ticketbai_not_eligible` (the parent `error.code` tells the two fiscal systems apart), and `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the signed file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). Without a subcode, `error.param` is the field of the invoice that does not fit the file (`series_id`, `client_id`, `company_name`, `lines`, `total`, `type`, `original_invoice_id` or `simplified_invoice_uuids`). The invoice stays exactly as it was and no number is consumed.
      */
     422: Error;
     /**
@@ -123945,6 +136049,72 @@ export type PublicApiV1ContactsUpdateSupplierProfileResponses = {
 
 export type PublicApiV1ContactsUpdateSupplierProfileResponse = PublicApiV1ContactsUpdateSupplierProfileResponses[keyof PublicApiV1ContactsUpdateSupplierProfileResponses];
 
+export type PublicApiV1TicketbaiSettingsUpdateData = {
+    body?: UpdateTicketBaiSettingsV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/settings';
+};
+
+export type PublicApiV1TicketbaiSettingsUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`, for example more than 5 notification emails or an invalid one, with `error.param` `notification_emails.N`) or the activation is rejected: `fiscal_system_conflict` (the company has no confirmed foral tax authority; an active VeriFactu is not a conflict, activating TicketBAI switches it off), `ticketbai_not_available` (the confirmed territory is not open in this instance) or `business_rule_violation` with the subcode `ticketbai_requirements_not_met` (`error.param` is the first requirement that is not met) or `invalid_ticketbai_settings` (`error.param` `signing_mode`, `notification_emails` or `reason`). Nothing changes.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiSettingsUpdateError = PublicApiV1TicketbaiSettingsUpdateErrors[keyof PublicApiV1TicketbaiSettingsUpdateErrors];
+
+export type PublicApiV1TicketbaiSettingsUpdateResponses = {
+    /**
+     * The configuration after the change.
+     */
+    200: {
+        data: TicketBaiConfig;
+    };
+};
+
+export type PublicApiV1TicketbaiSettingsUpdateResponse = PublicApiV1TicketbaiSettingsUpdateResponses[keyof PublicApiV1TicketbaiSettingsUpdateResponses];
+
 export type PublicApiV1VerifactuSettingsUpdateData = {
     body?: UpdateVeriFactuSettingsV1Request;
     headers: {
@@ -123985,7 +136155,7 @@ export type PublicApiV1VerifactuSettingsUpdateErrors = {
      */
     404: Error;
     /**
-     * Validation failed. The `error.param` field identifies which input is invalid.
+     * Validation failed (`error.param` identifies the input) or the change is rejected: `fiscal_system_conflict` (enabling VeriFactu while the company has a confirmed foral tax authority or TicketBAI active: a company has one fiscal system) or `business_rule_violation` (a locked mode transition, or the subcodes `representation_required` and `social_collaborator_unavailable` with `error.param` `remission_mode`). Nothing changes.
      */
     422: Error;
     /**
@@ -124256,6 +136426,68 @@ export type PublicApiV1PdfTemplatesAssetUploadResponses = {
 };
 
 export type PublicApiV1PdfTemplatesAssetUploadResponse = PublicApiV1PdfTemplatesAssetUploadResponses[keyof PublicApiV1PdfTemplatesAssetUploadResponses];
+
+export type PublicApiV1TicketbaiChainValidateData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/ticketbai/chain/validate';
+};
+
+export type PublicApiV1TicketbaiChainValidateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1TicketbaiChainValidateError = PublicApiV1TicketbaiChainValidateErrors[keyof PublicApiV1TicketbaiChainValidateErrors];
+
+export type PublicApiV1TicketbaiChainValidateResponses = {
+    /**
+     * The result of recomputing the chain of altas: `valid`, the records checked and the anomalies found, each with its position, code and, when it has one, the record and invoice number. No record is changed; the result is kept as `last_chain_validation` of the stats.
+     */
+    200: {
+        data: TicketBaiChainValidation;
+    };
+};
+
+export type PublicApiV1TicketbaiChainValidateResponse = PublicApiV1TicketbaiChainValidateResponses[keyof PublicApiV1TicketbaiChainValidateResponses];
 
 export type PublicApiV1TimeEntriesChainValidateData = {
     body?: never;
@@ -124612,7 +136844,7 @@ export type PublicApiV1InvoicesVoidErrors = {
      */
     409: Error;
     /**
-     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was.
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was. If the invoice has a TicketBAI file, annulling it also generates and signs its cancellation file in the same operation, and a failure is rejected with `ticketbai_not_eligible`, whose `error.subcode` says what is wrong: `signing_certificate_unavailable` (`error.param` `certificate`: the own certificate of the company is missing, expired, revoked or of another tax id; `system_certificate`: the Factuarea certificate is not available), `submission_authorization_missing` (`error.param` `authorization`: the company sends its files through Factuarea and has no valid submission authorization for its territory) or `schema_violation` (the cancellation file does not meet the schema of the foral tax authority; the message gives the first violation and there is no `error.param`). The invoice stays issued and not annulled.
      */
     422: Error;
     /**

@@ -249,3 +249,51 @@ export type {
   TransportDocumentVersion,
   UpdateTransportDocumentRequest,
 } from "./generated/types.gen.js";
+
+// TicketBAI (the electronic invoice file of Araba, Bizkaia and Gipuzkoa): the
+// resources the `ticketbai.*` methods return, with the requests of the writes.
+// `ticketbai.records.list` yields `Page<unknown>`: cast its items to `TicketBaiRecord`.
+export type {
+  AuthorizationKind,
+  CreateTicketBaiCorrectionV1Request,
+  InvoiceTicketBai,
+  RegisterSubmissionAuthorizationV1Request,
+  TicketBaiAuthorization,
+  TicketBaiChainValidation,
+  TicketBaiConfig,
+  TicketBaiCorrectableField,
+  TicketBaiCorrection,
+  TicketBaiRecord,
+  TicketBaiRecordCorrectableData,
+  TicketBaiRetryBlocked,
+  TicketBaiSoftware,
+  TicketBaiStats,
+  UpdateTicketBaiSettingsV1Request,
+} from "./generated/types.gen.js";
+
+// LROE (the book of Batuz): the profile, the entries, the submissions and the
+// requests of each write. `LroeEntryCreate` is the union of the bodies of the
+// manual chapters (narrow it by `chapter`). `lroe.entries.list` and
+// `lroe.submissions.list` yield `Page<unknown>`: cast their items to `LroeEntry`
+// and `LroeSubmission`.
+export type {
+  AcceptCashReceiptsProposalV1Request,
+  ExcludeLroeEntryV1Request,
+  FindLroeEntryBySourceV1Request,
+  IaeEpigraph,
+  LroeAcceptedOperation,
+  LroeCashReceiptsProposal,
+  LroeChapter,
+  LroeDescriptor,
+  LroeDescriptorField,
+  LroeEntry,
+  LroeEntryCreate,
+  LroeEntryUpdate,
+  LroeProfile,
+  LroeSubmission,
+  LroeSubmissionCountsByStatus,
+  LroeSummary,
+  ReconcileLroeChapterV1Request,
+  SendLroeSubmissionsV1Request,
+  UpdateLroeProfileV1Request,
+} from "./generated/types.gen.js";

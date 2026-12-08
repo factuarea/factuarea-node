@@ -1,0 +1,62 @@
+---
+"@factuarea/sdk": minor
+---
+
+TicketBAI and the LROE of Batuz, plus what the contract already carried and the SDK did not have. The pinned contract grows from 969 to 1028 operations over 823 paths (+59, none removed); in `0.x` a contract that grows is a `minor`. The client exposes 87 namespaces now. Nothing that already existed changes its signature.
+
+**New resource `ticketbai`** (19 operations, plus `invoices.ticketbaiGet`). The electronic invoice file of the Basque tax authorities (Araba, Bizkaia and Gipuzkoa). Like every company resource, each call takes the company id first.
+
+- `invoices.ticketbaiGet(company, invoice)` reads the TicketBAI record of an invoice.
+- `ticketbai.config`, `ticketbai.software` and `ticketbai.stats` read the requirements and the state of the company, the TicketBAI software data of Factuarea (developer, name, version and the licence of each territory) and the figures.
+- `ticketbai.settings.update` activates or deactivates TicketBAI, picks who signs (`own_certificate` or `third_party`) and sets the notification emails. It is irreversible: pin an `idempotencyKey`.
+- `ticketbai.chain.validate` recomputes the chain of the company and compares it with the stored values; no record is changed.
+- `ticketbai.records`: `list` (a `Page`, filtered by `status`, `kind`, `territory`, `invoice_id`, `from`, `to` and `search`, with `starting_after` and `ending_before`), `show`, `retry`, `retryBlocked` (reactivates every blocked record once its cause is fixed and answers `202` with `reactivated`), `correctableData`, `xml` and `xmlArchive` (`from` and `to`, both required), which are downloads: `xml` returns the signed file and `xmlArchive` a ZIP, both as a `BinaryResponse`.
+- `ticketbai.records.corrections`: `list` and `create`, which corrects a rejected record or one accepted with warnings (`kind`: `subsanacion`, `modificacion` or `subsanacion_anulacion`, plus the `changes` the file admits). It adds a new signed file to the chain, answers `202` and is irreversible. `correctableData` says which `kind` a record admits and which keys `changes` takes; `changes` is a typed object (`invoice_kind`, `issued_by`, `recipients`, `rectification`, `description`, `regime_keys`, `lines`, `breakdown_details`…), and a `subsanacion_anulacion` sends none.
+
+  ```ts
+  await factuarea.ticketbai.records.corrections.create(
+    company,
+    recordId,
+    { kind: "subsanacion", changes: { description: "Servicios de consultoría de marzo de 2026" } },
+    { idempotencyKey: "tbai-correction-2026-118" },
+  );
+  ```
+- `ticketbai.authorization`: `show`, `register` (multipart: it takes a `FormData` with `kind`, `signer_name`, `signer_tax_id`, `granted_on`, `document` (a PDF of up to 10 MB) and the optional `valid_until`), `revoke` (irreversible; the reason travels in the query, `revoke(company, { reason })`), `document` (the PDF of the authorization to sign, with the data already filled in, a `BinaryResponse`) and `file` (the signed copy as it was custodied, a `BinaryResponse`).
+
+**New resource `lroe`** (22 operations). The LROE of Batuz, the book that a company of Bizkaia submits, models 240 and 140.
+
+- `lroe.profile` (`show`, `update`), `lroe.chapters.list`, `lroe.epigraphs.list` (search of the IAE epigraphs) and `lroe.summary`.
+- `lroe.entries`: `list` (a `Page`, filtered by `model`, `fiscal_year`, `chapter`, `status`, `source_type`, `source_id`, `submission_id`, `search` and `sort`), `findBySource` (the entries a source document produced: an invoice, an expense, a capital good or a TicketBAI record), `create` (the manual chapters), `show`, `update`, `exclude`, `include`, `annul` and `delete`. `annul` and `delete` are irreversible.
+- `lroe.submissions`: `list` (a `Page`), `show`, `file(company, submission, kind)` (what Factuarea sent to Batuz, `request`, or what Batuz answered, `response`, as a `BinaryResponse`), `send` (irreversible), `retry`, and `lroe.reconciliations.create`. `send`, `retry` and `reconciliations.create` do not return the result: they queue a job and answer `202` with `LroeAcceptedOperation` (`object`, `status: "accepted"`, `id`, `chapter` and `fiscal_year`). Read the outcome with `submissions.show`, or subscribe to `lroe.batch_processed` and `lroe.entry_rejected`.
+- `lroe.cashReceiptsProposals`: `preview` (`fiscal_year` is required) and `accept` the yearly proposal of the cash receipts above the threshold (240·6.1 and 140·7.4).
+
+**Types.** The types of both families are exported from `@factuarea/sdk`, so the items of a listing, which arrive as `unknown`, can be typed with them: for TicketBAI `TicketBaiRecord`, `TicketBaiConfig`, `TicketBaiAuthorization`, `TicketBaiCorrection`, `TicketBaiRecordCorrectableData`, `TicketBaiStats`, `TicketBaiSoftware`, `TicketBaiChainValidation`, `TicketBaiRetryBlocked`, `InvoiceTicketBai`, `AuthorizationKind` and the requests `UpdateTicketBaiSettingsV1Request`, `CreateTicketBaiCorrectionV1Request` and `RegisterSubmissionAuthorizationV1Request`; for the LROE `LroeEntry`, `LroeSubmission`, `LroeProfile`, `LroeSummary`, `LroeChapter`, `LroeDescriptor`, `LroeCashReceiptsProposal`, `LroeAcceptedOperation`, `IaeEpigraph` and the requests (`LroeEntryCreate`, a union by chapter, `LroeEntryUpdate`, `UpdateLroeProfileV1Request`, `SendLroeSubmissionsV1Request`, `ReconcileLroeChapterV1Request` and the others of the write operations). The detail of a submission lists the entries accepted with errors or rejected in `attention_entries`, each with its `counterparty`.
+
+**Scopes.** The LROE shares the scopes of TicketBAI: 25 operations need `ticketbai:read` (all the reads, the downloads, `chain.validate` and `authorization.document`) and 17 need `ticketbai:write`.
+
+**Idempotency.** The writes that cannot be undone, or that reach Batuz or a tax authority, require `Idempotency-Key` (a request without it answers `422` `idempotency_key_required`) and the SDK sends one automatically, also on the `DELETE` and `PATCH` ones. They are 13: `ticketbai.settings.update`, `ticketbai.records.retry`, `ticketbai.records.retryBlocked`, `ticketbai.records.corrections.create`, `ticketbai.authorization.register`, `ticketbai.authorization.revoke`, `lroe.entries.exclude`, `lroe.entries.annul`, `lroe.entries.delete`, `lroe.cashReceiptsProposals.accept`, `lroe.submissions.send`, `lroe.submissions.retry` and `lroe.reconciliations.create`. The signature of each is the one of every irreversible write (the key is not an argument): pin an `idempotencyKey` in the request options when you retry across processes, for example `lroe.entries.exclude(company, entry, { reason }, { idempotencyKey })`. `lroe.entries.exclude` and `lroe.cashReceiptsProposals.accept` are in the list because an entry that Batuz already holds is annulled in the next submission: `exclude` is irreversible once submitted (`include` only takes it back before), and an `annul` line of the proposal schedules an annulment.
+
+**New fields.**
+
+- `Invoice.fiscal_system` (`'verifactu' | 'ticketbai' | null`) and `Invoice.ticketbai_status` (`not_applicable`, `pending`, `submitted`, `accepted`, `accepted_with_warnings`, `rejected`, `error`, `blocked` or `corrected`), both always present; `invoices.list` filters by `ticketbai_status`. `verifactu_status` does not change. `invoices.canAnnul` adds `will_create_ticketbai_annulment`.
+- `Company.tax_authority` (`'aeat' | 'araba' | 'bizkaia' | 'gipuzkoa' | 'navarra' | null`), always present, and `companies.create` and `companies.update` accept `tax_authority`. It is never derived from the postal code; `navarra` is reserved and answers `422`, and while TicketBAI is active a change answers `422` `tax_authority_locked_by_ticketbai`.
+- `IssuingReadiness.blockers` adds `ticketbai_not_activated`, `ticketbai_certificate_missing` and `ticketbai_authorization_missing`.
+- `VeriFactuRecord.generation_mode` (`'verifactu' | 'no_verifactu' | null`) says the mode the record was generated in, which is fixed for its life.
+
+**Events.** The webhook and event catalog adds `invoice.ticketbai_submitted`, `invoice.ticketbai_failed`, `lroe.batch_processed` and `lroe.entry_rejected`. They are accepted in `enabled_events` of `webhookEndpoints` and of the account webhooks, and as the `type` of a test event.
+
+**Errors.** The new operations answer these with `422`, thrown as `ValidationError`. New `error.code` values: `ticketbai_not_eligible` (the invoice cannot be issued or annulled as TicketBAI; its `error.subcode` is `signing_certificate_unavailable` or `schema_violation`, and the parent code tells it apart from `verifactu_not_eligible`), `ticketbai_not_available`, `fiscal_system_conflict` (VeriFactu is active and both cannot be), `lroe_entry_incomplete` (the missing paths are in `error.details.field_errors`) and `ticketbai_xml_archive_too_large`. The contract also names the cause of a rejection with these values, to read in `error.subcode` (or in `error.code` where the name stands alone):
+
+- TicketBAI: `ticketbai_requirements_not_met`, `invalid_ticketbai_settings`, `tax_authority_locked_by_ticketbai`, `series_locked_by_ticketbai` (a series with a signed TicketBAI file cannot be changed or archived), `invalid_submission_authorization`, `record_not_retryable`, `territory_not_supported` (a Bizkaia record is neither retried nor corrected through the TicketBAI operations), `record_state_not_correctable`, `correction_in_progress`, `requires_corrective_invoice`, `unknown_correction_kind` and `invalid_correction_value`.
+- LROE: `lroe_profile_incomplete`, `lroe_invalid_profile`, `lroe_authority_not_bizkaia`, `lroe_operation_not_allowed`, `lroe_entry_not_editable`, `lroe_entry_key_change`, `lroe_entry_key_conflict`, `cash_receipts_proposal_outdated` and `cash_receipts_line_not_proposed`.
+
+**What the contract already carried and the SDK did not have** (17 operations and some fields).
+
+- `contacts.logo`: `upload` (multipart: a `FormData` with the `logo` part, JPEG, PNG, GIF or WebP of up to 2 MB), `search` (looks for the logo again on its website or business email domain), `accept` (a suggested logo) and `remove`. `BusinessContact` gains `logo` (`ContactLogo | null`), always present.
+- `invoices`, `quotes`, `proformas`, `deliveryNotes` and `salesOrders` gain `publicLinkRegenerate(company, id)`, which replaces the secret of the public link and returns the new URL: the previous one stops opening the document at once, and only an active, unexpired link can be regenerated (`422` `public_link_not_regenerable`). It is irreversible, pin an `idempotencyKey`. The public link reports its `state` (`never_activated`, `active` or `revoked`; `PublicLink` and `SalesOrderPublicLink`), `Quote` and `Proforma` carry `link_state`, and the `url` of a link that is not open is `null`.
+- `verifactu.records.xml`, `verifactu.records.xmlArchive` and `verifactu.events.xml` download the XML of a record, the ZIP of a period and the XML of an event, as a `BinaryResponse`.
+- `verifactu.requirementRemissions` sends to the AEAT, in response to a requirement, the signed NO VERI*FACTU records of a company: `preview` counts what a selection would send without creating anything, `create` sends the records selected by `period` or `record_ids` (answers `202`; irreversible), `list` is a `Page`, `show` reads one remission and `lines` is a `Page` with the AEAT result of each record.
+- `products.create` and `products.update` accept `barcode`, and `Product` returns it (up to 64 characters, unique in the catalog together with those of its variants and presentations).
+- `account.nifTransfers.create` accepts `reduce_seats_on_accept` and `accept_offer_package_loss`, and a `NifTransfer` returns `reduce_seats_on_accept` and `offer_package_loss_accepted`. Without confirming it, an issuance that would end the offer package answers `422` `offer_package_loss_unconfirmed`.
+
+**Type level.** `Invoice` now requires `fiscal_system` and `ticketbai_status`, `Company` requires `tax_authority`, `BusinessContact` requires `logo`, `Quote` and `Proforma` require `link_state`, the public links require `state`, and `NifTransfer` requires `reduce_seats_on_accept` and `offer_package_loss_accepted`; code that builds those objects by hand (test fixtures, mocks) has to add them, and code that only reads API responses is unaffected. `PublicLink.url` and `SalesOrderPublicLink.url` can be `null` now. `Event.data`, `WebhookDelivery.payload` and `TaskEntityLink.entity_id` are `null` when the credential does not cover the read scope of the document behind them, so narrow them before reading.
