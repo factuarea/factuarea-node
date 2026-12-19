@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryOrJsonResponse, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1ProformasAcceptData, PublicApiV1ProformasAcceptResponses, PublicApiV1ProformasAssignPresentationData, PublicApiV1ProformasAssignPresentationResponses, PublicApiV1ProformasBulkDeleteData, PublicApiV1ProformasBulkDeleteResponses, PublicApiV1ProformasBulkPdfData, PublicApiV1ProformasBulkSendData, PublicApiV1ProformasBulkSendResponses, PublicApiV1ProformasBulkStatusData, PublicApiV1ProformasBulkStatusResponses, PublicApiV1ProformasConvertData, PublicApiV1ProformasConvertResponses, PublicApiV1ProformasConvertToSalesOrderData, PublicApiV1ProformasConvertToSalesOrderResponses, PublicApiV1ProformasCreateData, PublicApiV1ProformasCreateResponses, PublicApiV1ProformasDuplicateData, PublicApiV1ProformasDuplicateResponses, PublicApiV1ProformasFindByExternalIdData, PublicApiV1ProformasFindByExternalIdResponses, PublicApiV1ProformasGetPresentationResponses, PublicApiV1ProformasListPresentationsResponses, PublicApiV1ProformasPdfResponses, PublicApiV1ProformasPublicLinkGetResponses, PublicApiV1ProformasPublicLinkUpdateData, PublicApiV1ProformasPublicLinkUpdateResponses, PublicApiV1ProformasRejectData, PublicApiV1ProformasRejectResponses, PublicApiV1ProformasRevisePresentationData, PublicApiV1ProformasRevisePresentationResponses, PublicApiV1ProformasSendData, PublicApiV1ProformasSendResponses, PublicApiV1ProformasShowResponses, PublicApiV1ProformasStatsResponses, PublicApiV1ProformasStatusesResponses, PublicApiV1ProformasUpdateData, PublicApiV1ProformasUpdateResponses } from "../generated/types.gen.js";
+import type { PublicApiV1ProformasAcceptData, PublicApiV1ProformasAcceptResponses, PublicApiV1ProformasAssignPresentationData, PublicApiV1ProformasAssignPresentationResponses, PublicApiV1ProformasBulkDeleteData, PublicApiV1ProformasBulkDeleteResponses, PublicApiV1ProformasBulkPdfData, PublicApiV1ProformasBulkSendData, PublicApiV1ProformasBulkSendResponses, PublicApiV1ProformasBulkStatusData, PublicApiV1ProformasBulkStatusResponses, PublicApiV1ProformasConvertData, PublicApiV1ProformasConvertResponses, PublicApiV1ProformasConvertToSalesOrderData, PublicApiV1ProformasConvertToSalesOrderResponses, PublicApiV1ProformasCreateData, PublicApiV1ProformasCreateResponses, PublicApiV1ProformasDuplicateData, PublicApiV1ProformasDuplicateResponses, PublicApiV1ProformasFindByExternalIdData, PublicApiV1ProformasFindByExternalIdResponses, PublicApiV1ProformasGetPresentationResponses, PublicApiV1ProformasListPresentationsResponses, PublicApiV1ProformasPdfResponses, PublicApiV1ProformasPublicLinkGetResponses, PublicApiV1ProformasPublicLinkRegenerateResponses, PublicApiV1ProformasPublicLinkUpdateData, PublicApiV1ProformasPublicLinkUpdateResponses, PublicApiV1ProformasRejectData, PublicApiV1ProformasRejectResponses, PublicApiV1ProformasRevisePresentationData, PublicApiV1ProformasRevisePresentationResponses, PublicApiV1ProformasSendData, PublicApiV1ProformasSendResponses, PublicApiV1ProformasShowResponses, PublicApiV1ProformasStatsResponses, PublicApiV1ProformasStatusesResponses, PublicApiV1ProformasUpdateData, PublicApiV1ProformasUpdateResponses } from "../generated/types.gen.js";
 
 
 export class ProformasResource extends BaseResource {
@@ -147,6 +147,12 @@ export class ProformasResource extends BaseResource {
   async statuses(company: string, config?: RequestConfig): Promise<PublicApiV1ProformasStatusesResponses[200]> {
     const path = this.buildPath("/companies/{company}/proformas/statuses", { "company": company });
     return this._get<PublicApiV1ProformasStatusesResponses[200]>(path, undefined, config);
+  }
+
+  /** Regenerate proforma public link */
+  async publicLinkRegenerate(company: string, proforma: string, config?: RequestConfig): Promise<PublicApiV1ProformasPublicLinkRegenerateResponses[200]> {
+    const path = this.buildPath("/companies/{company}/proformas/{proforma}/public-link/regenerate", { "company": company, "proforma": proforma });
+    return this._send<PublicApiV1ProformasPublicLinkRegenerateResponses[200]>("POST", path, undefined, config);
   }
 
   /** Reject a proforma */

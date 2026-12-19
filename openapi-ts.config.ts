@@ -4,7 +4,7 @@ import { defineConfig } from "@hey-api/openapi-ts";
  * Code generation config for the Factuarea TypeScript SDK.
  *
  * The generator emits ONLY into `src/generated/` (types for the v1 operations:
- * 969 over 774 paths, measured 2026-12-02 on the pinned copy). The ergonomic
+ * 1022 over 815 paths, measured 2026-12-19 on the pinned copy). The ergonomic
  * wrappers in `src/resources/` are ALSO generated, by `scripts/build-resources.mjs`
  * — `npm run generate` chains the two. The hand-written runtime in `src/core/`
  * is the ONLY layer neither generator touches (design D5/D6).

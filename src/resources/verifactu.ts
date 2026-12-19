@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1VerifactuAeatAccessShowResponses, PublicApiV1VerifactuCertificatesActivateResponses, PublicApiV1VerifactuCertificatesActiveResponses, PublicApiV1VerifactuCertificatesListResponses, PublicApiV1VerifactuCertificatesUploadResponses, PublicApiV1VerifactuChainValidateResponses, PublicApiV1VerifactuConfigResponses, PublicApiV1VerifactuDeclaracionCurrentResponses, PublicApiV1VerifactuDeclaracionHistoryResponses, PublicApiV1VerifactuEventsRetryResponses, PublicApiV1VerifactuEventsShowResponses, PublicApiV1VerifactuEventsSummaryResponses, PublicApiV1VerifactuRecordsFindByCsvData, PublicApiV1VerifactuRecordsFindByCsvResponses, PublicApiV1VerifactuRecordsFindByHuellaData, PublicApiV1VerifactuRecordsFindByHuellaResponses, PublicApiV1VerifactuRecordsFindByInvoiceNumberData, PublicApiV1VerifactuRecordsFindByInvoiceNumberResponses, PublicApiV1VerifactuRecordsRetryBlockedResponses, PublicApiV1VerifactuRecordsRetryResponses, PublicApiV1VerifactuRecordsShowResponses, PublicApiV1VerifactuRecordsSubsanarResponses, PublicApiV1VerifactuRepresentationRegisterResponses, PublicApiV1VerifactuRepresentationShowResponses, PublicApiV1VerifactuSettingsUpdateData, PublicApiV1VerifactuSettingsUpdateResponses, PublicApiV1VerifactuStatsResponses } from "../generated/types.gen.js";
+import type { PublicApiV1VerifactuAeatAccessShowResponses, PublicApiV1VerifactuCertificatesActivateResponses, PublicApiV1VerifactuCertificatesActiveResponses, PublicApiV1VerifactuCertificatesListResponses, PublicApiV1VerifactuCertificatesUploadResponses, PublicApiV1VerifactuChainValidateResponses, PublicApiV1VerifactuConfigResponses, PublicApiV1VerifactuDeclaracionCurrentResponses, PublicApiV1VerifactuDeclaracionHistoryResponses, PublicApiV1VerifactuEventsRetryResponses, PublicApiV1VerifactuEventsShowResponses, PublicApiV1VerifactuEventsSummaryResponses, PublicApiV1VerifactuRecordsFindByCsvData, PublicApiV1VerifactuRecordsFindByCsvResponses, PublicApiV1VerifactuRecordsFindByHuellaData, PublicApiV1VerifactuRecordsFindByHuellaResponses, PublicApiV1VerifactuRecordsFindByInvoiceNumberData, PublicApiV1VerifactuRecordsFindByInvoiceNumberResponses, PublicApiV1VerifactuRecordsRetryBlockedResponses, PublicApiV1VerifactuRecordsRetryResponses, PublicApiV1VerifactuRecordsShowResponses, PublicApiV1VerifactuRecordsSubsanarResponses, PublicApiV1VerifactuRepresentationRegisterResponses, PublicApiV1VerifactuRepresentationShowResponses, PublicApiV1VerifactuRequirementRemissionsCreateData, PublicApiV1VerifactuRequirementRemissionsCreateResponses, PublicApiV1VerifactuRequirementRemissionsPreviewData, PublicApiV1VerifactuRequirementRemissionsPreviewResponses, PublicApiV1VerifactuRequirementRemissionsShowResponses, PublicApiV1VerifactuSettingsUpdateData, PublicApiV1VerifactuSettingsUpdateResponses, PublicApiV1VerifactuStatsResponses } from "../generated/types.gen.js";
 
 
 export class VerifactuCertificatesResource extends BaseResource {
@@ -42,7 +42,83 @@ export class VerifactuCertificatesResource extends BaseResource {
   }
 }
 
+export class VerifactuRequirementRemissionsResource extends BaseResource {
+  /** Create a requirement remission */
+  async create(company: string, body?: PublicApiV1VerifactuRequirementRemissionsCreateData["body"], config?: RequestConfig): Promise<PublicApiV1VerifactuRequirementRemissionsCreateResponses[202]> {
+    const path = this.buildPath("/companies/{company}/verifactu/requirement-remissions", { "company": company });
+    return this._send<PublicApiV1VerifactuRequirementRemissionsCreateResponses[202]>("POST", path, body, config);
+  }
+
+  /** List requirement remissions */
+  async list(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
+    const path = this.buildPath("/companies/{company}/verifactu/requirement-remissions", { "company": company });
+    return this._paginate<unknown>(path, params, "starting_after", config);
+  }
+
+  /** List the records of a requirement remission */
+  async lines(company: string, remission: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
+    const path = this.buildPath("/companies/{company}/verifactu/requirement-remissions/{remission}/lines", { "company": company, "remission": remission });
+    return this._paginate<unknown>(path, params, "starting_after", config);
+  }
+
+  /** Preview a requirement remission */
+  async preview(company: string, body?: PublicApiV1VerifactuRequirementRemissionsPreviewData["body"], config?: RequestConfig): Promise<PublicApiV1VerifactuRequirementRemissionsPreviewResponses[200]> {
+    const path = this.buildPath("/companies/{company}/verifactu/requirement-remissions/preview", { "company": company });
+    return this._send<PublicApiV1VerifactuRequirementRemissionsPreviewResponses[200]>("POST", path, body, config);
+  }
+
+  /** Retrieve a requirement remission */
+  async show(company: string, remission: string, config?: RequestConfig): Promise<PublicApiV1VerifactuRequirementRemissionsShowResponses[200]> {
+    const path = this.buildPath("/companies/{company}/verifactu/requirement-remissions/{remission}", { "company": company, "remission": remission });
+    return this._get<PublicApiV1VerifactuRequirementRemissionsShowResponses[200]>(path, undefined, config);
+  }
+}
+
+export class VerifactuEventsResource extends BaseResource {
+  /** Download the XML of a VeriFactu event */
+  async xml(company: string, event: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/verifactu/events/{event}/xml", { "company": company, "event": event });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
+  /** Get VeriFactu event summary */
+  async summary(company: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsSummaryResponses[200]> {
+    const path = this.buildPath("/companies/{company}/verifactu/events/summary", { "company": company });
+    return this._get<PublicApiV1VerifactuEventsSummaryResponses[200]>(path, undefined, config);
+  }
+
+  /** List VeriFactu events */
+  async list(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
+    const path = this.buildPath("/companies/{company}/verifactu/events", { "company": company });
+    return this._paginate<unknown>(path, params, "starting_after", config);
+  }
+
+  /** Retry a VeriFactu event */
+  async retry(company: string, event: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsRetryResponses[200]> {
+    const path = this.buildPath("/companies/{company}/verifactu/events/{event}/retry", { "company": company, "event": event });
+    return this._send<PublicApiV1VerifactuEventsRetryResponses[200]>("POST", path, undefined, config);
+  }
+
+  /** Retrieve a VeriFactu event */
+  async show(company: string, event: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsShowResponses[200]> {
+    const path = this.buildPath("/companies/{company}/verifactu/events/{event}", { "company": company, "event": event });
+    return this._get<PublicApiV1VerifactuEventsShowResponses[200]>(path, undefined, config);
+  }
+}
+
 export class VerifactuRecordsResource extends BaseResource {
+  /** Download the XML of a VeriFactu record */
+  async xml(company: string, record: string, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/verifactu/records/{record}/xml", { "company": company, "record": record });
+    return this._binary(path, "GET", undefined, undefined, config);
+  }
+
+  /** Download the signed XML archive of a period */
+  async xmlArchive(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<BinaryResponse> {
+    const path = this.buildPath("/companies/{company}/verifactu/records/xml-archive", { "company": company });
+    return this._binary(path, "GET", params, undefined, config);
+  }
+
   /** Find a VeriFactu record by AEAT CSV */
   async findByCsv(company: string, body?: PublicApiV1VerifactuRecordsFindByCsvData["body"], config?: RequestConfig): Promise<PublicApiV1VerifactuRecordsFindByCsvResponses[200]> {
     const path = this.buildPath("/companies/{company}/verifactu/records/find-by-csv", { "company": company });
@@ -132,32 +208,6 @@ export class VerifactuDeclaracionResource extends BaseResource {
   }
 }
 
-export class VerifactuEventsResource extends BaseResource {
-  /** Get VeriFactu event summary */
-  async summary(company: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsSummaryResponses[200]> {
-    const path = this.buildPath("/companies/{company}/verifactu/events/summary", { "company": company });
-    return this._get<PublicApiV1VerifactuEventsSummaryResponses[200]>(path, undefined, config);
-  }
-
-  /** List VeriFactu events */
-  async list(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
-    const path = this.buildPath("/companies/{company}/verifactu/events", { "company": company });
-    return this._paginate<unknown>(path, params, "starting_after", config);
-  }
-
-  /** Retry a VeriFactu event */
-  async retry(company: string, event: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsRetryResponses[200]> {
-    const path = this.buildPath("/companies/{company}/verifactu/events/{event}/retry", { "company": company, "event": event });
-    return this._send<PublicApiV1VerifactuEventsRetryResponses[200]>("POST", path, undefined, config);
-  }
-
-  /** Retrieve a VeriFactu event */
-  async show(company: string, event: string, config?: RequestConfig): Promise<PublicApiV1VerifactuEventsShowResponses[200]> {
-    const path = this.buildPath("/companies/{company}/verifactu/events/{event}", { "company": company, "event": event });
-    return this._get<PublicApiV1VerifactuEventsShowResponses[200]>(path, undefined, config);
-  }
-}
-
 export class VerifactuAeatAccessResource extends BaseResource {
   /** List AEAT access records */
   async list(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown>> {
@@ -190,10 +240,11 @@ export class VerifactuChainResource extends BaseResource {
 
 export class VerifactuResource extends BaseResource {
   readonly certificates: VerifactuCertificatesResource;
+  readonly requirementRemissions: VerifactuRequirementRemissionsResource;
+  readonly events: VerifactuEventsResource;
   readonly records: VerifactuRecordsResource;
   readonly representation: VerifactuRepresentationResource;
   readonly declaracion: VerifactuDeclaracionResource;
-  readonly events: VerifactuEventsResource;
   readonly aeatAccess: VerifactuAeatAccessResource;
   readonly settings: VerifactuSettingsResource;
   readonly chain: VerifactuChainResource;
@@ -201,10 +252,11 @@ export class VerifactuResource extends BaseResource {
   constructor(client: HttpClient) {
     super(client);
     this.certificates = new VerifactuCertificatesResource(client);
+    this.requirementRemissions = new VerifactuRequirementRemissionsResource(client);
+    this.events = new VerifactuEventsResource(client);
     this.records = new VerifactuRecordsResource(client);
     this.representation = new VerifactuRepresentationResource(client);
     this.declaracion = new VerifactuDeclaracionResource(client);
-    this.events = new VerifactuEventsResource(client);
     this.aeatAccess = new VerifactuAeatAccessResource(client);
     this.settings = new VerifactuSettingsResource(client);
     this.chain = new VerifactuChainResource(client);

@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| omnichannel ERP: sales and purchase orders, warehouses and stock, shipments, returns and the storefront API (969 operations over 774 paths) | `a98bde4ca6f0655ac5881f9001486aa22561a0770818997e9416f3a7a6430ee4` |
+| self-billing, purchase receipts, VeriFactu XML and requirement remissions, contact logos, public-link regeneration and refunds (1022 operations over 815 paths) | `60a0cbcc542d0d897db233915b004e2c2619ef71ad262136d55722dfcfdc8c77` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`48bc6beea682ea62900693aa13aef0569ab5e9e359d6642854ae39b741ed6c37`.
+`af90e4a07d3402cf677df11c50fd54c46d779a8ce5cc7422fd0e57e4a9fc33e0`.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
