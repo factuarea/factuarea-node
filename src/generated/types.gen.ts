@@ -2029,6 +2029,18 @@ export type AnnulInvoiceV1Request = {
 };
 
 /**
+ * AnnulSelfBilledInvoiceRequest
+ *
+ * Annul a self-billed invoice that is issued, accepted or rejected. IRREVERSIBLE, so an `Idempotency-Key` is required. `reason` is required (1 to 500 characters). The invoice keeps its number and is marked as annulled, and its expense is cancelled; if the quarter of that expense has already been filed, the request is rejected with 422 `purchase_invoice_fiscal_period_filed` and nothing changes. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type AnnulSelfBilledInvoiceRequest = {
+    /**
+     * Reason for the annulment, from 1 to 500 characters.
+     */
+    reason: string;
+};
+
+/**
  * ApiKey
  *
  * An API key of your company. The plaintext secret is never exposed in this representation — it is shown only once, at creation or after rotation.
@@ -2426,7 +2438,7 @@ export type ApiRequestLog = {
      */
     object: 'api_request_log';
     /**
-     * First 8 characters of the identifier of the API key that authenticated the request — enough to attribute the call to one of your keys without exposing the full identifier. `null` when the request was not authenticated. The plaintext secret is never involved.
+     * First 8 characters of the identifier of the API key that authenticated the request — enough to attribute the call to one of your keys without exposing the full identifier. `null` when the request was not authenticated with an API key: either it was not authenticated at all, or it was an assistant call made with an OAuth credential (see `source`). The plaintext secret is never involved.
      */
     api_key_prefix: string | null;
     /**
@@ -2488,9 +2500,17 @@ export type ApiRequestLog = {
         name: string;
     } | null;
     /**
-     * Axis the request was made on, derived from the path prefix: `company` for `/v1/companies/{company}/…` and `account` for `/v1/accounts/{account}/…`. `null` when the path belongs to neither.
+     * Axis the request was made on, derived from the path prefix: `company` for `/v1/companies/{company}/…` and `account` for `/v1/accounts/{account}/…`. `null` when the path belongs to neither. Calls made through the assistant transport (`source` = `mcp`) always carry `company`: the transport always acts on one effective company.
      */
     axis: 'company' | 'account' | null;
+    /**
+     * Where the request came in: `api` for a call to this public API and `mcp` for a call to a tool through the assistant transport (`/mcp` or `/core`). Both count against the same monthly quota.
+     */
+    source: 'api' | 'mcp';
+    /**
+     * Name of the tool that was invoked when `source` is `mcp`; `null` when `source` is `api`.
+     */
+    tool: string | null;
 };
 
 /**
@@ -3708,7 +3728,7 @@ export type BulkCreateBusinessContactsV1Request = {
 /**
  * BulkCreateInvoicesV1Request
  *
- * Create invoices in bulk. `invoices[]` holds up to 100 invoice payloads and `dry_run` (default `false`) validates each row without persisting. Per-row rules (format, duplicate `external_id`, recipient AEAT census) are reported per row instead of failing the whole batch. Each invoices.N may include payment_terms; bulk is create-only, so duplicate `external_id` values do not upsert an existing invoice and expected_payment_terms_version is not accepted. There is no top-level calendar block. The schedule uses the same closed row/account shapes, signed strings, balance and optional non-null UUID v7 id semantics as singular create; omitted ids are generated on actual creation. dry_run does not assign persisted ids; `invalid_invoice_payment_terms` and its exact `payment_terms.N` field path are reported per row, not as a top-level 422; actual execution uses the shared assembler.
+ * Create invoices in bulk. `invoices[]` holds up to 100 invoice payloads and `dry_run` (default `false`) validates each row without persisting. Per-row rules (format, duplicate `external_id`, recipient AEAT census) are reported per row instead of failing the whole batch. Each invoices.N follows the singular create contract, including `is_advance` and `ANTICIPO` lines (`line_type` and `advance_invoice_id`); the advance rules are reported per row. Each invoices.N may include payment_terms; bulk is create-only, so duplicate `external_id` values do not upsert an existing invoice and expected_payment_terms_version is not accepted. There is no top-level calendar block. The schedule uses the same closed row/account shapes, signed strings, balance and optional non-null UUID v7 id semantics as singular create; omitted ids are generated on actual creation. dry_run does not assign persisted ids; `invalid_invoice_payment_terms` and its exact `payment_terms.N` field path are reported per row, not as a top-level 422; actual execution uses the shared assembler. Each invoices.N accepts `operation_regime` like the singular create; an invalid value is reported on its row.
  */
 export type BulkCreateInvoicesV1Request = {
     invoices: Array<CreateInvoiceRequest & {
@@ -4577,6 +4597,10 @@ export type BusinessContact = {
         occurred_at: string;
         related_resource_uuid: string;
     } | null;
+    /**
+     * Logo of the contact, found on its own website or business email domain, or uploaded. `null` when it has never been looked for.
+     */
+    logo: ContactLogo | null;
     is_archived: boolean;
     archived_at: string | null;
     created_at: string;
@@ -5195,6 +5219,46 @@ export type ChainValidation = {
      * When the validation was run.
      */
     validated_at: string;
+    /**
+     * Whether EVERY chain of your company is intact: the one of the company and one per supplier. `is_valid` and the counters above are always those of the chain of the company only.
+     */
+    all_chains_valid: boolean;
+    /**
+     * One entry per chain, the chain of the company first and then one per supplier with records. It always has the chain of the company, empty and intact when it has no records.
+     */
+    chains: Array<ChainValidationScope>;
+};
+
+/**
+ * ChainValidationScope
+ *
+ * Result of verifying ONE hash chain of your company: the chain of the company or the chain of one of its suppliers.
+ */
+export type ChainValidationScope = {
+    /**
+     * Chain verified: `company` (the one of your sales invoices) or `issuer` (the one of a supplier).
+     */
+    chain_scope: 'company' | 'issuer';
+    /**
+     * Tax ID of the supplier whose chain this is. `null` in the chain of the company.
+     */
+    issuer_tax_id: string | null;
+    /**
+     * Whether this chain is intact. A broken chain of a supplier does not mark the chain of the company as broken, and the other way round.
+     */
+    is_valid: boolean;
+    /**
+     * Number of records of this chain.
+     */
+    total_records: number;
+    /**
+     * Number of records of this chain that were verified.
+     */
+    validated_records: number;
+    /**
+     * UUID v7 of the first invalid record of this chain, or `null` if it is intact.
+     */
+    first_invalid_record_id: string | null;
 };
 
 /**
@@ -5526,6 +5590,10 @@ export type CompanyCertificate = {
      * Date the certificate was uploaded.
      */
     created_at: string;
+    /**
+     * Where the certificate comes from for your company. `own`: uploaded to this company. `inherited`: only in the certificate in use (`GET /v1/companies/{company}/verifactu/certificates/active`) of a test-mode company (`fact_test_` keys) that has no active certificate of its own — it is the active certificate of its live company, read on every use, so test mode signs and remits to the AEAT test environment with it without uploading anything. Upload and activate a certificate in test mode to use your own instead; revoke it to inherit again.
+     */
+    source: 'own' | 'inherited';
 };
 
 /**
@@ -6241,6 +6309,39 @@ export type ConsolidatedWorkforce = {
 };
 
 /**
+ * ContactLogo
+ *
+ * Logo of a contact. It is looked for on the contact's own website or business email domain (never on social networks or third-party logo services), or uploaded. What the user uploads or removes is never overwritten by a later search.
+ */
+export type ContactLogo = {
+    object: 'contact_logo';
+    /**
+     * `pending`: being looked for (it takes seconds). `auto`: found on its website or email domain. `suggested`: found on an email domain that does not look like its name (it may belong to its accountant), shown only once accepted. `not_found`: no usable logo, see `absence_reason`. `manual`: uploaded. `removed`: removed, it is not looked for again unless its website or email changes. `dismissed`: suggestion rejected.
+     */
+    status: 'pending' | 'auto' | 'suggested' | 'not_found' | 'manual' | 'removed' | 'dismissed';
+    /**
+     * Square WebP image with the whole logo centred (a wide logo is never cropped). With `auto` and `manual` it is the current logo; with `suggested` and `dismissed`, the proposed image, not applied. `null` otherwise.
+     */
+    url: string | null;
+    /**
+     * Domain where the logo was looked for, or `null` when there was none.
+     */
+    domain: string | null;
+    /**
+     * `light`: transparent or white logo, shown with some padding on white. `filled`: logo with its own background, fills its slot. `null` without an image.
+     */
+    background: 'light' | 'filled' | null;
+    /**
+     * Why there is no logo when `status` is `not_found`: no website or business email (`no_domain`), no logo on its website that can be shown, such as an icon or the logo in its header (`no_usable_image`) or the website could not be reached (`unreachable`).
+     */
+    absence_reason: 'no_domain' | 'no_usable_image' | 'unreachable' | null;
+    /**
+     * When it was last looked for.
+     */
+    checked_at: string | null;
+};
+
+/**
  * ContractedSeats
  *
  * Contracted seats of the paying account for one product (employees or additional tax IDs): how many it pays for, how many are occupied, how many are free and the reduction that is pending, if any. A seat is bought when the account has no free seat for a new employee or tax ID, and a reduction takes effect at the renewal without refund.
@@ -6775,7 +6876,7 @@ export type CreateAccountWebhookV1Request = {
     /**
      * Event types to subscribe to, at least one: the company events of the public catalog and the `account.*` events (`AccountEventType`). Duplicates are collapsed.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
     /**
      * Whose tax IDs the endpoint hears about: `own` (the tax IDs of your account), `managed` (the accounts your account manages) or `all`. Defaults to `all`.
      */
@@ -6803,7 +6904,7 @@ export type CreateApiKeyV1Request = {
     /**
      * List of scopes from the closed v1 catalog (at least one).
      */
-    scopes: Array<'pdf_templates:read' | 'pdf_templates:write' | 'contacts:read' | 'contacts:write' | 'contacts:delete' | 'products:read' | 'products:write' | 'products:delete' | 'packs:read' | 'packs:write' | 'packs:delete' | 'promotions:read' | 'promotions:write' | 'promotions:delete' | 'price_lists:read' | 'price_lists:write' | 'invoices:read' | 'invoices:write' | 'invoices:delete' | 'invoices:send' | 'invoices:void' | 'quotes:read' | 'quotes:write' | 'quotes:delete' | 'quotes:send' | 'quotes:transition' | 'proformas:read' | 'proformas:write' | 'proformas:delete' | 'proformas:send' | 'proformas:transition' | 'delivery_notes:read' | 'delivery_notes:write' | 'delivery_notes:delete' | 'delivery_notes:transition' | 'delivery_notes:gdpr_forget' | 'transport_documents:read' | 'transport_documents:write' | 'transport_documents:delete' | 'transport_documents:transition' | 'purchase_invoices:read' | 'purchase_invoices:write' | 'purchase_invoices:delete' | 'purchase_invoices:transition' | 'recurring_invoices:read' | 'recurring_invoices:write' | 'recurring_invoices:delete' | 'recurring_invoices:transition' | 'taxes:read' | 'taxes:write' | 'taxes:delete' | 'series:read' | 'series:write' | 'pdfs:read' | 'webhooks:read' | 'webhooks:write' | 'webhooks:delete' | 'events:read' | 'verifactu:read' | 'verifactu:write' | 'facturae:read' | 'facturae:write' | 'tax_reports:read' | 'tax_reports:write' | 'account:read' | 'account:write' | 'account:owner' | 'companies:read' | 'companies:write' | 'companies:delete' | 'api_keys:read' | 'api_keys:write' | 'api_keys:delete' | 'stripe_autoinvoicing:read' | 'stripe_autoinvoicing:write' | 'payouts:read' | 'woocommerce_store:read' | 'woocommerce_store:write' | 'shopify_store:read' | 'shopify_store:write' | 'stores:read' | 'stores:write' | 'employees:read' | 'employees:write' | 'employees:delete' | 'time_entries:read' | 'time_entries:write' | 'absences:read' | 'absences:write' | 'absences:transition' | 'work_schedules:read' | 'work_schedules:write' | 'presence:read' | 'holidays:read' | 'payroll_exports:read' | 'payroll_exports:write' | 'developers:read' | 'emails:read' | 'integration_events:read' | 'integration_events:write' | 'automations:read' | 'automations:write' | 'automations:delete' | 'automation_runs:read' | 'sales_orders:read' | 'sales_orders:write' | 'sales_orders:delete' | 'sales_orders:transition' | 'sales_orders:send' | 'purchase_orders:read' | 'purchase_orders:write' | 'purchase_orders:delete' | 'purchase_orders:transition' | 'purchase_orders:send' | 'goods_receipts:read' | 'goods_receipts:write' | 'goods_receipts:transition' | 'warehouses:read' | 'warehouses:write' | 'warehouses:delete' | 'stock_reservations:read' | 'stock_reservations:write' | 'stock_transfers:read' | 'stock_transfers:write' | 'stock_transfers:transition' | 'carriers:read' | 'carriers:write' | 'carriers:delete' | 'returns:read' | 'returns:write' | 'returns:transition' | 'fulfilment:read' | 'fulfilment:write' | 'fulfilment:transition' | 'storefront_keys:read' | 'storefront_keys:write' | 'storefront_keys:delete' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'nif_transfers:read' | 'nif_transfers:write' | 'accounts:read' | 'accounts:write' | 'projects:read' | 'projects:write' | 'projects:delete' | 'tasks:read' | 'tasks:write' | 'tasks:delete' | 'users:read' | 'notifications:read' | 'notifications:write' | '*'>;
+    scopes: Array<'pdf_templates:read' | 'pdf_templates:write' | 'contacts:read' | 'contacts:write' | 'contacts:delete' | 'products:read' | 'products:write' | 'products:delete' | 'packs:read' | 'packs:write' | 'packs:delete' | 'promotions:read' | 'promotions:write' | 'promotions:delete' | 'price_lists:read' | 'price_lists:write' | 'invoices:read' | 'invoices:write' | 'invoices:delete' | 'invoices:send' | 'invoices:void' | 'quotes:read' | 'quotes:write' | 'quotes:delete' | 'quotes:send' | 'quotes:transition' | 'proformas:read' | 'proformas:write' | 'proformas:delete' | 'proformas:send' | 'proformas:transition' | 'delivery_notes:read' | 'delivery_notes:write' | 'delivery_notes:delete' | 'delivery_notes:transition' | 'delivery_notes:gdpr_forget' | 'transport_documents:read' | 'transport_documents:write' | 'transport_documents:delete' | 'transport_documents:transition' | 'purchase_invoices:read' | 'purchase_invoices:write' | 'purchase_invoices:delete' | 'purchase_invoices:transition' | 'recurring_invoices:read' | 'recurring_invoices:write' | 'recurring_invoices:delete' | 'recurring_invoices:transition' | 'taxes:read' | 'taxes:write' | 'taxes:delete' | 'series:read' | 'series:write' | 'pdfs:read' | 'webhooks:read' | 'webhooks:write' | 'webhooks:delete' | 'events:read' | 'verifactu:read' | 'verifactu:write' | 'facturae:read' | 'facturae:write' | 'tax_reports:read' | 'tax_reports:write' | 'account:read' | 'account:write' | 'account:owner' | 'companies:read' | 'companies:write' | 'companies:delete' | 'api_keys:read' | 'api_keys:write' | 'api_keys:delete' | 'stripe_autoinvoicing:read' | 'stripe_autoinvoicing:write' | 'payouts:read' | 'woocommerce_store:read' | 'woocommerce_store:write' | 'shopify_store:read' | 'shopify_store:write' | 'stores:read' | 'stores:write' | 'employees:read' | 'employees:write' | 'employees:delete' | 'time_entries:read' | 'time_entries:write' | 'absences:read' | 'absences:write' | 'absences:transition' | 'work_schedules:read' | 'work_schedules:write' | 'presence:read' | 'holidays:read' | 'payroll_exports:read' | 'payroll_exports:write' | 'developers:read' | 'emails:read' | 'integration_events:read' | 'integration_events:write' | 'automations:read' | 'automations:write' | 'automations:delete' | 'automation_runs:read' | 'sales_orders:read' | 'sales_orders:write' | 'sales_orders:delete' | 'sales_orders:transition' | 'sales_orders:send' | 'purchase_orders:read' | 'purchase_orders:write' | 'purchase_orders:delete' | 'purchase_orders:transition' | 'purchase_orders:send' | 'goods_receipts:read' | 'goods_receipts:write' | 'goods_receipts:transition' | 'warehouses:read' | 'warehouses:write' | 'warehouses:delete' | 'stock_reservations:read' | 'stock_reservations:write' | 'stock_transfers:read' | 'stock_transfers:write' | 'stock_transfers:transition' | 'carriers:read' | 'carriers:write' | 'carriers:delete' | 'returns:read' | 'returns:write' | 'returns:transition' | 'fulfilment:read' | 'fulfilment:write' | 'fulfilment:transition' | 'storefront_keys:read' | 'storefront_keys:write' | 'storefront_keys:delete' | 'members:read' | 'members:write' | 'invitations:read' | 'invitations:write' | 'nif_transfers:read' | 'nif_transfers:write' | 'accounts:read' | 'accounts:write' | 'projects:read' | 'projects:write' | 'projects:delete' | 'tasks:read' | 'tasks:write' | 'tasks:delete' | 'users:read' | 'notifications:read' | 'notifications:write' | 'self_billing:read' | 'self_billing:write' | '*'>;
     /**
      * Future ISO 8601 date after which the key stops authenticating.
      */
@@ -7137,7 +7238,7 @@ export type CreateCompanyV1Request = {
 /**
  * CreateCorrectiveInvoiceRequest
  *
- * Generate a corrective (rectificativa) invoice for a previously issued invoice. `correction_reason` (required) maps to a VeriFactu R-code; `correction_type` is `full` or `partial`; the optional `correction_nature` is `I` (by differences: void the whole invoice with `full` and no `lines`, or correct amounts with `partial` and the adjustment `lines`) or `S` (substitution: `full` with the final `lines`, no negative quantity) — omitted, `full` with `lines` is `S` and the rest `I`; `unit_price` is never negative (a negative `quantity` subtracts); the optional `correction_code` (`R1`..`R5`) forces the explicit R-code and is validated against the AEAT legal matrix for the original invoice type. Optional `justification`, `notes`, and `lines[]` (none to void the whole invoice; required for a partial correction and for a substitution). Each line may also declare the fiscal nature of the line it corrects — `unit`, `regime_key`, `exemption_reason` and `exemption_reason_text` — with the same rules as `POST /v1/companies/{company}/invoices`: a key you OMIT inherits the value of the original line at the same index, a key you SEND (even `null`) replaces it, and `null` means explicitly none. Commercial line inheritance is identity-based: lines.N.source_line_id may identify an active UUID v7 line of the original invoice once. Omitted commercial values inherit only from that identified source; there is no positional fallback for commercial data. New destination line ids are generated and caller-supplied destination ids are rejected. Header commercial data is copied from the source; do not send header commercial fields or read-only snapshot/source/version fields. payment_terms defaults to [] for the new corrective. A negative payable accepts only explicit negative signed two-decimal rows whose exact sum balances. New row ids may be omitted and are returned UUID v7; supplied null/empty ids are invalid. Account 02/04 must be present before this corrective is issued; no automatic schedule or collection is created. The corrective falls due on its last instalment, or 30 days after issue without a schedule.
+ * Generate a corrective (rectificativa) invoice for a previously issued invoice. `correction_reason` (required) maps to a VeriFactu R-code; `correction_type` is `full` or `partial`; the optional `correction_nature` is `I` (by differences: void the whole invoice with `full` and no `lines`, or correct amounts with `partial` and the adjustment `lines`) or `S` (substitution: `full` with the final `lines`, no negative quantity) — omitted, `full` with `lines` is `S` and the rest `I`; `unit_price` is never negative (a negative `quantity` subtracts); the optional `correction_code` (`R1`..`R5`) forces the explicit R-code and is validated against the AEAT legal matrix for the original invoice type. An invoice that deducts an advance cannot be corrected by substitution (422 `advance_line_not_allowed`), and an advance invoice already deducted cannot be corrected or annulled until the final invoices that deduct it are (422 `advance_invoice_has_deductions`). Optional `justification`, `notes`, and `lines[]` (none to void the whole invoice; required for a partial correction and for a substitution). Each line may also declare the fiscal nature of the line it corrects — `unit`, `regime_key`, `exemption_reason` and `exemption_reason_text` — with the same rules as `POST /v1/companies/{company}/invoices`: a key you OMIT inherits the value of the original line at the same index, a key you SEND (even `null`) replaces it, and `null` means explicitly none. Commercial line inheritance is identity-based: lines.N.source_line_id may identify an active UUID v7 line of the original invoice once. Omitted commercial values inherit only from that identified source; there is no positional fallback for commercial data. New destination line ids are generated and caller-supplied destination ids are rejected. Header commercial data is copied from the source; do not send header commercial fields or read-only snapshot/source/version fields. payment_terms defaults to [] for the new corrective. A negative payable accepts only explicit negative signed two-decimal rows whose exact sum balances. New row ids may be omitted and are returned UUID v7; supplied null/empty ids are invalid. Account 02/04 must be present before this corrective is issued; no automatic schedule or collection is created. The corrective falls due on its last instalment, or 30 days after issue without a schedule. Optional `draft` (boolean, default `false`): `true` saves it as a draft with no number, no VERI*FACTU record and no effect on the original, to be edited with `PATCH`, deleted or issued later; omitted or `false` issues it at once.
  */
 export type CreateCorrectiveInvoiceRequest = {
     lines?: Array<{
@@ -7180,9 +7281,9 @@ export type CreateCorrectiveInvoiceRequest = {
         presentation_id?: string | null;
         confirmed_base_quantity?: number | null;
         /**
-         * Kind of line: `NORMAL` (default) for an ordinary line, or `SUPLIDO` for a DISBURSEMENT — an amount paid in the name and on behalf of the client (an official fee, duty or registry charge) re-invoiced at cost, which stays out of the taxable base (art. 78.Tres.3 LIVA) and is aggregated into `total_disbursements`. A `SUPLIDO` line must carry no VAT, withholding, surcharge, discount or product, and requires `source_invoice_reference`. Only meaningful when `lines[]` is sent (a partial correction or a substitution); a value outside the catalog is rejected with 422.
+         * Kind of line: `NORMAL` (default) for an ordinary line, or `SUPLIDO` for a DISBURSEMENT — an amount paid in the name and on behalf of the client (an official fee, duty or registry charge) re-invoiced at cost, which stays out of the taxable base (art. 78.Tres.3 LIVA) and is aggregated into `total_disbursements`. A `SUPLIDO` line must carry no VAT, withholding, surcharge, discount or product, and requires `source_invoice_reference`. Only meaningful when `lines[]` is sent (a partial correction or a substitution); a value outside the catalog is rejected with 422. `ANTICIPO` is not accepted here: a correction by substitution of an invoice that deducts an advance is rejected with 422 `advance_line_not_allowed`, and a partial adjustment with 422 `advance_line_not_allowed_in_adjustment`; correct such an invoice by differences or annul it and issue a new one.
          */
-        line_type?: 'NORMAL' | 'SUPLIDO' | null;
+        line_type?: 'NORMAL' | 'SUPLIDO' | 'ANTICIPO' | null;
         source_invoice_reference?: string | null;
         /**
          * Unit of measure printed next to the quantity on the corrected line (`hours`, `kg`, `units`, …), up to 20 characters. Presentation only. OMIT it and the line inherits the unit of the original line at the same index; SEND it (even `null`) and it replaces it, `null` meaning no unit.
@@ -7219,6 +7320,7 @@ export type CreateCorrectiveInvoiceRequest = {
         source_line_id?: string;
     }>;
     payment_terms?: InvoicePaymentTermsInput;
+    draft?: boolean;
     /**
      * Not accepted by this operation: rejected with 422 when revisioned presentation is enabled for the company, ignored otherwise.
      */
@@ -7470,7 +7572,7 @@ export type CreateFixedAssetRequest = {
 /**
  * CreateInvoiceRequest
  *
- * Create an invoice. Required: `series_id`, `issued_on`, `due_on`, `lines[]` (at least one) and `client_id` — except on a simplified invoice (`type: F2`), where the client is optional. A terminal can issue an already-paid simplified invoice in ONE idempotent call (unattended checkout): send `type: F2`, `prices_include_tax`, a `payment` block and `options.register_verifactu`, and identify the operation with `external_id`. Optional: `notes`, `metadata`, `tags`, `custom_fields`, and an `options` object to atomically create, issue, send and wait for the PDF in a single call. Without `options` the invoice is created as a draft. A line may also be a DISBURSEMENT (`line_type: "SUPLIDO"`): an amount paid in the name and on behalf of the client (an official fee, duty or registry charge) that is re-invoiced at cost and, under art. 78.Tres.3 of the Spanish VAT Act (LIVA), stays out of the taxable base — it carries no VAT, withholding, surcharge, discount or product, requires `source_invoice_reference`, and is not allowed on a simplified (`F2`) invoice. Worked example: a 1,000.00 service line at 21% plus a 150.00 `SUPLIDO` line returns `subtotal` 1000.00, `taxes_total` 210.00, `total` 1210.00, `total_disbursements` 150.00 and `total_to_pay` 1360.00. Optional commercial data: business_references has only receiver_contract_reference, receiver_transaction_reference and file_reference (20 Unicode characters each); invoicing_period requires start_date <= end_date; legal_literals is an ordered list (250 characters per item). Lines support five reference/date pairs, delivery_notes_references (number up to 30 characters, optional date) and a JSON-integer sequence_number from 0 to 2147483647. Administrative centres accept one DIR3 code per role 01..04; omission or null inherits a frozen contact snapshot, [] selects none. All public line ids are generated; caller-supplied ids and read-only source/snapshot/version fields are rejected. payment_terms accepts null/[]/an ordered instalment list; new row id may be omitted, but present id must be non-null UUID v7. due_date is real YYYY-MM-DD, amount is a nonzero signed two-decimal EUR string, payment_means is 01-19, and optional account contains IBAN and nullable BIC8/11 only for 02/04. Exact sum equals total_to_pay including disbursements. Omission/null means unknown, [] explicitly no schedule. Draft can save missing 02/04 accounts; immediate issue cannot. With a nonempty schedule the invoice falls due on its last instalment: `due_on` must be that date to issue it (422 `invoice_due_date_not_last_instalment` otherwise), while a draft keeps the date you send. New creation needs no CAS; existing external_id upsert requires expected_payment_terms_version when modifying a calendar.
+ * Create an invoice. Required: `series_id`, `issued_on`, `due_on`, `lines[]` (at least one) and `client_id` — except on a simplified invoice (`type: F2`), where the client is optional. A terminal can issue an already-paid simplified invoice in ONE idempotent call (unattended checkout): send `type: F2`, `prices_include_tax`, a `payment` block and `options.register_verifactu`, and identify the operation with `external_id`. Optional: `notes`, `metadata`, `tags`, `custom_fields`, and an `options` object to atomically create, issue, send and wait for the PDF in a single call. Without `options` the invoice is created as a draft. A line may also be a DISBURSEMENT (`line_type: "SUPLIDO"`): an amount paid in the name and on behalf of the client (an official fee, duty or registry charge) that is re-invoiced at cost and, under art. 78.Tres.3 of the Spanish VAT Act (LIVA), stays out of the taxable base — it carries no VAT, withholding, surcharge, discount or product, requires `source_invoice_reference`, and is not allowed on a simplified (`F2`) invoice. Worked example: a 1,000.00 service line at 21% plus a 150.00 `SUPLIDO` line returns `subtotal` 1000.00, `taxes_total` 210.00, `total` 1210.00, `total_disbursements` 150.00 and `total_to_pay` 1360.00. A line may also DEDUCT AN ADVANCE already invoiced (`line_type: "ANTICIPO"`): send the line with ONLY `advance_invoice_id` (the UUID v7 of an issued advance invoice of the same client, see `is_advance`) and the server expands it into one line per tax bucket with base still pending (`quantity` -1, positive `unit_price`, the VAT rate and fiscal attributes of the advance); with `unit_price` it deducts that base. Worked example: a 2,000.00 service line at 21% plus an `ANTICIPO` line that deducts 700.00 of an advance returns `subtotal` 1300.00, `taxes_total` 273.00 and `total` 1573.00. The deduction is checked again on issue, so an advance deducted meanwhile by another invoice is rejected there (422 `advance_deduction_exceeds_pending`). To bill the advance itself, create a standard invoice with `is_advance: true`. Optional commercial data: business_references has only receiver_contract_reference, receiver_transaction_reference and file_reference (20 Unicode characters each); invoicing_period requires start_date <= end_date; legal_literals is an ordered list (250 characters per item). Lines support five reference/date pairs, delivery_notes_references (number up to 30 characters, optional date) and a JSON-integer sequence_number from 0 to 2147483647. Administrative centres accept one DIR3 code per role 01..04; omission or null inherits a frozen contact snapshot, [] selects none. All public line ids are generated; caller-supplied ids and read-only source/snapshot/version fields are rejected. payment_terms accepts null/[]/an ordered instalment list; new row id may be omitted, but present id must be non-null UUID v7. due_date is real YYYY-MM-DD, amount is a nonzero signed two-decimal EUR string, payment_means is 01-19, and optional account contains IBAN and nullable BIC8/11 only for 02/04. Exact sum equals total_to_pay including disbursements. Omission/null means unknown, [] explicitly no schedule. Draft can save missing 02/04 accounts; immediate issue cannot. With a nonempty schedule the invoice falls due on its last instalment: `due_on` must be that date to issue it (422 `invoice_due_date_not_last_instalment` otherwise), while a draft keeps the date you send. New creation needs no CAS; existing external_id upsert requires expected_payment_terms_version when modifying a calendar. Optional `operation_regime` (`general`, `intracomunitaria`, `importacion_exportacion`, `isp`); omitted or `null` it is derived from the lines.
  */
 export type CreateInvoiceRequest = {
     business_references?: InvoiceHeaderReferences | null;
@@ -7501,11 +7603,15 @@ export type CreateInvoiceRequest = {
         source_line_id?: string;
         description?: string | null;
         additional_description?: string | null;
-        quantity: number;
+        quantity?: number | null;
         /**
          * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
          */
         unit_price?: number | string | null;
+        /**
+         * UUID v7 of the advance invoice a line with `line_type` `ANTICIPO` deducts. REQUIRED on an `ANTICIPO` line and not allowed on any other kind. It must be an issued, non-annulled advance invoice (`is_advance`) of the same client, currency and operation regime, issued on or before this invoice. Sent alone it expands into the pending base of the advance, one line per tax bucket; sent with `unit_price` it deducts that base from the bucket matching the line fiscal attributes. A deduction above the pending base is rejected with 422 `advance_deduction_exceeds_pending`; an advance that cannot be deducted with 422 `advance_invoice_not_deductible` (the cause is in `error.details.reason`).
+         */
+        advance_invoice_id?: string | null;
         /**
          * Public identifier (UUID v7) of the VAT-class tax of the catalog chosen for the line. Optional. Without `tax_rate`, the rate (and the indirect-tax regime, the AEAT qualification and, for an exempt or not-subject tax, the exemption cause) comes from that tax. A tax that is not a VAT-class tax, or a `tax_rate` that differs from the rate of the chosen tax, is rejected with 422 `parameter_invalid_value` (subcode `tax_rate_mismatch`), with `error.param` = `lines.N.tax_rate` and `error.line_index` = N (the zero-based index of the line). Send only the id, or a `tax_rate` equal to the tax's own rate.
          */
@@ -7542,9 +7648,9 @@ export type CreateInvoiceRequest = {
         exemption_reason?: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'N1' | 'N2' | null;
         indirect_tax_regime?: 'iva' | 'igic' | 'ipsi' | null;
         /**
-         * Kind of line: `NORMAL` (default) for an ordinary line of your own operation, or `SUPLIDO` for a DISBURSEMENT — an amount you paid in the name and on behalf of the client (an official fee, duty or registry charge) and now re-invoice at cost. A disbursement is not part of your taxable base (art. 78.Tres.3 LIVA): it stays out of `subtotal`/`taxes_total`/`total`, is aggregated into `total_disbursements`, and is never declared in the AEAT VeriFactu record. A `SUPLIDO` line must carry no VAT, withholding, surcharge, discount, regime key, exemption cause or product, and is rejected on a simplified (`F2`) invoice.
+         * Kind of line: `NORMAL` (default) for an ordinary line of your own operation, or `SUPLIDO` for a DISBURSEMENT — an amount you paid in the name and on behalf of the client (an official fee, duty or registry charge) and now re-invoice at cost. A disbursement is not part of your taxable base (art. 78.Tres.3 LIVA): it stays out of `subtotal`/`taxes_total`/`total`, is aggregated into `total_disbursements`, and is never declared in the AEAT VeriFactu record. A `SUPLIDO` line must carry no VAT, withholding, surcharge, discount, regime key, exemption cause or product, and is rejected on a simplified (`F2`) invoice. An `ANTICIPO` line deducts an advance payment already invoiced to the same client (an advance invoice, `is_advance`) from this invoice: send `advance_invoice_id` (the UUID v7 of the advance invoice) and the server fills in the rest. With ONLY `advance_invoice_id` (no `unit_price`) it expands into one line per tax bucket of the advance with base still pending, `quantity` -1, the pending base as a positive `unit_price` and the VAT rate, surcharge, withholding, regime key and exemption cause of that bucket; you never compute the deduction. With `unit_price` it deducts exactly that base from the bucket whose fiscal attributes the line carries. The line is a negative amount in `subtotal`, `taxes_total` and `total`, and the invoice keeps its VeriFactu net breakdown by tax bucket. It takes no product, pack or discount, needs at least one `NORMAL` line, and is rejected in a corrective invoice by substitution or in a partial adjustment.
          */
-        line_type?: 'NORMAL' | 'SUPLIDO' | null;
+        line_type?: 'NORMAL' | 'SUPLIDO' | 'ANTICIPO' | null;
         /**
          * Reference of the supporting document that originated the disbursement — the receipt or fee number issued by the public body (up to 100 characters). REQUIRED when `line_type` is `SUPLIDO`; leave it out on a normal line. Free text on purpose: the receipt of a public body is rarely a supplier invoice.
          */
@@ -7622,6 +7728,10 @@ export type CreateInvoiceRequest = {
      */
     operation_on?: string | null;
     /**
+     * VAT operation regime of the invoice: `general`, `intracomunitaria`, `importacion_exportacion` or `isp` (reverse charge, art. 84.Uno.2 LIVA). Optional: when omitted or `null` it is derived from the lines (all lines exempt `E5` give `intracomunitaria`, all `E2` give `importacion_exportacion`, all lines with the reverse-charge tax `S2` give `isp`; otherwise `general`). A regime that requires zero VAT (`intracomunitaria`, `importacion_exportacion`, `isp`) is rejected with 422 `exemption_cause_contradicts_taxed_lines` when a line is taxed. A reverse-charge invoice (`isp`) never goes out with VAT: issuing it, creating it already issued or scheduling it while a line is taxed answers that same 422 (a draft saved by the web application can carry that combination until then), and the way out is to set those lines to 0 % or to change the regime to `general`. `intracomunitaria` is rejected with 422 `intracommunity_regime_outside_vat_territory` when the issuer is in the Canary Islands, Ceuta or Melilla or the lines carry IGIC or IPSI.
+     */
+    operation_regime?: 'general' | 'intracomunitaria' | 'importacion_exportacion' | 'isp' | null;
+    /**
      * Payment recorded in the same call: after issuing, a payment is registered for the whole amount due and the invoice ends up paid. It implies issuing. Its presence makes the request an unattended checkout.
      */
     payment?: {
@@ -7666,6 +7776,10 @@ export type CreateInvoiceRequest = {
         value: string;
     }> | null;
     /**
+     * Marks the invoice as an advance invoice: an invoice that bills a payment on account before the final operation, to be deducted later from the final invoice with `ANTICIPO` lines. `false` by default. Only a complete invoice (`F1`) with all its lines `NORMAL` can be an advance, and it cannot be an intra-EU goods delivery (422 `advance_flag_not_allowed` or `advance_not_allowed_intra_eu_goods`). The mark cannot change once the invoice is issued (422 `advance_flag_immutable`). An issued advance invoice reports the base still pending per tax bucket in `advance`.
+     */
+    is_advance?: boolean | null;
+    /**
      * Atomic creation options. Without them the invoice is created as a draft. When an option issues the invoice, it takes the date of the day of issue (Europe/Madrid), not `issued_on`; an earlier `issued_on` is kept as `operation_on` when that is empty. If the series already has an issued invoice with a later date, the call is rejected with 422 `issue_date_before_series_last_issue_date` and no number is consumed.
      */
     options?: {
@@ -7695,7 +7809,7 @@ export type CreateInvoiceRequest = {
 /**
  * CreateNifTransferV1Request
  *
- * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. Nothing else is accepted — the issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
+ * Body of the tax ID transfer issuance. `company_id` is the opaque identifier (UUID v7) of the tax ID of your account that this transfer gives away; it must be within your credential scope and cannot be the owner company of the account. `recipient_account_id` is OPTIONAL and names the only account that will be able to accept the transfer. `expires_at` is OPTIONAL and is a REQUEST, not a command: pass an ISO 8601 instant in the future and within the product ceiling, or omit it and the product default applies. `reduce_seats_on_accept` and `accept_offer_package_loss` are OPTIONAL and decide what happens to the seats the tax ID frees in your account once the transfer is accepted: by default your account reduces them at its next renewal and stops paying them, and `reduce_seats_on_accept: false` keeps them (and keeps paying them). If the reduction would end an offer package with minimums, the issuance is rejected with 422 `offer_package_loss_unconfirmed` until you confirm the loss with `accept_offer_package_loss: true` or keep the seats; nothing is created in that case. The issuing account and the acting person come from the authenticated credential, never from the body, because issuing a transfer is giving away control of a tax ID and the giver is always the account that holds it.
  */
 export type CreateNifTransferV1Request = {
     /**
@@ -7710,6 +7824,14 @@ export type CreateNifTransferV1Request = {
      * Public identifier (UUID v7) of the ONLY account that will be able to accept this transfer. Optional: without it, whoever holds the secret can accept it.
      */
     recipient_account_id?: string | null;
+    /**
+     * Whether your account reduces, at its next renewal, the contracted seats (additional tax IDs and employee seats) that the transfer frees once it is accepted. Optional and nullable: `true` when omitted or `null`. With `false` your account keeps those seats and keeps paying them. The reduction never goes below the seats still in use, composes with the reduction already pending, and is applied when the transfer is accepted, never when it is issued.
+     */
+    reduce_seats_on_accept?: boolean | null;
+    /**
+     * Confirms losing the applied offer package with minimums that the reduction breaks (default `false`). Optional and nullable. Without it, an issuance whose reduction would end the package is rejected with 422 `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`, `details` with the package and its lines) and no transfer is created. It is ignored when `reduce_seats_on_accept` is `false`.
+     */
+    accept_offer_package_loss?: boolean | null;
 };
 
 /**
@@ -7993,6 +8115,10 @@ export type CreateProductRequest = {
      * Third-party integration key from your ERP/CRM (orthogonal to `sku`). Free-form, up to 100 characters.
      */
     external_id?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters; surrounding spaces are trimmed and an empty value means none. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     catalog_availability_mode?: 'open' | 'closed';
     option_groups?: Array<{
         /**
@@ -8061,6 +8187,9 @@ export type CreateProductVariantRequest = {
      */
     cost_override?: number | null;
     manage_stock: boolean;
+    /**
+     * Stock of the variant, in the product base unit (up to 4 decimals). With `manage_stock: true` it is its initial stock: the variant is created with zero and this quantity enters the stock ledger as a goods-in movement in the default warehouse, like any manual adjustment, so it shows up in the stock movements of the product. With `manage_stock: false` it must be `0`. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
+     */
     stock: number;
     low_stock_threshold?: number | null;
     /**
@@ -8524,6 +8653,121 @@ export type CreatePurchaseOrderRequest = {
 };
 
 /**
+ * CreatePurchaseReceiptV1Request
+ *
+ * Create a purchase receipt as a draft. Only `seller.name` and `payment_method` are required: the identity document, the address, the lines, the vehicle plate, the notes, the contact and the `external_id` can be completed afterwards, and a draft consumes no number and creates no expense. `subtotal` and `total` are derived from the lines, so they are not accepted: they, `status`, `number`, `company_id` and any other key that is not documented are rejected with 400 `parameter_unknown`. A `seller_contact_id` of a company-type contact is rejected with 422 `seller_must_be_private_individual`, and a cash payment of 1,000.00 EUR or more with 422 `cash_payment_limit_exceeded`. An `external_id` already used by another receipt of the company is rejected with 409 `resource_already_exists`.
+ */
+export type CreatePurchaseReceiptV1Request = {
+    /**
+     * The private individual the goods are bought from. On update it replaces the whole seller snapshot, so `seller.name` is required whenever it is sent.
+     */
+    seller: {
+        /**
+         * Full name of the seller, 1 to 150 characters.
+         */
+        name: string;
+        /**
+         * Identity document of the seller. It can be completed after creating the draft, but an issued receipt needs it.
+         */
+        id_document?: {
+            /**
+             * Document type: `dni`, `nie`, `passport` or `eu_id`. Required when the number is sent. The control letter of `dni` and `nie` is always checked.
+             */
+            type?: 'dni' | 'nie' | 'passport' | 'eu_id' | null;
+            /**
+             * Document number; spaces and hyphens are ignored and it is stored uppercase. Required when the type is sent.
+             */
+            number?: string | null;
+            /**
+             * ISO 3166-1 alpha-2 country that issued the document. Required for `passport` and `eu_id`; `dni` and `nie` are always `ES`.
+             */
+            country?: string | null;
+        } | null;
+        /**
+         * Street address of the seller, up to 255 characters.
+         */
+        address?: string | null;
+        /**
+         * Postal code of the seller, up to 10 characters.
+         */
+        postal_code?: string | null;
+        /**
+         * City of the seller, up to 100 characters.
+         */
+        city?: string | null;
+        /**
+         * Province of the seller, up to 100 characters.
+         */
+        province?: string | null;
+        /**
+         * ISO 3166-1 alpha-2 country of the seller's address.
+         */
+        country?: string | null;
+    };
+    /**
+     * Contact of the company to link to the seller. Optional: when it is missing, issuing the receipt finds or creates one from the identity document. A company-type contact is rejected.
+     */
+    seller_contact_id?: string | null;
+    /**
+     * Declaration that the seller acts as a private individual and not as a trader. Required to issue the receipt.
+     */
+    seller_declares_private?: boolean;
+    /**
+     * Whether the person attending the seller checked the identity document. Required to issue the receipt; the user and the time are recorded.
+     */
+    identity_verified?: boolean;
+    /**
+     * How the seller is paid: `cash`, `bank_transfer`, `card`, `check` or `other`. Cash of 1,000 euros or more is rejected (Law 7/2012, article 7).
+     */
+    payment_method: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other';
+    /**
+     * Plate of the vehicle the goods arrived in, up to 15 characters (letters, digits and hyphen).
+     */
+    vehicle_plate?: string | null;
+    /**
+     * Free notes, up to 2000 characters.
+     */
+    notes?: string | null;
+    /**
+     * Identifier of the receipt in the integrator's system, 1 to 100 characters, unique per company.
+     */
+    external_id?: string | null;
+    /**
+     * Series the receipt is numbered in when it is issued: the id (UUID v7) of an active series of purchase receipts of the company. When it is omitted or `null`, the default series of the company at the time of issuing is used. A series of another company, of another type or archived is rejected.
+     */
+    series_id?: string | null;
+    /**
+     * Lines of the receipt, up to 500. On update it replaces all the lines. An empty list leaves the receipt without lines.
+     */
+    lines?: Array<{
+        /**
+         * What is bought, up to 500 characters.
+         */
+        description: string;
+        /**
+         * Quantity greater than zero, up to four decimals.
+         */
+        quantity: number;
+        /**
+         * Unit of the quantity: `kg`, `t`, `ud` or `l`.
+         */
+        unit: 'kg' | 't' | 'ud' | 'l';
+        /**
+         * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
+         */
+        unit_price: number | string;
+        /**
+         * European Waste Catalogue (LER) code: six digits, optionally with spaces, and a trailing `*` for hazardous waste.
+         */
+        waste_code?: string | null;
+        /**
+         * Product of the catalog the line refers to.
+         */
+        product_id?: string | null;
+    }>;
+};
+
+/**
  * CreateQuoteRequest
  */
 export type CreateQuoteRequest = {
@@ -8786,6 +9030,39 @@ export type CreateRecurringInvoiceRequest = {
         sold_on?: string | null;
         channel?: 'documents' | 'web' | null;
     }>;
+};
+
+/**
+ * CreateRequirementRemissionV1Request
+ *
+ * Send to the AEAT, in response to a requirement, the signed NO VERI*FACTU records you select. `reference` (the reference of the requirement: letters and digits only, 1 to 18 characters) and `final` are required, plus exactly one of `period` (`from` and `to`) or `record_ids` (1 to 1,000 ids). The operation is asynchronous and irreversible and requires an `Idempotency-Key`.
+ */
+export type CreateRequirementRemissionV1Request = {
+    /**
+     * Reference of the requirement (`RefRequerimiento`) that the AEAT gave you, sent in the header of every envelope. Only ASCII letters and digits are accepted, from 1 to 18 characters (`^[A-Za-z0-9]{1,18}$`), with no inner spaces, hyphens, slashes, dots or accented letters, because the AEAT rejects any other character; spaces at either end are trimmed. A value that breaks this format is rejected with 422: `error.code` `invalid_param_value`, `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`. A reference already closed by a `final` remission is rejected with 409.
+     */
+    reference: string;
+    /**
+     * Whether this remission answers the requirement completely. With `true`, the last envelope carries `FinRequerimiento=S` and, once the AEAT accepts it, the `reference` is closed and takes no further remission. With `false`, no envelope carries the mark.
+     */
+    final: boolean;
+    /**
+     * Select every signed NO VERI*FACTU record issued in a period. Send it or `record_ids`, never both.
+     */
+    period?: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive), by issue date.
+         */
+        from?: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `period.from`.
+         */
+        to?: string;
+    };
+    /**
+     * Public identifiers (UUID v7) of the records to send, from 1 to 1,000 and without repeats. Each must be a VeriFactu billing record of your company generated in NO VERI*FACTU with its signed XML stored; they are sent in chain order. Send it or `period`, never both.
+     */
+    record_ids?: Array<string>;
 };
 
 /**
@@ -9092,6 +9369,131 @@ export type CreateSalesOrderRequest = {
 };
 
 /**
+ * CreateSelfBilledInvoiceRequest
+ *
+ * Create a self-billed invoice as a draft. `supplier_id`, `operation_on` and `vat_treatment` are required; the lines, the payment method, the vehicle plate, the notes and the `external_id` can be completed afterwards. A draft consumes no number and creates no expense. `reverse_charge` takes a self-assessment VAT rate on every line (21 by default) and charges no VAT to the supplier; `standard` takes 21, 10, 5, 4 or 0; `exempt` needs `exemption_cause` and takes 0. The number, the status, the amounts and the agreement are set by the server, so they and any other key that is not documented are rejected with 400 `parameter_unknown`. A supplier without an agreement in force is rejected with 422 `self_billing_agreement_required`, a cash payment of 1,000.00 EUR or more with 422 `cash_payment_limit_exceeded`, and an `external_id` already used by another invoice with 409 `resource_already_exists`.
+ */
+export type CreateSelfBilledInvoiceRequest = {
+    /**
+     * Public identifier (UUID v7) of the supplier contact of your company. The supplier needs an agreement in force on `operation_on` for the invoice to be issued; a contact of another company is rejected like one that does not exist.
+     */
+    supplier_id: string;
+    /**
+     * Date of the operation, as `YYYY-MM-DD`. The agreement of the supplier must be in force that day to issue the invoice.
+     */
+    operation_on: string;
+    /**
+     * VAT treatment of the whole invoice: `reverse_charge` (the buyer self-assesses the VAT), `standard` or `exempt`.
+     */
+    vat_treatment: 'reverse_charge' | 'standard' | 'exempt';
+    /**
+     * Cause of the exemption, `E1` to `E6`. Required with `exempt` and not accepted with the other treatments.
+     */
+    exemption_cause?: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | null;
+    /**
+     * Personal income tax withholding in percent, applied to the base: an integer from 0 to 47. When omitted it is 0.
+     */
+    retention_rate?: number | null;
+    /**
+     * How the supplier is paid: `cash`, `bank_transfer`, `card`, `check` or `other`. A cash payment of 1,000.00 EUR or more is rejected.
+     */
+    payment_method?: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other' | null;
+    /**
+     * Plate of the vehicle the goods arrive in, up to 15 characters.
+     */
+    vehicle_plate?: string | null;
+    /**
+     * Free notes of the invoice, up to 1,000 characters.
+     */
+    notes?: string | null;
+    /**
+     * Identifier of the invoice in your system, up to 100 characters and unique per company. Use it with the find-by-external-id operation.
+     */
+    external_id?: string | null;
+    /**
+     * Lines of the invoice, up to 500. A draft admits none, but at least one is needed to issue it. On update the list replaces every line.
+     */
+    lines?: Array<{
+        /**
+         * What is bought, up to 500 characters.
+         */
+        description: string;
+        /**
+         * Quantity bought, greater than 0 and with up to 4 decimals.
+         */
+        quantity: number;
+        /**
+         * Unit of the quantity: `kg`, `t`, `ud` or `l`.
+         */
+        unit: 'kg' | 't' | 'ud' | 'l';
+        /**
+         * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
+         */
+        unit_price: number | string;
+        /**
+         * VAT rate of the line in percent, with up to 2 decimals. With `reverse_charge` it is 4, 5, 10 or 21 (21 by default), with `standard` 21, 10, 5, 4 or 0 (21 by default) and with `exempt` it is 0.
+         */
+        vat_rate?: number | null;
+        /**
+         * European Waste Catalogue (LER) code, six digits with or without spaces and a trailing `*` for a hazardous waste (`17 04 01`, `16 06 01*`). Stored without spaces.
+         */
+        waste_code?: string | null;
+        /**
+         * Public identifier (UUID v7) of a product of your catalog the line refers to.
+         */
+        product_id?: string | null;
+    }>;
+};
+
+/**
+ * CreateSelfBillingAgreementRequest
+ *
+ * Create the prior written agreement (article 5 of the invoicing regulation) that lets your company issue invoices in the name and on behalf of a supplier. `supplier_id` (a supplier contact of your company), `signed_on`, `valid_from`, `operations_scope` and `acceptance_procedure` are required; `acceptance_procedure_detail` is required with `other`; `supplier_regime_key` is `01` (default), `18` or `20`. The validity cannot start before the signing date or end before it starts, and a VERI*FACTU power needs its registration date. The agreement starts `active` and its dedicated series `FD{n}` is created with it. A supplier that already has an active agreement is rejected with 409 `resource_already_exists` and the subcode `self_billing_agreement_already_active`.
+ */
+export type CreateSelfBillingAgreementRequest = {
+    /**
+     * Public identifier (UUID v7) of the supplier contact of your company the agreement is signed with. The contact needs the supplier role, and a supplier can only have one active agreement.
+     */
+    supplier_id: string;
+    /**
+     * Date the agreement was signed, as `YYYY-MM-DD`.
+     */
+    signed_on: string;
+    /**
+     * First day the agreement is in force, as `YYYY-MM-DD`. It cannot be before `signed_on`: the agreement must be prior to the operations.
+     */
+    valid_from: string;
+    /**
+     * Last day the agreement is in force, as `YYYY-MM-DD`. Omit it, or send `null`, for an agreement with no end. It cannot be before `valid_from`.
+     */
+    valid_until?: string | null;
+    /**
+     * The operations the agreement covers, up to 1,000 characters.
+     */
+    operations_scope: string;
+    /**
+     * How the supplier accepts each invoice: `in_person_signature`, `email` or `other`.
+     */
+    acceptance_procedure: 'in_person_signature' | 'email' | 'other';
+    /**
+     * Description of the procedure, up to 500 characters. Required when `acceptance_procedure` is `other`.
+     */
+    acceptance_procedure_detail?: string | null;
+    /**
+     * Regime key of the supplier for the VERI*FACTU record: `01` (general, the default), `18` (equivalence surcharge) or `20` (simplified).
+     */
+    supplier_regime_key?: '01' | '18' | '20' | null;
+    /**
+     * Whether the supplier has registered a VERI*FACTU power in favour of your company with the tax agency. It is `false` when omitted.
+     */
+    verifactu_power_registered?: boolean | null;
+    /**
+     * Date the power was registered, as `YYYY-MM-DD`, not in the future. Required when `verifactu_power_registered` is `true`.
+     */
+    verifactu_power_registered_on?: string | null;
+};
+
+/**
  * CreateSeriesRequest
  *
  * Create a fiscal numbering series using code and document_type, with the existing name, initial_number, invoice_kind, counter_reset, year_reset and number_format options. Optional pdf_template_id is a tenant-template UUID or null; omitted or null creates an inherited preference at version 1, a compatible assignment at version 2. No visual precondition is needed on creation. Invoice purpose and supported paper formats must match; ticket-only invoice templates are valid. The visual preference does not change numbering, fiscal evidence or captured document presentations.
@@ -9106,7 +9508,7 @@ export type CreateSeriesRequest = {
      */
     code: string;
     name?: string | null;
-    document_type: 'invoice' | 'quote' | 'delivery_note' | 'proforma' | 'transport_document' | 'sales_order' | 'purchase_order';
+    document_type: 'invoice' | 'quote' | 'delivery_note' | 'proforma' | 'transport_document' | 'sales_order' | 'purchase_order' | 'purchase_receipt';
     prefix?: string | null;
     counter_reset?: 'never' | 'annual' | 'monthly' | null;
     year_reset?: boolean | null;
@@ -9857,7 +10259,7 @@ export type CreateWebhookEndpointRequest = {
      * HTTPS URL that receives the signed events (up to 2048 characters).
      */
     url: string;
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -12193,7 +12595,7 @@ export type Error = {
              */
             line_id?: string;
             /**
-             * Quantity the line still admits on the 422 quantity errors of conversions, as a decimal string.
+             * Quantity the line still admits on the 422 quantity errors of conversions, as a decimal string. On the 422 `advance_deduction_exceeds_pending` it is the base still pending deduction in the tax bucket of the advance invoice, as a two-decimal string (`0.00` when the advance is already fully deducted).
              */
             pending?: string;
             /**
@@ -12255,6 +12657,47 @@ export type Error = {
                     end?: string;
                 };
             };
+            /**
+             * Number of the advance invoice the 422 refers to, on `advance_invoice_not_deductible` and `advance_deduction_exceeds_pending`. Absent on `advance_deduction_exceeds_pending` when the advance cannot be named.
+             */
+            advance_invoice_number?: string;
+            /**
+             * Free-text machine reason, a short snake_case string whose values depend on the error; it is not a closed enum. On 422 `advance_invoice_not_deductible` it says why the advance invoice cannot be deducted: `client_mismatch` (another client), `not_issued` (draft, annulled, missing or of another company), `not_an_advance` (not marked `is_advance`), `currency_mismatch`, `regime_mismatch` (another operation regime), `issued_after_final` (the advance was issued after this invoice) or `bucket_not_found` (the advance has no tax bucket with the VAT rate, surcharge, withholding, regime key and exemption cause of the line; see `bucket`).
+             */
+            reason?: string;
+            /**
+             * Tax bucket of the advance invoice the 422 refers to, on `advance_invoice_not_deductible` (reason `bucket_not_found`), `advance_deduction_exceeds_pending` and `advance_deduction_makes_bucket_negative`: the combination of fiscal attributes that groups lines.
+             */
+            bucket?: {
+                /**
+                 * VAT percentage of the bucket.
+                 */
+                vat_rate: number;
+                /**
+                 * Equivalence surcharge percentage of the bucket.
+                 */
+                surcharge_rate: number;
+                /**
+                 * IRPF withholding percentage of the bucket.
+                 */
+                retention_rate: number;
+                /**
+                 * VeriFactu regime key of the bucket, or `null`.
+                 */
+                regime_key: string | null;
+                /**
+                 * Exemption or non-subjection cause of the bucket, or `null`.
+                 */
+                exemption_reason: string | null;
+            };
+            /**
+             * Base the line tried to deduct from the bucket, as a two-decimal string, on 422 `advance_deduction_exceeds_pending`. It is above `pending`, the base the bucket still admits, except when the advance is already fully deducted: then both are `0.00`.
+             */
+            requested_amount?: string;
+            /**
+             * Numbers of the issued, non-annulled final invoices that deduct the advance invoice, on 422 `advance_invoice_has_deductions`: annul or rectify them first, which frees the advance, and then annul or rectify the advance invoice.
+             */
+            deducted_in?: Array<string>;
         };
         /**
          * Link to error reference in docs.
@@ -12286,7 +12729,7 @@ export type Event = {
      */
     type: string;
     /**
-     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill. Distinct from `id`, which identifies the event itself.
+     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill, and `null` when the credential does not cover the read scope of the document that produced the event. Distinct from `id`, which identifies the event itself.
      */
     aggregate_id: string | null;
     /**
@@ -12305,7 +12748,10 @@ export type Event = {
      * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`, which reflects the key environment (live vs sandbox): a test delivery may be issued in either, so e.g. `livemode: true, test: true` is valid.
      */
     test: boolean;
-    data: EventData;
+    /**
+     * Event payload. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    data: EventData | null;
     /**
      * Unix timestamp (seconds) of when the event was created.
      */
@@ -12771,7 +13217,19 @@ export type EventData = ({
     type: 'price_list.item_updated';
 } & EventDataPriceListItemUpdated) | ({
     type: 'price_list.item_deleted';
-} & EventDataPriceListItemDeleted);
+} & EventDataPriceListItemDeleted) | ({
+    type: 'purchase_receipt.issued';
+} & EventDataPurchaseReceiptIssued) | ({
+    type: 'purchase_receipt.voided';
+} & EventDataPurchaseReceiptVoided) | ({
+    type: 'self_billed_invoice.issued';
+} & EventDataSelfBilledInvoiceIssued) | ({
+    type: 'self_billed_invoice.accepted';
+} & EventDataSelfBilledInvoiceAccepted) | ({
+    type: 'self_billed_invoice.rejected';
+} & EventDataSelfBilledInvoiceRejected) | ({
+    type: 'self_billed_invoice.annulled';
+} & EventDataSelfBilledInvoiceAnnulled);
 
 /**
  * EventDataAbsenceApproved
@@ -14241,6 +14699,26 @@ export type EventDataPurchaseOrderSent = {
 };
 
 /**
+ * EventDataPurchaseReceiptIssued
+ *
+ * Payload (`data`) emitted with the `purchase_receipt.issued` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataPurchaseReceiptIssued = {
+    type: 'purchase_receipt.issued';
+    object: PurchaseReceipt;
+};
+
+/**
+ * EventDataPurchaseReceiptVoided
+ *
+ * Payload (`data`) emitted with the `purchase_receipt.voided` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataPurchaseReceiptVoided = {
+    type: 'purchase_receipt.voided';
+    object: PurchaseReceipt;
+};
+
+/**
  * EventDataQuoteApproved
  *
  * Payload (`data`) emitted with the `quote.approved` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
@@ -14653,6 +15131,46 @@ export type EventDataSalesOrderServed = {
 export type EventDataSalesOrderUpdated = {
     type: 'sales_order.updated';
     object: SalesOrder;
+};
+
+/**
+ * EventDataSelfBilledInvoiceAccepted
+ *
+ * Payload (`data`) emitted with the `self_billed_invoice.accepted` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataSelfBilledInvoiceAccepted = {
+    type: 'self_billed_invoice.accepted';
+    object: SelfBilledInvoice;
+};
+
+/**
+ * EventDataSelfBilledInvoiceAnnulled
+ *
+ * Payload (`data`) emitted with the `self_billed_invoice.annulled` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataSelfBilledInvoiceAnnulled = {
+    type: 'self_billed_invoice.annulled';
+    object: SelfBilledInvoice;
+};
+
+/**
+ * EventDataSelfBilledInvoiceIssued
+ *
+ * Payload (`data`) emitted with the `self_billed_invoice.issued` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataSelfBilledInvoiceIssued = {
+    type: 'self_billed_invoice.issued';
+    object: SelfBilledInvoice;
+};
+
+/**
+ * EventDataSelfBilledInvoiceRejected
+ *
+ * Payload (`data`) emitted with the `self_billed_invoice.rejected` event: the full resource snapshot captured at emission time under `object`, plus event-specific keys.
+ */
+export type EventDataSelfBilledInvoiceRejected = {
+    type: 'self_billed_invoice.rejected';
+    object: SelfBilledInvoice;
 };
 
 /**
@@ -15711,6 +16229,18 @@ export type FindPurchaseOrderBySupplierReferenceRequest = {
 };
 
 /**
+ * FindPurchaseReceiptByExternalIdV1Request
+ *
+ * Look up a purchase receipt by the identifier your integration assigned to it. It is a read-only `POST`: `external_id` (1 to 100 characters) goes in the JSON body, and nothing is created or changed. Without a match the response is 404 `resource_not_found`; an `external_id` of another company never matches. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type FindPurchaseReceiptByExternalIdV1Request = {
+    /**
+     * Identifier of the receipt in the integrator's system, 1 to 100 characters.
+     */
+    external_id: string;
+};
+
+/**
  * FindQuoteByExternalIdRequest
  *
  * Look up a quote by its `external_id` (the integration key that maps it to a record in a third-party ERP/CRM/e-commerce system) within your company.
@@ -15741,13 +16271,25 @@ export type FindSalesOrderByExternalIdRequest = {
 };
 
 /**
+ * FindSelfBilledInvoiceByExternalIdRequest
+ *
+ * Look up a self-billed invoice by the identifier your integration assigned to it. It is a read-only `POST`: `external_id` (1 to 100 characters) goes in the JSON body, and nothing is created or changed. Without a match the response is 404 `resource_not_found`; an `external_id` of another company never matches. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type FindSelfBilledInvoiceByExternalIdRequest = {
+    /**
+     * The identifier your integration assigned to the invoice, from 1 to 100 characters.
+     */
+    external_id: string;
+};
+
+/**
  * FindSeriesByCodeRequest
  *
  * Look up a series by its `code` (normalized to uppercase) within the authenticated company. The `code` travels in the JSON body, not in the query string, because it is a private attribute that should not end up in proxy logs. `document_type` is optional and disambiguates the matches when the same `code` is associated with several document types.
  */
 export type FindSeriesByCodeRequest = {
     code: string;
-    document_type?: 'invoice' | 'quote' | 'delivery_note' | 'proforma' | 'transport_document' | 'sales_order' | 'purchase_order';
+    document_type?: 'invoice' | 'quote' | 'delivery_note' | 'proforma' | 'transport_document' | 'sales_order' | 'purchase_order' | 'purchase_receipt';
 };
 
 /**
@@ -16832,7 +17374,7 @@ export type Invoice = {
      */
     custom_fields: Array<CustomField>;
     /**
-     * AEAT VAT operation regime (`general`, `recargo_equivalencia`, `exenta`, etc.).
+     * VAT operation regime of the invoice: `general`, `intracomunitaria`, `importacion_exportacion` or `isp`. It is the value sent on create or update, or the one derived from the lines when omitted.
      */
     operation_regime: string;
     /**
@@ -16847,6 +17389,14 @@ export type Invoice = {
      * Read-only flag: whether this invoice is excluded from the annual Modelo 347 report. The public API cannot change it; the flag is managed from the Factuarea app.
      */
     exclude_347: boolean;
+    /**
+     * Whether this is an ADVANCE invoice: a complete invoice (`F1`, not corrective) with only `NORMAL` lines that bills a payment received before the operation is completed (art. 75.Dos LIVA). `false` on every other invoice. It can be set while the invoice is a draft (`is_advance` on create and update) and is frozen once it is issued (422 `advance_flag_immutable`). A later final invoice deducts it with an `ANTICIPO` line; use `operation_on` for the collection date when it differs from the issue date. An advance invoice cannot carry intra-EU goods deliveries exempt under art. 25 LIVA (422 `advance_not_allowed_intra_eu_goods`).
+     */
+    is_advance: boolean;
+    /**
+     * Deduction summary of an issued advance invoice: pending base per tax bucket and the final invoices that deduct it. `null` when `is_advance` is `false` and on a draft advance invoice.
+     */
+    advance: InvoiceAdvance | null;
     /**
      * Status of the AEAT VeriFactu submission.
      */
@@ -16995,7 +17545,7 @@ export type Invoice = {
 export type InvoiceActivity = {
     object: 'activity';
     /**
-     * Domain event type (e.g. `invoice.created`, `invoice.paid`). These types have an exact `metadata` contract (see `metadata`): `verifactu.record_accepted` (AEAT accepted a record of the invoice — the alta, a subsanation or the annulment —, with or without admissible errors), `verifactu.record_rejected` (AEAT rejected a record), `verifactu.transmission_failed` (the submission failed because of AEAT or the network and is retried automatically; ONE per incident, not one per attempt), `verifactu.transmission_blocked` (the submission is stopped with no automatic retry until someone fixes the cause), `invoice.email_failed` (the invoice email could not be delivered after its retries) and `invoice.public_link_viewed` (first visit of the day, Europe/Madrid, to the public link; later visits that day do not add another entry), `payment.payment_created` (a payment was registered), `payment.payment_reversed` (a payment was reversed) and `payment.payment_updated` (a payment was edited). Payment events also cover the payments recorded before they were published here.
+     * Domain event type (e.g. `invoice.created`, `invoice.paid`). These types have an exact `metadata` contract (see `metadata`): `verifactu.record_accepted` (AEAT accepted a record of the invoice — the alta, a subsanation or the annulment —, with or without admissible errors), `verifactu.record_rejected` (AEAT rejected a record), `verifactu.transmission_failed` (the submission failed because of AEAT or the network and is retried automatically; ONE per incident, not one per attempt), `verifactu.transmission_blocked` (the submission is stopped with no automatic retry until someone fixes the cause), `invoice.email_failed` (the invoice email could not be delivered after its retries) and `invoice.public_link_viewed` (first visit of the day, Europe/Madrid, to the public link; later visits that day do not add another entry), `payment.payment_created` (a payment was registered), `payment.refund_created` (a refund of what was collected in excess was registered), `payment.payment_reversed` (a payment was reversed) and `payment.payment_updated` (a payment was edited). Payment events also cover the payments recorded before they were published here.
      */
     event_type: string;
     /**
@@ -17003,7 +17553,7 @@ export type InvoiceActivity = {
      */
     description: string;
     /**
-     * Event metadata. Internal identifiers (PKs) are stripped; `*_uuid` values are preserved. The event types listed in `event_type` publish EXACTLY these keys: `verifactu.record_accepted` → `record_type`, `csv`, `aeat_error_code`, `requires_subsanation`, `attempt`; `verifactu.record_rejected` → `record_type`, `aeat_error_code`, `aeat_error_message`, `attempt`; `verifactu.transmission_failed` → `record_type`, `reason`, `attempt`, `next_retry_at`; `verifactu.transmission_blocked` → `record_type`, `block_reason`; `invoice.email_failed` → `recipient`, `reason`; `invoice.public_link_viewed` → `views_today` and, only when known, `downloaded_pdf`; `payment.payment_created` → `amount`, `method`, `provider`; `payment.payment_reversed` → `amount`, `reason`, `provider`; `payment.payment_updated` → `changed_fields`, `provider`.
+     * Event metadata. Internal identifiers (PKs) are stripped; `*_uuid` values are preserved. The event types listed in `event_type` publish EXACTLY these keys: `verifactu.record_accepted` → `record_type`, `csv`, `aeat_error_code`, `requires_subsanation`, `attempt`; `verifactu.record_rejected` → `record_type`, `aeat_error_code`, `aeat_error_message`, `attempt`; `verifactu.transmission_failed` → `record_type`, `reason`, `attempt`, `next_retry_at`; `verifactu.transmission_blocked` → `record_type`, `block_reason`; `invoice.email_failed` → `recipient`, `reason`; `invoice.public_link_viewed` → `views_today` and, only when known, `downloaded_pdf`; `payment.payment_created` → `amount`, `method`, `provider`; `payment.refund_created` → `amount` (negative), `method`, `provider`; `payment.payment_reversed` → `amount`, `reason`, `provider`; `payment.payment_updated` → `changed_fields`, `provider`.
      */
     metadata: {
         /**
@@ -17051,11 +17601,11 @@ export type InvoiceActivity = {
          */
         views_today?: number;
         /**
-         * `payment.payment_created` and `payment.payment_reversed`: amount of the payment in euros as a 2-decimal string.
+         * `payment.payment_created`, `payment.refund_created` and `payment.payment_reversed`: amount of the payment in euros as a 2-decimal string; negative (`"-30.00"`) for `payment.refund_created`, the amount of the refund in the ledger.
          */
         amount?: string;
         /**
-         * `payment.payment_created`: payment method key, from the catalog of `GET /v1/payment-methods` (e.g. `bank_transfer`, `cash`, `credit_card`).
+         * `payment.payment_created` and `payment.refund_created`: payment method key, from the catalog of `GET /v1/payment-methods` (e.g. `bank_transfer`, `cash`, `credit_card`).
          */
         method?: string;
         /**
@@ -17149,6 +17699,74 @@ export type InvoiceAdministrativeRevision = {
     created_at: string;
     actor_id: string | null;
     correlation_id: string | null;
+};
+
+/**
+ * InvoiceAdvance
+ *
+ * Summary of an ISSUED advance invoice (`is_advance` true): what is left to deduct per tax bucket and the final invoices that already deduct it. `null` on every other invoice, including a draft advance invoice.
+ */
+export type InvoiceAdvance = {
+    /**
+     * One entry per tax bucket of the advance invoice, with its base and its pending amount.
+     */
+    buckets: Array<InvoiceAdvanceBucket>;
+    /**
+     * Issued, non-annulled final invoices whose net deduction of this advance is positive. A final invoice fully rectified or annulled stops appearing. While it is not empty, the advance invoice cannot be annulled, voided or rectified (422 `advance_invoice_has_deductions`).
+     */
+    deducted_in: Array<InvoiceAdvanceDeduction>;
+};
+
+/**
+ * InvoiceAdvanceBucket
+ *
+ * One tax bucket of an advance invoice: the combination of VAT rate, equivalence surcharge, withholding, regime key and exemption cause shared by its lines, with the base it invoiced and the part of that base still pending deduction.
+ */
+export type InvoiceAdvanceBucket = {
+    /**
+     * VAT percentage of the bucket (0–100).
+     */
+    vat_rate: number;
+    /**
+     * Equivalence surcharge percentage of the bucket (0–100).
+     */
+    surcharge_rate: number;
+    /**
+     * IRPF withholding percentage of the bucket (0–100).
+     */
+    retention_rate: number;
+    /**
+     * VeriFactu regime key (ClaveRegimen) of the bucket, or `null` when the lines inherit the header regime.
+     */
+    regime_key: string | null;
+    /**
+     * Exemption (E1–E6) or non-subjection (N1/N2) cause of the bucket, or `null`.
+     */
+    exemption_reason: string | null;
+    /**
+     * Base of the bucket in the advance invoice, as a two-decimal string.
+     */
+    base: string;
+    /**
+     * Part of `base` not deducted yet by issued, non-annulled invoices, as a two-decimal string. Between `0.00` and `base`. A final invoice can deduct at most this amount from this bucket.
+     */
+    pending: string;
+};
+
+/**
+ * InvoiceAdvanceDeduction
+ *
+ * A final invoice that currently deducts part of an advance invoice.
+ */
+export type InvoiceAdvanceDeduction = {
+    /**
+     * UUID v7 of the final invoice.
+     */
+    id: string;
+    /**
+     * Number of the final invoice.
+     */
+    number: string;
 };
 
 /**
@@ -17410,9 +18028,17 @@ export type InvoiceLine = {
      */
     aeat_tax_code?: string | null;
     /**
-     * Kind of line. `NORMAL` is an ordinary line of the issuer's own operation. `SUPLIDO` is a DISBURSEMENT: an amount the issuer paid in the name and on behalf of the client (an official fee, duty or registry charge) and now re-invoices at cost. Under art. 78.Tres.3 of the Spanish VAT Act (LIVA) a disbursement is not part of the issuer's taxable base, so a `SUPLIDO` line stays out of `subtotal`, `taxes_total` and `total`, is aggregated into `total_disbursements` instead, carries no VAT, withholding, surcharge, discount or product, and is never declared in the AEAT VeriFactu record. Always present and never `null` in a response (a line created before this field existed reads as `NORMAL`); optional on write, where it defaults to `NORMAL`.
+     * Kind of line. `NORMAL` is an ordinary line of the issuer's own operation. `SUPLIDO` is a DISBURSEMENT: an amount the issuer paid in the name and on behalf of the client (an official fee, duty or registry charge) and now re-invoices at cost. Under art. 78.Tres.3 of the Spanish VAT Act (LIVA) a disbursement is not part of the issuer's taxable base, so a `SUPLIDO` line stays out of `subtotal`, `taxes_total` and `total`, is aggregated into `total_disbursements` instead, carries no VAT, withholding, surcharge, discount or product, and is never declared in the AEAT VeriFactu record. `ANTICIPO` is the DEDUCTION of an advance payment already invoiced: it sits in the final invoice next to the lines of the whole operation, carries `quantity` -1 and a positive `unit_price` equal to the base deducted, takes the VAT, surcharge, withholding, regime key and exemption cause of the tax bucket of the advance invoice it deducts, and so reaches `subtotal`, `taxes_total` and `total` as a NEGATIVE amount (it enters the net breakdown of the AEAT VeriFactu record by tax bucket, like any taxable line). It names the advance invoice in `advance_invoice_id` and carries no product, pack or discount. Always present and never `null` in a response (a line created before this field existed reads as `NORMAL`); optional on write, where it defaults to `NORMAL`.
      */
-    line_type?: 'NORMAL' | 'SUPLIDO';
+    line_type?: 'NORMAL' | 'SUPLIDO' | 'ANTICIPO';
+    /**
+     * On an `ANTICIPO` line, the ID (UUID v7) of the advance invoice it deducts; `null` on every other line. Required on write when `line_type` is `ANTICIPO` and rejected on any other line type. The advance invoice must belong to the same company and client, be issued, marked `is_advance`, share currency and operation regime, and not be issued after this invoice.
+     */
+    advance_invoice_id?: string | null;
+    /**
+     * On an `ANTICIPO` line, the number of the advance invoice it deducts, for display; `null` on every other line. Read-only: derived from `advance_invoice_id`.
+     */
+    advance_invoice_number?: string | null;
     /**
      * Reference of the supporting document that originated the disbursement — the receipt or fee number issued by the public body (≤100 chars). REQUIRED on a `SUPLIDO` line (a disbursement without its supporting reference is rejected with 422) and `null` on a normal line. Free text on purpose: the receipt of a public body is rarely a supplier invoice.
      */
@@ -17546,11 +18172,15 @@ export type InvoicePaymentDetail = {
      */
     object: 'payment';
     /**
+     * Kind of ledger entry. `collection` is money collected from the customer (positive `amount`); `refund` is money returned to the customer after the invoice was collected in excess (NEGATIVE `amount`, registered with `POST /v1/companies/{company}/invoices/{invoice}/refunds`). Both count towards the net collected amount.
+     */
+    kind: 'collection' | 'refund';
+    /**
      * UUID v7 of the invoice this payment belongs to.
      */
     invoice_id: string;
     /**
-     * Payment amount.
+     * Payment amount as a string with two decimals. Negative (`"-30.00"`) when `kind` is `refund`.
      */
     amount: string;
     /**
@@ -18025,7 +18655,7 @@ export type InvoiceWithCheckoutBlocks = Invoice & {
         expires_at: string;
     } | null;
     /**
-     * Public link of the invoice (`/d/{id}`) from which the end customer downloads it — the same as `public_link.url`. `null` while the invoice is a draft or when its public link is disabled.
+     * Public link of the invoice (`/d/{secret}`) from which the end customer downloads it — the same as `public_link.url`. `{secret}` is an opaque 64-hexadecimal-character identifier, not the `id` of the invoice: whoever has the URL opens the document, so treat it as a credential. `null` while the link is not active (the invoice is a draft, the link was never activated, was revoked or has expired); sharing or sending the invoice activates it.
      */
     public_url?: string | null;
 };
@@ -18064,6 +18694,43 @@ export type IssueInvoiceRequest = {
      * Top-level Invoice presentation precondition field. It only takes effect when revisioned presentation is enabled for the company; otherwise it is ignored.
      */
     format?: 'a4' | 'ticket_80' | 'ticket_58';
+};
+
+/**
+ * IssuePurchaseReceiptV1Request
+ *
+ * Issue a draft purchase receipt. IRREVERSIBLE, so an `Idempotency-Key` is required: issuing consumes the next number of the receipt series and creates the matching expense. `issue_date` is optional (`YYYY-MM-DD`, today or earlier) and defaults to today. The receipt must have at least one line, the identity of the seller checked (`identity_verified`) and the declaration that the seller is a private individual (`seller_declares_private`); otherwise it is rejected with 422 `seller_identity_not_verified` or `document_has_no_lines`. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type IssuePurchaseReceiptV1Request = {
+    /**
+     * Issue date as `YYYY-MM-DD`, today or earlier. When omitted, today is used.
+     */
+    issue_date?: string | null;
+};
+
+/**
+ * IssueSelfBilledInvoiceRequest
+ *
+ * Issue a draft self-billed invoice. IRREVERSIBLE, so an `Idempotency-Key` is required: issuing consumes the next number of the series of the agreement and creates the matching expense. `issue_date` is optional (`YYYY-MM-DD`) and defaults to today. `payment` is optional and goes complete or not at all: when sent, the expense is created already paid on `payment.paid_on` with `payment.method`. An agreement that does not cover `operation_on` is rejected with 422 `self_billing_agreement_required` or `self_billing_agreement_not_effective`, a supplier without a valid Spanish tax ID with 422 `supplier_not_identified_business` and an invoice without lines with 422 `document_has_no_lines`. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type IssueSelfBilledInvoiceRequest = {
+    /**
+     * Issue date of the invoice, as `YYYY-MM-DD`. When omitted it is today.
+     */
+    issue_date?: string | null;
+    /**
+     * Payment of the expense the invoice creates. It goes complete (`paid_on` and `method`) or not at all; without it the payment is registered later on the expense.
+     */
+    payment?: {
+        /**
+         * Date of the payment, as `YYYY-MM-DD`, not in the future.
+         */
+        paid_on?: string | null;
+        /**
+         * Payment method: `cash`, `bank_transfer`, `card`, `check` or `other`. A cash payment of 1,000.00 EUR or more is rejected.
+         */
+        method?: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other' | null;
+    } | null;
 };
 
 /**
@@ -19877,6 +20544,14 @@ export type NifTransfer = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
 };
 
 /**
@@ -19950,6 +20625,14 @@ export type NifTransferWithSecret = {
      * When the issuing account revoked the transfer (ISO 8601), or `null` if it was not revoked.
      */
     revoked_at: string | null;
+    /**
+     * Whether, once the transfer is accepted, the issuing account reduces at its next renewal the contracted seats (additional tax IDs and employee seats) that the tax ID frees. `true` when the issuance did not send it; `false` means the issuing account keeps those seats and keeps paying them. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    reduce_seats_on_accept: boolean;
+    /**
+     * Whether the issuer confirmed the loss of the offer package with minimums that the reduction breaks (`accept_offer_package_loss: true` together with `reduce_seats_on_accept` on). `false` when the issuance did not confirm it, and always `false` when `reduce_seats_on_accept` is `false`. It is the value the transfer was issued with and it never changes afterwards.
+     */
+    offer_package_loss_accepted: boolean;
     /**
      * The plaintext secret, returned ONCE and never again. Treat it as a credential: anyone holding it can take the NIF (or only the recipient account, when one is set). `null` only in an idempotent replay of the issuance, because the secret is never stored.
      */
@@ -20050,7 +20733,7 @@ export type Notification = {
      */
     entity_type: string | null;
     /**
-     * UUID of the related resource, or `null`. For task notifications (`entity_type` = `task`) it is the UUID of the task, ready for `GET /v1/companies/{company}/tasks/{task}`.
+     * UUID of the related resource, or `null`. For task notifications (`entity_type` = `task`) it is the UUID of the task, ready for `GET /v1/companies/{company}/tasks/{task}`. Also `null` when the credential does not cover the read scope of the related document.
      */
     entity_id: string | null;
     /**
@@ -20964,7 +21647,7 @@ export type PdfLibraryImpact = {
         pinned_template_revision_id: string | null;
         pinned_commercial_identity_revision_id: string | null;
         kind: 'type_default' | 'contact_default' | 'series' | 'recurring';
-        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet';
+        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         purpose: 'complete' | 'simplified' | 'corrective' | 'simplified_corrective';
         /**
          * Only on `contact_default` associations: UUID v7 of the contact that holds the preference (its surviving contact when it was merged), so the same contact with preferences for several document types counts once. `null` only when the contact no longer exists. Absent on every other kind.
@@ -21105,6 +21788,10 @@ export type PdfPreviewForm = {
             number: string;
             date: string;
         }>;
+        /**
+         * Optional. Send `true` when the previewed invoice is an advance invoice, so the preview shows the title "Advance payment invoice". Omit it, or send `false`, for any other invoice; it is only accepted when the previewed document is an invoice.
+         */
+        is_advance?: boolean;
         shipping_cost: string | null;
     };
     recipient: {
@@ -21134,9 +21821,9 @@ export type PdfPreviewForm = {
         additional_description: string | null;
         notes: string | null;
         /**
-         * Kind of line. Null is treated as NORMAL.
+         * Kind of line. Null is treated as NORMAL. `ANTICIPO` is the deduction of an advance payment already invoiced.
          */
-        line_type: 'NORMAL' | 'SUPLIDO' | null;
+        line_type: 'NORMAL' | 'SUPLIDO' | 'ANTICIPO' | null;
         unit: string | null;
         quantity: string;
         unit_price: string;
@@ -21267,6 +21954,14 @@ export type PdfPreviewForm = {
                 }>;
             } | null;
         };
+        /**
+         * Optional, only on an `ANTICIPO` line. Number of the advance invoice the line deducts, printed on the preview as its reference. The preview never reads the advance from your account, so it shows exactly what you send.
+         */
+        advance_invoice_number?: string;
+        /**
+         * Optional, only on an `ANTICIPO` line. Issue date of the advance invoice the line deducts, printed next to its number.
+         */
+        advance_invoice_date?: string;
         /**
          * Gross weight of the line for a delivery note; accepted only when the previewed document is a delivery note. Omit it or send null when the line carries no transport weight.
          */
@@ -21426,7 +22121,7 @@ export type PdfTemplateConfiguration = {
          */
         surface?: string | null;
         /**
-         * Schema_version 2 only, optional (default `brand`). Ink of the rule, labels and plates of the warehouse sheets: `brand` uses the brand color and `black` prints them in black. It is only used by a warehouse sheets template.
+         * Schema_version 2 only, optional (default `brand`). Ink of the rule, labels and plates of the warehouse sheets and of the self-billing documents: `brand` uses the brand color and `black` prints them in black. It is only used by a warehouse sheets or a self-billing template.
          */
         ink?: 'brand' | 'black';
     };
@@ -21726,7 +22421,7 @@ export type PdfTemplateConfigurationChanges = {
          */
         surface?: string | null;
         /**
-         * Schema_version 2 only, optional (default `brand`). Ink of the rule, labels and plates of the warehouse sheets: `brand` uses the brand color and `black` prints them in black. It is only used by a warehouse sheets template.
+         * Schema_version 2 only, optional (default `brand`). Ink of the rule, labels and plates of the warehouse sheets and of the self-billing documents: `brand` uses the brand color and `black` prints them in black. It is only used by a warehouse sheets or a self-billing template.
          */
         ink?: 'brand' | 'black';
     };
@@ -21984,7 +22679,7 @@ export type PdfTemplateDefaults = {
     company_template_id: string | null;
     company_commercial_identity_id: string | null;
     type_defaults: Array<{
-        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet';
+        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         purpose: 'complete' | 'simplified' | 'corrective' | 'simplified_corrective';
         template_id: string | null;
     }>;
@@ -22008,12 +22703,12 @@ export type PdfTemplateRevision = {
      */
     schema_version: 1 | 2;
     /**
-     * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA) or `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet). It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
+     * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA), `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet) or `self-billing` (the three self-billing documents: purchase receipt, self-billed invoice and self-billing agreement; brand, font and colors plus its own footer and own text). Creating one needs the `self_billing` module. It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
      */
-    document_kind: 'commercial' | 'transport-document' | 'logistic-sheet';
+    document_kind: 'commercial' | 'transport-document' | 'logistic-sheet' | 'self-billing';
     configuration: PdfTemplateConfiguration;
     /**
-     * Commercial document types the template serves. A `transport-document` or `logistic-sheet` template serves none of them: the list is empty and its only compatibility is the A4 format.
+     * Commercial document types the template serves. A `transport-document`, `logistic-sheet` or `self-billing` template serves none of them: the list is empty and its only compatibility is the A4 format.
      */
     supported_types: Array<'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order'>;
     supported_purposes: {
@@ -22385,6 +23080,35 @@ export type PreviewPurchaseReorderSuggestionRequest = {
 };
 
 /**
+ * PreviewRequirementRemissionV1Request
+ *
+ * Count what a requirement remission would send, without creating anything or calling the AEAT. Send exactly one of `period` (`from` and `to`) or `record_ids` (1 to 1,000 ids), and optionally the `reference` (letters and digits only, 1 to 18 characters) to learn whether it is open, closed or has a remission in progress.
+ */
+export type PreviewRequirementRemissionV1Request = {
+    /**
+     * Optional reference of the requirement (`RefRequerimiento`). Only ASCII letters and digits are accepted, from 1 to 18 characters (`^[A-Za-z0-9]{1,18}$`), with no inner spaces, hyphens, slashes, dots or accented letters, because the AEAT rejects any other character; spaces at either end are trimmed. A value that breaks this format is rejected with 422: `error.code` `invalid_param_value`, `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`. When sent, the response reports whether it is `open`, `closed` or `in_progress`.
+     */
+    reference?: string | null;
+    /**
+     * Select every signed NO VERI*FACTU record issued in a period. Send it or `record_ids`, never both.
+     */
+    period?: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive), by issue date.
+         */
+        from?: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `period.from`.
+         */
+        to?: string;
+    };
+    /**
+     * Public identifiers (UUID v7) of the records to send, from 1 to 1,000 and without repeats. Each must be a VeriFactu billing record of your company generated in NO VERI*FACTU with its signed XML stored; they are sent in chain order. Send it or `period`, never both.
+     */
+    record_ids?: Array<string>;
+};
+
+/**
  * PreviewTaskTimeInvoiceV1Request
  */
 export type PreviewTaskTimeInvoiceV1Request = {
@@ -22516,6 +23240,10 @@ export type Product = {
     object: 'product';
     name: string;
     sku: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology, up to 64 characters), as opposed to the ones of its variants and presentations. Unique in the catalog of your company together with those. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose last digit is its check digit. `null` when the product has none. `all` view only.
+     */
+    barcode?: string | null;
     price?: Money;
     currency: string;
     /**
@@ -23255,6 +23983,10 @@ export type Proforma = {
      * Indicates whether the shareable public link is currently active.
      */
     link_is_active: boolean;
+    /**
+     * State of the public share link: `never_activated` (never shared, it does not open), `active` or `revoked` (switched off by the owner). `link_is_active` is `true` only when it is `active`.
+     */
+    link_state: 'never_activated' | 'active' | 'revoked';
     /**
      * Sales order this proforma was converted into, as `{id, number, status, status_label, created_at}`, or `null` when it was not converted into one. A proforma converted into a sales order is in the `converted` status.
      */
@@ -24176,15 +24908,19 @@ export type PublicDocumentStatus = {
 export type PublicLink = {
     object: 'public_link';
     /**
-     * Absolute URL of the public link to share with the client.
+     * Absolute URL of the public link to share with the client, or `null` while the link is not open (`state` is `never_activated` or `revoked`, or it has expired): it is activated when the document is sent or shared.
      */
-    url: string;
+    url: string | null;
     /**
      * UUID v7 of the document the link points to.
      */
     id: string;
     /**
-     * Indicates whether the public link is currently active.
+     * State of the public link: `never_activated` (never turned on: it is activated when the document is sent or shared), `active` (open right now) or `revoked` (turned off by the owner).
+     */
+    state: 'never_activated' | 'active' | 'revoked';
+    /**
+     * Indicates whether the public link is currently active (`true` only when `state` is `active`).
      */
     enabled: boolean;
     /**
@@ -24354,6 +25090,23 @@ export type PurchaseInvoice = {
      * Opaque identifier (UUID v7) of the purchase scan the invoice was created from, or `null` when it was not created from the scanner.
      */
     purchase_scan_id: string | null;
+    /**
+     * Read-only. `true` when this expense was generated by a purchase receipt (a purchase from a private individual documented without an invoice): it is left out of the VAT received book and of the quarterly VAT return count, and it stays in the personal income tax return, the reports and the accounting export. `false` for every other expense. Sending it in a create or update request is rejected with 400 `parameter_unknown`.
+     */
+    documented_without_invoice: boolean;
+    /**
+     * Read-only. The self-billing document that generated this expense, or `null` for an expense created by the API, by the app or by the scanner. An expense with a source document is managed by it: its data, lines and status cannot be edited or deleted (422 `purchase_invoice_managed_by_self_billing`); only payments and attachments can. Sending it in a create or update request is rejected with 400 `parameter_unknown`.
+     */
+    source_document: {
+        /**
+         * Kind of the source document: `purchase_receipt` (purchase from a private individual) or `self_billed_invoice` (invoice issued by the recipient on behalf of the supplier).
+         */
+        type: 'purchase_receipt' | 'self_billed_invoice';
+        /**
+         * Opaque identifier (UUID v7) of the source document, to be read with the self-billing operations of its kind.
+         */
+        id: string;
+    } | null;
 };
 
 /**
@@ -24453,7 +25206,7 @@ export type PurchaseInvoiceLine = {
     subtotal: string;
     taxes: string;
     /**
-     * Withholding amount of the line (`subtotal * retention_rate / 100`). The line total follows `subtotal + taxes − retention_amount + surcharge_amount`.
+     * Withholding amount of the line (`subtotal * retention_rate / 100`). It subtracts from the line `total`.
      */
     retention_amount: string;
     /**
@@ -24464,6 +25217,9 @@ export type PurchaseInvoiceLine = {
      * Whether the line VAT is deductible. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]).
      */
     vat_deductible: boolean;
+    /**
+     * Amount of the line that is paid to the supplier, so the line totals add up to the purchase invoice `total`. It is `subtotal + taxes − retention_amount + surcharge_amount`, except when the purchase invoice self-assesses the VAT (`operation_class` `intracomunitaria` or `isp`): then it is `subtotal − retention_amount + surcharge_amount`, because the self-assessed VAT is declared by the buyer and not paid to the supplier. That VAT is still reported in `taxes`.
+     */
     total: string;
     /**
      * LIVA exemption cause (E1–E6) or non-subjection cause (N1/N2) declared for this line, or null when the line does not declare one.
@@ -25150,7 +25906,11 @@ export type PurchaseInvoicePayment = {
      */
     object: 'purchase_invoice_payment';
     /**
-     * Payment amount as a string with two decimal places (Stripe-style).
+     * Kind of ledger entry. `payment` is money paid to the supplier (positive `amount`); `refund` is money the supplier returned to the company (NEGATIVE `amount`, registered with `POST /v1/companies/{company}/purchase-invoices/{purchase_invoice}/refunds`). Both count towards the net paid amount.
+     */
+    kind: 'payment' | 'refund';
+    /**
+     * Payment amount as a string with two decimal places (Stripe-style). Negative (`"-40.00"`) when `kind` is `refund`.
      */
     amount: string;
     /**
@@ -26889,6 +27649,353 @@ export type PurchaseOrderStatusItem = {
 };
 
 /**
+ * PurchaseReceipt
+ *
+ * A purchase receipt: the document with which a company records what it buys from a private individual (scrap, used goods, jewellery, second-hand items). It is NOT an invoice: a purchase from a private individual carries no VAT and no VERI*FACTU record, and the document is never presented as an invoice. It moves through `draft`, `issued` and `voided`. Issuing it consumes the next number of the receipt series and creates the matching expense; voiding it cancels that expense and keeps the receipt and its number, marked as voided. The identity document and the address of the seller are personal data: this API returns them complete, so process them under the data protection duties of your own customer.
+ */
+export type PurchaseReceipt = {
+    /**
+     * Public identifier (UUID v7) of the purchase receipt.
+     */
+    id: string;
+    /**
+     * Always `purchase_receipt`.
+     */
+    object: 'purchase_receipt';
+    /**
+     * Correlative number of the receipt in its series. `null` while the receipt is a draft: a draft consumes no number.
+     */
+    number: string | null;
+    /**
+     * Lifecycle status. A draft is editable and can be deleted; an issued receipt is frozen except for its signatures; a voided receipt keeps its number and is never deleted.
+     */
+    status: 'draft' | 'issued' | 'voided';
+    /**
+     * Issue date (`YYYY-MM-DD`). `null` while the receipt is a draft.
+     */
+    issue_date: string | null;
+    /**
+     * The series the receipt is numbered in: the one the draft chose with `series_id` or, once issued, the one that gave it its number. `null` while a draft has not chosen one: it is then numbered with the default series of the company when it is issued.
+     */
+    series: PurchaseReceiptSeries | null;
+    seller: PurchaseReceiptSeller;
+    /**
+     * Declaration that the seller acts as a private individual and not as a trader. It is required to issue the receipt.
+     */
+    seller_declares_private: boolean;
+    /**
+     * Whether the person attending the seller checked the identity document. It is required to issue the receipt.
+     */
+    identity_verified: boolean;
+    /**
+     * Instant at which the identity check was recorded. `null` when it has not been.
+     */
+    identity_verified_at: string | null;
+    /**
+     * Lines of the receipt, in order. At least one is required to issue it.
+     */
+    lines: Array<PurchaseReceiptLine>;
+    /**
+     * Plate of the vehicle the goods arrived in, uppercase. `null` when it is not recorded.
+     */
+    vehicle_plate: string | null;
+    /**
+     * How the seller is paid. A cash payment of 1,000.00 EUR or more is rejected.
+     */
+    payment_method: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other';
+    /**
+     * Sum of the line amounts in euros, as a decimal string with two decimals. A purchase from a private individual carries no VAT.
+     */
+    subtotal: string;
+    /**
+     * Total paid in euros, as a decimal string with two decimals. It equals `subtotal`.
+     */
+    total: string;
+    /**
+     * The buying company exactly as it was when the receipt was issued. `null` while the receipt is a draft.
+     */
+    company: PurchaseReceiptCompany | null;
+    itp: PurchaseReceiptItp;
+    /**
+     * Signatures captured on the receipt, at most one per role. The signature image is never returned.
+     */
+    signatures: Array<PurchaseReceiptSignature>;
+    /**
+     * Free notes of the receipt.
+     */
+    notes: string | null;
+    /**
+     * Identifier assigned by your integration, unique per company. Use it with the `find-by-external-id` operation to look the receipt up.
+     */
+    external_id: string | null;
+    /**
+     * Public identifier of the expense created when the receipt was issued. `null` while the receipt is a draft. The expense is managed by the receipt: it cannot be edited or deleted from the expense endpoints.
+     */
+    expense_id: string | null;
+    /**
+     * Instant at which the receipt was voided. `null` while it is not.
+     */
+    voided_at: string | null;
+    /**
+     * Reason given when the receipt was voided. `null` while it is not.
+     */
+    void_reason: string | null;
+    /**
+     * Creation instant.
+     */
+    created_at: string;
+    /**
+     * Last update instant.
+     */
+    updated_at: string;
+};
+
+/**
+ * PurchaseReceiptCompany
+ *
+ * The buying company exactly as it was when the receipt was issued. Editing the company afterwards does not change it.
+ */
+export type PurchaseReceiptCompany = {
+    /**
+     * Name of the company.
+     */
+    name: string;
+    /**
+     * Tax identification number of the company.
+     */
+    tax_id: string;
+    /**
+     * Street address of the company. `null` when the company has none.
+     */
+    address: string | null;
+    /**
+     * Postal code of the company.
+     */
+    postal_code: string | null;
+    /**
+     * City of the company. `null` when the company has none.
+     */
+    city: string | null;
+    /**
+     * Province of the company.
+     */
+    province: string | null;
+    /**
+     * Authorization or registration number of the activity (waste manager or other) taken from the self-billing settings. `null` when it was not set.
+     */
+    activity_registration_number: string | null;
+    /**
+     * Environmental identification number (NIMA) taken from the self-billing settings. `null` when it was not set.
+     */
+    nima: string | null;
+};
+
+/**
+ * PurchaseReceiptItp
+ *
+ * Estimate of the ITP (transfer tax) due on the purchase, frozen when the receipt is issued. It is an orientative estimate: Factuarea files nothing and the self-assessment (model 600) is filed by your company. While the receipt is a draft both figures are `null`.
+ */
+export type PurchaseReceiptItp = {
+    /**
+     * ITP rate in percent applied: the rate set in the self-billing settings, otherwise the one of the autonomous community of the company address. `null` while the receipt is a draft or when the rate is unknown.
+     */
+    rate: number | null;
+    /**
+     * Estimated ITP in euros, as a decimal string with two decimals. `null` while the receipt is a draft or when the rate is unknown.
+     */
+    estimate: string | null;
+    /**
+     * `true` when the rate could not be determined because the community of the company has no verified rate and the settings set none. Set your own rate in the self-billing settings to get an estimate.
+     */
+    rate_unknown: boolean;
+};
+
+/**
+ * PurchaseReceiptItpSummary
+ *
+ * Monthly summary of the estimated ITP of the purchase receipts: how many were issued, how much they add up to and which self-assessment regimes may apply. It is only an estimate: Factuarea files nothing and the self-assessment (model 600) is filed by your company.
+ */
+export type PurchaseReceiptItpSummary = {
+    /**
+     * Always `purchase_receipt_itp_summary`.
+     */
+    object: 'purchase_receipt_itp_summary';
+    /**
+     * Month summarized, as `YYYY-MM`.
+     */
+    month: string;
+    /**
+     * Number of receipts issued in the month and not voided.
+     */
+    receipts_count: number;
+    /**
+     * Sum of the totals of those receipts in euros, as a decimal string with two decimals.
+     */
+    total_amount: string;
+    /**
+     * Sum of the estimated ITP of those receipts in euros, as a decimal string with two decimals. A receipt whose rate is unknown adds nothing.
+     */
+    estimated_itp_amount: string;
+    /**
+     * Number of those receipts whose ITP rate could not be determined.
+     */
+    receipts_without_rate_count: number;
+    /**
+     * `true` when the month exceeds 100 purchases and every one of them is 1,000 euros or less, so the monthly aggregate self-assessment of article 102 bis of the ITP regulation may apply.
+     */
+    monthly_aggregate_eligible: boolean;
+    /**
+     * Regional monthly regime that may apply to the company: `andalucia_601_monthly` (model 601) or `canarias_monthly`. `null` when none applies.
+     */
+    regional_regime: 'andalucia_601_monthly' | 'canarias_monthly' | null;
+    /**
+     * Fixed warning: the figures are an estimate and the company files the self-assessment itself.
+     */
+    notice: string;
+};
+
+/**
+ * PurchaseReceiptLine
+ *
+ * A line of a purchase receipt: what is bought, how much and at which price. The amount of the line is the quantity times the unit price, rounded to cents; a purchase from a private individual carries no VAT.
+ */
+export type PurchaseReceiptLine = {
+    /**
+     * Public identifier (UUID v7) of the line.
+     */
+    id: string;
+    /**
+     * Position of the line, starting at 1.
+     */
+    position: number;
+    /**
+     * Product of your catalog the line refers to. `null` when the line is free text.
+     */
+    product_id: string | null;
+    /**
+     * What is bought.
+     */
+    description: string;
+    /**
+     * European Waste Catalogue (LER) code, six digits without spaces. A trailing `*` marks a hazardous waste (`160601*`). `null` when the line has none.
+     */
+    waste_code: string | null;
+    /**
+     * Quantity bought, as a decimal string with four decimals (`"12.5000"`). It is a quantity, never an amount of money.
+     */
+    quantity: string;
+    /**
+     * Unit of the quantity: kilograms, tonnes, units or litres.
+     */
+    unit: 'kg' | 't' | 'ud' | 'l';
+    /**
+     * Price per unit in euros, as a decimal string with four decimals (`"0.2350"`).
+     */
+    unit_price: string;
+    /**
+     * Amount of the line in euros, as a decimal string with two decimals: quantity times unit price, rounded to cents.
+     */
+    amount: string;
+};
+
+/**
+ * PurchaseReceiptSeller
+ *
+ * The private individual the goods are bought from. A draft may hold only the name; before the receipt is issued the name, the identity document, the address, the city and the country must be complete. They are frozen when the receipt is issued: editing the contact afterwards does not change them.
+ */
+export type PurchaseReceiptSeller = {
+    /**
+     * Contact of your company linked to the seller. `null` when none is linked; issuing the receipt then finds or creates a person contact with the supplier role from the identity document.
+     */
+    contact_id: string | null;
+    /**
+     * Full name of the seller.
+     */
+    name: string;
+    /**
+     * Identity document of the seller. Every member is `null` until the document is known. Webhook payloads carry the number masked, keeping only its last four characters.
+     */
+    id_document: {
+        /**
+         * Document type. For `dni` and `nie` the control letter is checked.
+         */
+        type: 'dni' | 'nie' | 'passport' | 'eu_id' | null;
+        /**
+         * Document number, uppercase and without spaces.
+         */
+        number: string | null;
+        /**
+         * ISO 3166-1 alpha-2 country that issued the document (`ES` for `dni` and `nie`).
+         */
+        country: string | null;
+    };
+    /**
+     * Street address of the seller. Webhook payloads carry it as `null`.
+     */
+    address: string | null;
+    /**
+     * Postal code of the seller. Webhook payloads carry it as `null`.
+     */
+    postal_code: string | null;
+    /**
+     * City of the seller. Webhook payloads carry it as `null`.
+     */
+    city: string | null;
+    /**
+     * Province of the seller. Webhook payloads carry it as `null`.
+     */
+    province: string | null;
+    /**
+     * ISO 3166-1 alpha-2 country of the address of the seller.
+     */
+    country: string | null;
+    /**
+     * Kind of counterparty. It is always `private_individual`: a trader is documented with a self-billed invoice, never with a purchase receipt.
+     */
+    kind: 'private_individual';
+};
+
+/**
+ * PurchaseReceiptSeries
+ *
+ * The numbering series of a purchase receipt. A company can have several series of purchase receipts; the receipt takes its number from the one it is issued in.
+ */
+export type PurchaseReceiptSeries = {
+    /**
+     * Public identifier (UUID v7) of the series. It is the value to send as `series_id` when creating or updating a draft.
+     */
+    id: string;
+    /**
+     * Code of the series (`JC`, `JC2`…).
+     */
+    code: string;
+    /**
+     * Name of the series.
+     */
+    name: string;
+};
+
+/**
+ * PurchaseReceiptSignature
+ *
+ * A signature captured on a purchase receipt. Only who signed, in which role and when is returned: the signature image is stored privately and is printed on the PDF of the receipt.
+ */
+export type PurchaseReceiptSignature = {
+    /**
+     * Who signed: the `seller` or the buying `company`.
+     */
+    role: 'seller' | 'company';
+    /**
+     * Name of the signer.
+     */
+    signer_name: string;
+    /**
+     * Instant at which the signature was captured.
+     */
+    signed_at: string;
+};
+
+/**
  * PurchaseScan
  */
 export type PurchaseScan = {
@@ -27711,6 +28818,10 @@ export type Quote = {
      */
     link_is_active: boolean;
     /**
+     * State of the public share link: `never_activated` (never shared, it does not open), `active` or `revoked` (switched off by the owner). `link_is_active` is `true` only when it is `active`.
+     */
+    link_state: 'never_activated' | 'active' | 'revoked';
+    /**
      * Sales order this quote was converted into, as `{id, number, status, status_label, created_at}`, or `null` when it was not converted into one. A quote converted into a sales order is in the `converted` status.
      */
     sales_order: {
@@ -28001,6 +29112,42 @@ export type RecordManualTimeEntryRequest = {
          */
         end: string;
     }> | null;
+};
+
+/**
+ * RecordSelfBilledInvoiceAcceptanceRequest
+ *
+ * Record the decision of the supplier on an issued self-billed invoice. IRREVERSIBLE, so an `Idempotency-Key` is required. `decision` is `accepted` or `rejected`, `method` is how the supplier decided and `accepted_at` the day of the decision (`YYYY-MM-DD`, not in the future and not before the issue date). A rejection needs `reason` and afterwards the invoice can only be annulled; the decision is recorded once. `in_person_signature` needs `signature`, the image as base64, either raw or as a `data:` URL, in PNG or JPEG and up to 512 KB once decoded; it is stored privately and never returned. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type RecordSelfBilledInvoiceAcceptanceRequest = {
+    /**
+     * Decision of the supplier: `accepted` or `rejected`.
+     */
+    decision: 'accepted' | 'rejected';
+    /**
+     * How the supplier decided: `in_person_signature`, `email` or `other`.
+     */
+    method: 'in_person_signature' | 'email' | 'other';
+    /**
+     * Day of the decision, as `YYYY-MM-DD`. It cannot be in the future or before the issue date of the invoice.
+     */
+    accepted_at: string;
+    /**
+     * Name of the person who signed for the supplier, up to 150 characters.
+     */
+    signer_name?: string | null;
+    /**
+     * Image of the signature as base64, either raw or as a `data:` URL, in PNG or JPEG and up to 512 KB once decoded. Required with `in_person_signature`; it is stored privately and never returned.
+     */
+    signature?: string | null;
+    /**
+     * Free note of the decision, up to 1,000 characters.
+     */
+    note?: string | null;
+    /**
+     * Reason for the rejection, up to 500 characters. Required when `decision` is `rejected`.
+     */
+    reason?: string | null;
 };
 
 /**
@@ -28616,6 +29763,35 @@ export type RefundReturnRequest = {
 };
 
 /**
+ * RegeneratedPublicLink
+ *
+ * Result of regenerating the public link of a document: the new secret that identifies it and the URL that carries it. The previous URL and the public `id` of the document stop opening it. The secret is returned in plaintext exactly once; repeating the request with the same `Idempotency-Key` returns this body with `secret` and `url` as `null`.
+ */
+export type RegeneratedPublicLink = {
+    object: 'public_link_regeneration';
+    /**
+     * New secret of the link: 64 lowercase hexadecimal characters, the last segment of `url`. Shown once; it cannot be read again, and the idempotent replay returns `null`. Treat it as a credential: whoever has it opens the document.
+     */
+    secret: string | null;
+    /**
+     * Absolute public URL ready to send to the recipient (`/d/{secret}`). It replaces the previous one, which stops opening the document immediately. `null` in the idempotent replay, because it carries the secret.
+     */
+    url: string | null;
+    /**
+     * Expiration of the link (ISO 8601). Regenerating does not change it.
+     */
+    expires_at: string;
+    /**
+     * State of the link after regenerating: always `active`, because only an active link can be regenerated.
+     */
+    state: 'active';
+    /**
+     * Moment the secret was replaced (ISO 8601).
+     */
+    regenerated_at: string;
+};
+
+/**
  * RegisterCompanyRepresentationV1Request
  *
  * Register the representation that authorizes Factuarea to remit your VeriFactu records to AEAT on your behalf. Send `multipart/form-data`: `kind`, `signer_name`, `signer_tax_id` and `granted_on` are required, plus the evidence — `document` (PDF, up to 5 MB) for the signed annex I, and `document` or `power_of_attorney_reference` for a power of attorney. The optional `valid_until` sets the last day of validity: without it the representation does not expire. An active representation that already exists is revoked and kept in the history.
@@ -28726,6 +29902,19 @@ export type RegisterInvoicePaymentRequest = {
 };
 
 /**
+ * RegisterInvoiceRefundRequest
+ *
+ * Register the refund of what was collected in excess on an invoice. Required: `amount` (> 0, positive: the ledger stores it negative), `refunded_on` (date, not later than today) and `payment_method` (a value from the closed catalog). Optional: `reference`, `notes`. The invoice must be issued and collected in excess, and `amount` cannot exceed that excess (422).
+ */
+export type RegisterInvoiceRefundRequest = {
+    amount: number;
+    refunded_on: string;
+    payment_method: 'bank_transfer' | 'direct_debit' | 'sepa_direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'bizum' | 'other';
+    reference?: string | null;
+    notes?: string | null;
+};
+
+/**
  * RegisterPurchaseInvoicePaymentRequest
  *
  * Register a partial (or full) payment against an expense. Required: `amount` (> 0), `paid_on` (date) and `payment_method` (a value from the closed catalog). Optional: `bank_account_id`, `reference`, `notes`. The domain invariants (amount within the pending balance, payment date not later than today — an earlier date than the issue date is an advance payment —, expense not cancelled) are enforced with a 422.
@@ -28735,6 +29924,19 @@ export type RegisterPurchaseInvoicePaymentRequest = {
     paid_on: string;
     payment_method: string;
     bank_account_id?: number | null;
+    reference?: string | null;
+    notes?: string | null;
+};
+
+/**
+ * RegisterPurchaseInvoiceRefundRequest
+ *
+ * Register a refund from the supplier against an expense. Required: `amount` (> 0, positive: the ledger stores it negative), `refunded_on` (date, not later than today) and `payment_method` (a value from the closed catalog). Optional: `reference`, `notes`. `amount` cannot exceed what is paid net and the expense must not be cancelled (422).
+ */
+export type RegisterPurchaseInvoiceRefundRequest = {
+    amount: number;
+    refunded_on: string;
+    payment_method: 'bank_transfer' | 'direct_debit' | 'sepa_direct_debit' | 'cash' | 'credit_card' | 'check' | 'paypal' | 'bizum' | 'other';
     reference?: string | null;
     notes?: string | null;
 };
@@ -31270,6 +32472,18 @@ export type RevokeNifTransferV1Request = {
 };
 
 /**
+ * RevokeSelfBillingAgreementRequest
+ *
+ * Revoke an active self-billing agreement. IRREVERSIBLE, so an `Idempotency-Key` is required. `reason` is required (1 to 500 characters). No new invoice can be issued under the agreement afterwards, the invoices already issued do not change and the supplier can be given a new agreement. A revoked agreement returns 422 `invalid_status_transition`.
+ */
+export type RevokeSelfBillingAgreementRequest = {
+    /**
+     * Reason for the revocation, from 1 to 500 characters.
+     */
+    reason: string;
+};
+
+/**
  * RevokeStorefrontKeyRequest
  *
  * Optionally record why the publishable storefront credential is being revoked. `reason` (string, at most 255 chars) is optional — revoking a credential that ships inside a browser is incident response, so no reason is required to act. A blank reason is stored as none. Revocation is permanent: the credential cannot be reactivated, rotated or edited afterwards.
@@ -32571,13 +33785,17 @@ export type SalesOrderPublicLink = {
      */
     object: 'public_link';
     /**
-     * Absolute URL of the public page of the order.
+     * Absolute URL of the public page of the order, or `null` while the link is not open (`state` is `never_activated` or `revoked`, or it has expired).
      */
-    url: string;
+    url: string | null;
     /**
      * Opaque identifier (UUID v7) of the sales order the link points to.
      */
     id: string;
+    /**
+     * State of the order public link: `never_activated` (never turned on: it is activated when the order is sent or shared), `active` (open right now) or `revoked` (turned off by the owner).
+     */
+    state: 'never_activated' | 'active' | 'revoked';
     /**
      * Whether the link opens now: neither revoked nor expired.
      */
@@ -33362,6 +34580,458 @@ export type SeatOfferPackageLoss = {
 };
 
 /**
+ * SelfBilledInvoice
+ *
+ * An invoice issued by your company in the name and on behalf of a supplier, under a prior self-billing agreement. The supplier is the legal issuer and your company the recipient. It moves through `draft`, `issued`, then `accepted` or `rejected` by the supplier, and `annulled`. Issuing it takes the next number of the series of the agreement, freezes the supplier and your company data and creates the matching expense; annulling it cancels that expense and keeps the invoice and its number, marked as annulled. The VAT treatment is `reverse_charge` (the buyer self-assesses the VAT, so it is not added to the total), `standard` or `exempt`.
+ */
+export type SelfBilledInvoice = {
+    /**
+     * Public identifier (UUID v7) of the self-billed invoice.
+     */
+    id: string;
+    /**
+     * Always `self_billed_invoice`.
+     */
+    object: 'self_billed_invoice';
+    /**
+     * Correlative number of the invoice in the series of its agreement. `null` while the invoice is a draft: a draft consumes no number.
+     */
+    number: string | null;
+    /**
+     * Lifecycle status. A draft is editable and can be deleted; an issued invoice is frozen and waits for the decision of the supplier; an annulled invoice keeps its number and is never deleted.
+     */
+    status: 'draft' | 'issued' | 'accepted' | 'rejected' | 'annulled';
+    /**
+     * Identifier assigned by your integration, unique per company. Use it with the `find-by-external-id` operation to look the invoice up.
+     */
+    external_id: string | null;
+    /**
+     * Issue date (`YYYY-MM-DD`). `null` while the invoice is a draft.
+     */
+    issued_on: string | null;
+    /**
+     * Date of the operation (`YYYY-MM-DD`). The agreement of the supplier must be in force that day to issue the invoice.
+     */
+    operation_on: string;
+    /**
+     * Self-billing agreement the invoice is issued under (UUID v7).
+     */
+    agreement_id: string;
+    supplier: SelfBilledInvoiceSupplier;
+    /**
+     * Your company as it was when the invoice was issued. `null` while the invoice is a draft.
+     */
+    company: SelfBilledInvoiceCompany | null;
+    /**
+     * VAT treatment of the whole invoice: `reverse_charge` (the buyer self-assesses the VAT), `standard` or `exempt`.
+     */
+    vat_treatment: 'reverse_charge' | 'standard' | 'exempt';
+    /**
+     * Cause of the exemption, `E1` to `E6`. It is required with `exempt` and `null` otherwise.
+     */
+    exemption_cause: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | null;
+    /**
+     * Personal income tax withholding in percent, applied to the base: an integer from 0 to 47.
+     */
+    retention_rate: number;
+    /**
+     * Sum of the line bases in euros, as a decimal string with two decimals.
+     */
+    subtotal: string;
+    /**
+     * Sum of the line VAT amounts in euros, as a decimal string with two decimals. With `reverse_charge` it is the VAT your company self-assesses and it is not added to the total.
+     */
+    total_vat: string;
+    /**
+     * Withholding applied to the base in euros, as a decimal string with two decimals.
+     */
+    total_retention: string;
+    /**
+     * Total of the invoice in euros, as a decimal string with two decimals: `subtotal` plus `total_vat` (only with `standard`) minus `total_retention`.
+     */
+    total: string;
+    /**
+     * Currency of the amounts. It is always `EUR`.
+     */
+    currency: 'EUR';
+    /**
+     * How the supplier is paid. A cash payment of 1,000.00 EUR or more is rejected. `null` when it is not recorded.
+     */
+    payment_method: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other' | null;
+    /**
+     * Plate of the vehicle the goods arrived in, uppercase. `null` when it is not recorded.
+     */
+    vehicle_plate: string | null;
+    /**
+     * Free notes of the invoice.
+     */
+    notes: string | null;
+    /**
+     * Lines of the invoice, in order. At least one is required to issue it.
+     */
+    lines: Array<SelfBilledInvoiceLine>;
+    /**
+     * The decision of the supplier. `null` until the supplier decides.
+     */
+    acceptance: SelfBilledInvoiceAcceptance | null;
+    /**
+     * Instant the copy was emailed to the supplier. `null` when it has not been sent.
+     */
+    sent_at: string | null;
+    /**
+     * Instant the invoice was annulled. `null` while it is not.
+     */
+    annulled_at: string | null;
+    /**
+     * Reason given when the invoice was annulled. `null` while it is not.
+     */
+    annul_reason: string | null;
+    /**
+     * Public identifier of the expense created when the invoice was issued. `null` while the invoice is a draft. The expense is managed by the invoice: it cannot be edited or deleted from the expense endpoints.
+     */
+    expense_id: string | null;
+    /**
+     * Creation instant.
+     */
+    created_at: string;
+    /**
+     * Last update instant.
+     */
+    updated_at: string;
+};
+
+/**
+ * SelfBilledInvoiceAcceptance
+ *
+ * The decision of the supplier on the invoice. It is recorded once; a rejection only allows annulling the invoice afterwards. The signature image is stored privately and is never returned: `has_signature` only says whether one is on file.
+ */
+export type SelfBilledInvoiceAcceptance = {
+    /**
+     * Whether the supplier accepted or rejected the invoice.
+     */
+    decision: 'accepted' | 'rejected';
+    /**
+     * How the supplier decided.
+     */
+    method: 'in_person_signature' | 'email' | 'other';
+    /**
+     * Date of the decision (`YYYY-MM-DD`).
+     */
+    accepted_on: string;
+    /**
+     * Name of the person who signed for the supplier. `null` when it was not given; webhook payloads carry it as `null`.
+     */
+    signer_name: string | null;
+    /**
+     * Free note of the decision.
+     */
+    note: string | null;
+    /**
+     * Reason for the rejection. `null` when the invoice was accepted.
+     */
+    reason: string | null;
+    /**
+     * Whether a signature image is on file. The image itself is never returned.
+     */
+    has_signature: boolean;
+};
+
+/**
+ * SelfBilledInvoiceCompany
+ *
+ * Your company, who is the recipient of the invoice, exactly as it was when the invoice was issued. Editing the company afterwards does not change it.
+ */
+export type SelfBilledInvoiceCompany = {
+    /**
+     * Name of the company.
+     */
+    name: string;
+    /**
+     * Tax identification number of the company.
+     */
+    tax_id: string | null;
+    /**
+     * Street address of the company.
+     */
+    address: string | null;
+    /**
+     * Postal code of the company.
+     */
+    postal_code: string | null;
+    /**
+     * City of the company.
+     */
+    city: string | null;
+    /**
+     * Province of the company.
+     */
+    province: string | null;
+    /**
+     * ISO 3166-1 alpha-2 country of the company.
+     */
+    country: string;
+};
+
+/**
+ * SelfBilledInvoiceLine
+ *
+ * A line of a self-billed invoice: what is bought, how much and at which price. The base of the line is the quantity times the unit price, rounded to cents; its VAT depends on the VAT treatment of the invoice.
+ */
+export type SelfBilledInvoiceLine = {
+    /**
+     * Public identifier (UUID v7) of the line.
+     */
+    id: string;
+    /**
+     * Position of the line, starting at 1.
+     */
+    position: number;
+    /**
+     * What is bought.
+     */
+    description: string;
+    /**
+     * European Waste Catalogue (LER) code, six digits without spaces. A trailing `*` marks a hazardous waste (`160601*`). `null` when the line has none.
+     */
+    waste_code: string | null;
+    /**
+     * Quantity bought, as a decimal string with four decimals (`"1250.5000"`). It is a quantity, never an amount of money.
+     */
+    quantity: string;
+    /**
+     * Unit of the quantity: kilograms, tonnes, units or litres.
+     */
+    unit: 'kg' | 't' | 'ud' | 'l';
+    /**
+     * Price per unit in euros, as a decimal string with four decimals (`"6.8000"`).
+     */
+    unit_price: string;
+    /**
+     * VAT rate of the line in percent: 21, 10, 5, 4 or 0 in `standard`; the self-assessment rate (21 by default) in `reverse_charge`; always 0 in `exempt`.
+     */
+    vat_rate: number;
+    /**
+     * Base of the line in euros, as a decimal string with two decimals: quantity times unit price, rounded to cents.
+     */
+    amount: string;
+    /**
+     * VAT of the line in euros, as a decimal string with two decimals. With `reverse_charge` it is the VAT your company self-assesses and it is not added to the total of the invoice.
+     */
+    vat_amount: string;
+    /**
+     * Product of your catalog the line refers to. `null` when the line is free text.
+     */
+    product_id: string | null;
+};
+
+/**
+ * SelfBilledInvoiceSupplier
+ *
+ * The supplier, who is the legal issuer of the invoice. While the invoice is a draft it is read live from the contact; once issued it is the supplier exactly as it was then, and editing the contact afterwards does not change it. Webhook payloads carry the tax ID masked and the address as `null`.
+ */
+export type SelfBilledInvoiceSupplier = {
+    /**
+     * Public identifier (UUID v7) of the supplier contact.
+     */
+    id: string;
+    /**
+     * Name of the supplier.
+     */
+    name: string;
+    /**
+     * Tax identification number of the supplier. Webhook payloads carry it masked, keeping only its last four characters.
+     */
+    tax_id: string | null;
+    /**
+     * Street address of the supplier. Webhook payloads carry it as `null`.
+     */
+    address: string | null;
+    /**
+     * Postal code of the supplier.
+     */
+    postal_code: string | null;
+    /**
+     * City of the supplier.
+     */
+    city: string | null;
+    /**
+     * Province of the supplier.
+     */
+    province: string | null;
+    /**
+     * ISO 3166-1 alpha-2 country of the supplier.
+     */
+    country: string;
+};
+
+/**
+ * SelfBilledInvoiceVeriFactuRecord
+ *
+ * The VeriFactu record of a self-billed invoice, which lives in the chain of the supplier, and whether VeriFactu is active for your company.
+ */
+export type SelfBilledInvoiceVeriFactuRecord = {
+    /**
+     * The record of the invoice (`chain_scope` `issuer`, `self_billed_invoice_id` the invoice `id`), or `null` when the invoice has no record: a draft, or VeriFactu not active for your company. A missing record is a valid answer; an invoice that does not exist or belongs to another company is a 404.
+     */
+    data: VeriFactuRecord | null;
+    /**
+     * Whether VeriFactu is effectively active for your company (the instance switch and the setting of your company).
+     */
+    verifactu_enabled: boolean;
+};
+
+/**
+ * SelfBillingAgreement
+ *
+ * The prior written agreement, required by article 5 of the invoicing regulation, that lets your company issue invoices in the name and on behalf of a supplier. There is one active agreement per supplier and each agreement has its own series of invoice numbers. It starts `active`; revoking it is irreversible: no new invoice can be issued under it and the invoices already issued do not change. The signed copy is uploaded and downloaded with its own operations: only its name and type are returned.
+ */
+export type SelfBillingAgreement = {
+    /**
+     * Public identifier (UUID v7) of the agreement.
+     */
+    id: string;
+    /**
+     * Always `self_billing_agreement`.
+     */
+    object: 'self_billing_agreement';
+    /**
+     * Lifecycle status. An `active` agreement can be edited and is in force between `valid_from` and `valid_until`; a `revoked` one is final.
+     */
+    status: 'active' | 'revoked';
+    /**
+     * The supplier the agreement is signed with.
+     */
+    supplier: {
+        /**
+         * Public identifier (UUID v7) of the supplier contact.
+         */
+        id: string;
+        /**
+         * Name of the supplier.
+         */
+        name: string;
+        /**
+         * Tax identification number of the supplier.
+         */
+        tax_id: string | null;
+    };
+    /**
+     * The dedicated series of the supplier, created with the agreement. Every invoice issued under the agreement takes its next correlative number from it.
+     */
+    series: {
+        /**
+         * Public identifier (UUID v7) of the series.
+         */
+        id: string;
+        /**
+         * Code of the series (`FD1`, `FD2`…).
+         */
+        code: string;
+        /**
+         * Name of the series.
+         */
+        name: string;
+    };
+    /**
+     * Date the agreement was signed (`YYYY-MM-DD`).
+     */
+    signed_on: string;
+    /**
+     * First day the agreement is in force (`YYYY-MM-DD`). It cannot precede `signed_on`: the agreement must be prior to the operations.
+     */
+    valid_from: string;
+    /**
+     * Last day the agreement is in force (`YYYY-MM-DD`). `null` when it has no end.
+     */
+    valid_until: string | null;
+    /**
+     * The operations the agreement covers.
+     */
+    operations_scope: string;
+    /**
+     * How the supplier accepts each invoice: by an in-person signature, by email or by another procedure described in `acceptance_procedure_detail`.
+     */
+    acceptance_procedure: 'in_person_signature' | 'email' | 'other';
+    /**
+     * Description of the procedure. It is required when `acceptance_procedure` is `other` and `null` otherwise.
+     */
+    acceptance_procedure_detail: string | null;
+    /**
+     * Regime key of the supplier for the VERI*FACTU record: `01` general, `18` equivalence surcharge or `20` simplified.
+     */
+    supplier_regime_key: '01' | '18' | '20';
+    /**
+     * Whether the supplier has registered with the tax agency a VERI*FACTU power in favour of your company.
+     */
+    verifactu_power_registered: boolean;
+    /**
+     * Date the power was registered (`YYYY-MM-DD`). `null` when there is no power.
+     */
+    verifactu_power_registered_on: string | null;
+    /**
+     * The signed copy of the agreement: its name and type, never the file (download it with its own operation). `null` when none has been uploaded.
+     */
+    signed_copy: {
+        /**
+         * Original name of the uploaded file.
+         */
+        filename: string;
+        /**
+         * Type of the uploaded file.
+         */
+        mime_type: 'application/pdf' | 'image/jpeg' | 'image/png';
+    } | null;
+    /**
+     * Instant the agreement was revoked. `null` while it is active.
+     */
+    revoked_at: string | null;
+    /**
+     * Reason given when the agreement was revoked. `null` while it is active.
+     */
+    revoke_reason: string | null;
+    /**
+     * Creation instant.
+     */
+    created_at: string;
+    /**
+     * Last update instant.
+     */
+    updated_at: string;
+};
+
+/**
+ * SelfBillingSettings
+ *
+ * The self-billing settings of your company: the data the module prints on its documents and the choices that shape their tax treatment. There is exactly one set per company and it has no identifier. A company that has not saved anything yet receives the defaults (`activity_registration_number`, `nima`, `itp_rate_percent` and `receipt_legal_text` are `null`, and `include_private_purchases_in_347` is `true`) and the first update creates it.
+ */
+export type SelfBillingSettings = {
+    /**
+     * Always `self_billing_settings`.
+     */
+    object: 'self_billing_settings';
+    /**
+     * Authorization or registration number of the activity (waste manager or other), printed on the purchase receipt. `null` when it is not set.
+     */
+    activity_registration_number: string | null;
+    /**
+     * Environmental identification number (NIMA) of the company, letters and digits only. `null` when it is not set.
+     */
+    nima: string | null;
+    /**
+     * Own ITP rate in percent as a decimal string with two decimals (`"6.00"`), greater than 0 and up to 20. It is used to estimate the transfer tax of every purchase receipt. `null` when it is not set: the rate of the autonomous community of the company address applies, and a community without a verified rate has none.
+     */
+    itp_rate_percent: string | null;
+    /**
+     * Whether the expenses generated by purchase receipts (purchases from private individuals) are included in the annual Model 347. It only affects receipts issued after the change. A seller identified with a passport or a EU identity document is always left out, because Model 347 needs a Spanish tax ID.
+     */
+    include_private_purchases_in_347: boolean;
+    /**
+     * Legal text printed at the foot of the purchase receipt. `null` when it is not set.
+     */
+    receipt_legal_text: string | null;
+};
+
+/**
  * SendAccountWebhookTestV1Request
  *
  * Queue a signed test delivery to the account webhook endpoint of the path. `type` is optional: when omitted the first subscribed event type is used; when set it must be an event type an account endpoint can subscribe to (a company event of the public catalog or an `account.*` event) AND one the endpoint subscribes to, otherwise 422.
@@ -33370,16 +35040,16 @@ export type SendAccountWebhookTestV1Request = {
     /**
      * Event type to simulate. It must be one the endpoint subscribes to; when omitted the first subscribed type is used.
      */
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | null;
 };
 
 /**
  * SendDeliveryNoteRequest
  *
- * Email a delivery note. Required: `email`. Optional: `subject`, `message` (up to 2,000 characters) and `template_id`, the integer identifier of an email template of the global catalog (a shared system catalog, so it is not a UUID v7).
+ * Email a delivery note. Optional: `email` (defaults to the client's email on file; if the client has no email and `email` is absent, it returns 422 `missing_required_param`), `subject`, `message` (up to 2,000 characters) and `template_id`, the integer identifier of an email template of the global catalog (a shared system catalog, so it is not a UUID v7).
  */
 export type SendDeliveryNoteRequest = {
-    email: string;
+    email?: string | null;
     subject?: string | null;
     message?: string | null;
     /**
@@ -33617,6 +35287,26 @@ export type SendSalesOrderV1Request = {
 };
 
 /**
+ * SendSelfBilledInvoiceRequest
+ *
+ * Email the supplier a copy of an issued or accepted self-billed invoice, with its PDF attached. IRREVERSIBLE, so an `Idempotency-Key` is required. Every key is optional: `to` is the address (the email of the supplier contact when omitted; with none at all the request is rejected with 422 `missing_required_param` on `to`), and `subject` and `message` replace the default text. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type SendSelfBilledInvoiceRequest = {
+    /**
+     * Email address the copy is sent to, up to 255 characters. When omitted, the email of the supplier contact.
+     */
+    to?: string | null;
+    /**
+     * Subject of the email, up to 200 characters. When omitted, a default subject.
+     */
+    subject?: string | null;
+    /**
+     * Message of the email, up to 5,000 characters. When omitted, a default text.
+     */
+    message?: string | null;
+};
+
+/**
  * SendStockTransferV1Request
  *
  * Send the note of a stock transfer by email, with the printable document attached. `to` is the list of recipient addresses, `cc` and `bcc` are optional lists, `subject` (up to 200 characters) and `body` (up to 5000) override the defaults of the template. Every list validates its entries as email addresses, and none of them is checked against your contacts: sending the document to an address that is not on file is a legitimate case. NO language field is accepted — the language of the message is sealed from the issuing company, so the same document always leaves in the same language whatever the caller asks. The answer is 202 with an acknowledgement that the email was accepted and QUEUED, never that it was delivered. `to` is REQUIRED here and optional on the other two document families, and that asymmetry is the one thing to read before wiring your integration: a warehouse is not a contact and carries no email address, so there is no default recipient to fall back on. Omitting it is rejected at the border with 422 and `param: to`.
@@ -33635,7 +35325,7 @@ export type SendStockTransferV1Request = {
  * Trigger a test delivery to the webhook endpoint. `type` is optional: when omitted the endpoint first subscribed event is used; when set it must belong to the closed event catalog and be one of the endpoint subscribed events (otherwise 422).
  */
 export type SendTestEventRequest = {
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'mandate.activated' | 'mandate.cancelled' | 'mandate.expired' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | null;
 };
 
 /**
@@ -33665,7 +35355,7 @@ export type Series = {
     code: string;
     name: string;
     /**
-     * Document type the series numbers. The public API accepts CREATING a series for `invoice`, `quote`, `delivery_note`, `proforma`, `sales_order` and `purchase_order`, whose default codes are `F`, `P`, `ALB`, `PRF`, `PED` and `PC`. Transport control documents (`transport_document`, default code `DC`) are not created through this API: their series is created on the first issuance of a document. A company may also hold series of types this API does not create, so read this field as an open value and not as a closed set.
+     * Document type the series numbers. The public API accepts CREATING a series for `invoice`, `quote`, `delivery_note`, `proforma`, `sales_order`, `purchase_order` and `purchase_receipt` (purchase receipts from private individuals), whose default codes are `F`, `P`, `ALB`, `PRF`, `PED`, `PC` and `JC`. Transport control documents (`transport_document`, default code `DC`) are not created through this API: their series is created on the first issuance of a document. A company may also hold series of types this API does not create, so read this field as an open value and not as a closed set.
      */
     document_type: string;
     /**
@@ -33827,9 +35517,9 @@ export type SeriesPdfTemplate = {
     pdf_template_id: string | null;
     version: number;
     /**
-     * PDF family of the series type. Series types without a series template (contract, transport_document, purchase_order and return) are reported by their type name and are never selectable.
+     * PDF family of the series type. Series types without a series template (contract, transport_document, purchase_order, return, purchase_receipt and self_billed_invoice) are reported by their type name and are never selectable.
      */
-    document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'transport_document' | 'contract' | 'purchase_order' | 'return';
+    document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'transport_document' | 'contract' | 'purchase_order' | 'return' | 'purchase_receipt' | 'self_billed_invoice';
     purpose: 'complete' | 'simplified' | 'corrective' | 'simplified_corrective';
     is_series_archived: boolean;
     template_state: 'active' | 'archived' | null;
@@ -34082,6 +35772,26 @@ export type SignDeliveryNoteRequest = {
      * UUID of the exact PDF artifact the recipient reviewed before signing. Required together with the rest of the exact presentation context. It only takes effect when revisioned presentation is enabled for the company; otherwise it is ignored.
      */
     expected_artifact_id?: string;
+};
+
+/**
+ * SignPurchaseReceiptV1Request
+ *
+ * Capture the signature of the seller or of the company on a draft or issued purchase receipt. `role` is `seller` or `company`, `signer_name` the name of the signer (1 to 150 characters) and `signature` the image as base64, either raw or as a `data:` URL, in PNG or JPEG and up to 512 KB once decoded. A new signature of the same role replaces the previous one. An SVG, an unreadable or oversized image is rejected with 422 `invalid_param_value` and `param` `signature`; a voided receipt cannot be signed. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type SignPurchaseReceiptV1Request = {
+    /**
+     * Who signs: `seller` or `company`.
+     */
+    role: 'seller' | 'company';
+    /**
+     * Full name of the person who signs, 1 to 150 characters.
+     */
+    signer_name: string;
+    /**
+     * PNG or JPEG image of the signature, base64-encoded, either raw or as a `data:` URL. At most 512 KB once decoded; SVG is rejected.
+     */
+    signature: string;
 };
 
 /**
@@ -37173,9 +38883,9 @@ export type TaskEntityLink = {
      */
     entity_type: 'invoice' | 'quote' | 'proforma' | 'delivery_note' | 'purchase_invoice' | 'recurring_invoice' | 'contact' | 'product' | 'employee' | 'sales_order' | 'purchase_order' | 'return_order' | 'goods_receipt' | 'stock_transfer';
     /**
-     * UUID of the linked entity.
+     * UUID of the linked entity. `null` when the credential does not cover the read scope of the linked document (the link is still returned, with its `entity_type`).
      */
-    entity_id: string;
+    entity_id: string | null;
     /**
      * `false` when the entity was deleted or its module is no longer accessible, or when the key lacks the read scope of the entity resource (for example `invoices:read`); the link is still returned, with `summary: null`.
      */
@@ -38620,9 +40330,9 @@ export type TenantPdfTemplate = {
     state: 'active' | 'archived';
     version: number;
     /**
-     * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA) or `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet). It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
+     * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA), `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet) or `self-billing` (the three self-billing documents: purchase receipt, self-billed invoice and self-billing agreement; brand, font and colors plus its own footer and own text). Creating one needs the `self_billing` module. It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
      */
-    document_kind: 'commercial' | 'transport-document' | 'logistic-sheet';
+    document_kind: 'commercial' | 'transport-document' | 'logistic-sheet' | 'self-billing';
     availability: {
         selectable: boolean;
         reason: string | null;
@@ -38630,7 +40340,7 @@ export type TenantPdfTemplate = {
     created_at: string;
     updated_at: string;
     /**
-     * Commercial document types the template serves. A `transport-document` or `logistic-sheet` template serves none of them: the list is empty and its only compatibility is the A4 format.
+     * Commercial document types the template serves. A `transport-document`, `logistic-sheet` or `self-billing` template serves none of them: the list is empty and its only compatibility is the A4 format.
      */
     supported_types: Array<'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order'>;
     supported_purposes: {
@@ -39488,7 +41198,7 @@ export type UpdateAccountWebhookV1Request = {
     /**
      * Complete new list of event types (at least one): the company events of the public catalog and the `account.*` events (`AccountEventType`). It replaces the current list and cannot be `null`.
      */
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
     /**
      * New relationship filter: `own`, `managed` or `all`. Cannot be `null`.
      */
@@ -39908,11 +41618,6 @@ export type UpdateCustomerProfileV1Request = {
 
 /**
  * UpdateDeliveryNotePublicLinkRequest
- *
- * Public REST API v1 — PATCH /v1/companies/{company}/delivery-notes/{delivery_note}/public-link.
- *
- * Required body: `action` ∈ {revoke, activate, extend, reset}. `extend_days`
- * is required when `action=extend`.
  */
 export type UpdateDeliveryNotePublicLinkRequest = {
     action: 'revoke' | 'activate' | 'extend' | 'reset' | 'publish';
@@ -40237,7 +41942,7 @@ export type UpdateInvoicePublicLinkRequest = {
 /**
  * UpdateInvoiceRequest
  *
- * Update a draft invoice. Omitted commercial fields preserve their values; null clears, reference objects merge by key and lists replace while preserving order and duplicates. Retain lines.N.id (UUID v7) to keep a line when reordering; omit it for a new line. Repeated, retired or foreign identities reject the whole update. A non-null reference date requires its paired reference after merging. Header references have only three supported keys (20 characters); line references have five pairs, delivery-note numbers have 30 characters, literals 250 and sequence_number accepts only JSON integers 0-2147483647. Administrative centres null inherits the frozen snapshot; [] selects none. Source line ids, source trees and administrative snapshot/version fields are read-only. payment_terms omitted preserves; null removes only in draft, [] explicitly selects none, list replaces the whole schedule. A nonempty replacement sent without `due_on` moves `due_on` to its last instalment, the date on which the invoice falls due. Every supplied calendar requires raw JSON-integer expected_payment_terms_version >= 0, including no-op/null/[]. If total_to_pay changes with a nonempty current calendar, provide a balanced replacement in the same request. Missing version=428, stale=409 with current_version after authorization; no partial line/fiscal-tree/calendar save. Optional row id is non-null UUID v7; omission always makes a new identity and excluded old identities retire. Versions/source/currency/timestamps/legacy_context are server-owned. Explicit row accounts never use a live fallback; reads do not adapt legacy.
+ * Update a draft invoice. Omitted commercial fields preserve their values; null clears, reference objects merge by key and lists replace while preserving order and duplicates. Retain lines.N.id (UUID v7) to keep a line when reordering; omit it for a new line. When you replace the lines, resend `line_type` and `advance_invoice_id` on every `ANTICIPO` line (a deduction of an advance payment) and on every `SUPLIDO` line: a line sent as `NORMAL` stops being a deduction. Repeated, retired or foreign identities reject the whole update. A non-null reference date requires its paired reference after merging. Header references have only three supported keys (20 characters); line references have five pairs, delivery-note numbers have 30 characters, literals 250 and sequence_number accepts only JSON integers 0-2147483647. Administrative centres null inherits the frozen snapshot; [] selects none. Source trees and administrative snapshot/version fields are read-only; `lines[].source_line_id` is accepted only on a corrective draft. payment_terms omitted preserves; null removes only in draft, [] explicitly selects none, list replaces the whole schedule. A nonempty replacement sent without `due_on` moves `due_on` to its last instalment, the date on which the invoice falls due. Every supplied calendar requires raw JSON-integer expected_payment_terms_version >= 0, including no-op/null/[]. If total_to_pay changes with a nonempty current calendar, provide a balanced replacement in the same request. Missing version=428, stale=409 with current_version after authorization; no partial line/fiscal-tree/calendar save. Optional row id is non-null UUID v7; omission always makes a new identity and excluded old identities retire. Versions/source/currency/timestamps/legacy_context are server-owned. Explicit row accounts never use a live fallback; reads do not adapt legacy. Optional `operation_regime`: changing it outside draft returns 422 `invoice_not_editable_in_current_state`; `null` recomputes it from the final lines. A corrective draft accepts `correction_reason`, `correction_type`, `correction_nature`, `correction_code`, `justification`, `client_id`, `series_id`, `due_on`, `lines` (negative quantities allowed, with `source_line_id`), `payment_terms`, `notes`, `tags`, `custom_fields`, `external_id`, `metadata` and `pdf_template_id`; the rest is inherited from the original invoice and any other field returns 422. On an invoice that is not a corrective draft the `correction_*` fields and `justification` are validated but have no effect.
  */
 export type UpdateInvoiceRequest = {
     business_references?: InvoiceHeaderReferences | null;
@@ -40268,11 +41973,18 @@ export type UpdateInvoiceRequest = {
         source_line_id?: string;
         description?: string | null;
         additional_description?: string | null;
-        quantity: number;
+        /**
+         * Quantity of the line. A corrective draft accepts negative quantities, which subtract; on any other invoice the minimum is 0.01.
+         */
+        quantity?: number | null;
         /**
          * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
          */
         unit_price?: number | string | null;
+        /**
+         * UUID v7 of the advance invoice an `ANTICIPO` line deducts. Required on an `ANTICIPO` line and not allowed on any other kind. Resend it with `line_type` on every `ANTICIPO` line you keep when you replace the lines of a draft; sent without `unit_price` it expands again into the pending base of the advance.
+         */
+        advance_invoice_id?: string | null;
         /**
          * Public identifier (UUID v7) of the VAT-class tax of the catalog chosen for the line. Optional. Without `tax_rate`, the rate (and the indirect-tax regime, the AEAT qualification and, for an exempt or not-subject tax, the exemption cause) comes from that tax. A tax that is not a VAT-class tax, or a `tax_rate` that differs from the rate of the chosen tax, is rejected with 422 `parameter_invalid_value` (subcode `tax_rate_mismatch`), with `error.param` = `lines.N.tax_rate` and `error.line_index` = N (the zero-based index of the line). Send only the id, or a `tax_rate` equal to the tax's own rate.
          */
@@ -40309,9 +42021,9 @@ export type UpdateInvoiceRequest = {
         exemption_reason?: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'N1' | 'N2' | null;
         indirect_tax_regime?: 'iva' | 'igic' | 'ipsi' | null;
         /**
-         * Kind of line: `NORMAL` (default) for an ordinary line of your own operation, or `SUPLIDO` for a DISBURSEMENT — an amount you paid in the name and on behalf of the client and now re-invoice at cost, which stays out of the taxable base (art. 78.Tres.3 LIVA). Replacing the lines of a draft re-applies the same rules, so keep the field when you resend a line you read from the invoice: sending it as `NORMAL` (or omitting it) turns the disbursement into an ordinary taxable line and changes the invoice amount.
+         * Kind of line: `NORMAL` (default) for an ordinary line of your own operation, or `SUPLIDO` for a DISBURSEMENT — an amount you paid in the name and on behalf of the client and now re-invoice at cost, which stays out of the taxable base (art. 78.Tres.3 LIVA). Replacing the lines of a draft re-applies the same rules, so keep the field when you resend a line you read from the invoice: sending it as `NORMAL` (or omitting it) turns the disbursement into an ordinary taxable line and changes the invoice amount. The same goes for an `ANTICIPO` line: resend its `line_type` and its `advance_invoice_id`, otherwise the deduction is lost or the update is rejected. An `ANTICIPO` line deducts an advance payment already invoiced to the same client (an advance invoice, `is_advance`) from this invoice: send `advance_invoice_id` (the UUID v7 of the advance invoice) and the server fills in the rest. With ONLY `advance_invoice_id` (no `unit_price`) it expands into one line per tax bucket of the advance with base still pending, `quantity` -1, the pending base as a positive `unit_price` and the VAT rate, surcharge, withholding, regime key and exemption cause of that bucket; you never compute the deduction. With `unit_price` it deducts exactly that base from the bucket whose fiscal attributes the line carries. The line is a negative amount in `subtotal`, `taxes_total` and `total`, and the invoice keeps its VeriFactu net breakdown by tax bucket. It takes no product, pack or discount, needs at least one `NORMAL` line, and is rejected in a corrective invoice by substitution or in a partial adjustment.
          */
-        line_type?: 'NORMAL' | 'SUPLIDO' | null;
+        line_type?: 'NORMAL' | 'SUPLIDO' | 'ANTICIPO' | null;
         /**
          * Reference of the supporting document that originated the disbursement — the receipt or fee number issued by the public body (up to 100 characters). REQUIRED when `line_type` is `SUPLIDO`; leave it out on a normal line.
          */
@@ -40364,6 +42076,10 @@ export type UpdateInvoiceRequest = {
          * Existing active UUID v7 of a line of THIS invoice. Omit for a new line. Reordering preserves commercial data by identity, not index; repeated or foreign identities are rejected.
          */
         id?: string;
+        /**
+         * Only on a corrective draft: UUID v7 of a line of the corrected invoice, as in `POST /v1/companies/{company}/invoices/{invoice}/corrective`. Copies omitted commercial values from that source, never from its position; each source may occur once. Any other invoice rejects it.
+         */
+        source_line_id?: string;
     }>;
     payment_terms?: InvoicePaymentTermsInput;
     /**
@@ -40395,14 +42111,27 @@ export type UpdateInvoiceRequest = {
      * Date the operation took place (YYYY-MM-DD) when it differs from the issue date. It can only be changed while the invoice is a draft, and it cannot be later than `issued_on` (422 `operation_date_after_issue_date`) unless the first line that declares a `regime_key` uses 14 or 15. When the draft is issued with this field empty and an `issued_on` earlier than the day of issue, that earlier date is kept here.
      */
     operation_on?: string | null;
+    /**
+     * VAT operation regime: `general`, `intracomunitaria`, `importacion_exportacion` or `isp`. Changing it outside draft returns 422 `invoice_not_editable_in_current_state`; `null` recomputes it from the final lines; omitted keeps it, except that replacing the lines of a draft whose regime is `general` or no longer fits recomputes it. A regime that requires zero VAT is rejected with 422 `exemption_cause_contradicts_taxed_lines` when a line is taxed. A reverse-charge invoice (`isp`) that still carries VAT on a line (a draft saved by the web application) cannot be issued or scheduled: the same 422 answers until its lines are at 0 % or its regime is `general`. `intracomunitaria` is rejected with 422 `intracommunity_regime_outside_vat_territory` from the Canary Islands, Ceuta, Melilla or with IGIC/IPSI.
+     */
+    operation_regime?: 'general' | 'intracomunitaria' | 'importacion_exportacion' | 'isp' | null;
     notes?: string | null;
     external_id?: string | null;
     metadata?: Metadata;
+    correction_reason?: 'error_fundado' | 'concurso' | 'incobrable' | 'error_importe' | 'error_cliente' | 'devolucion' | 'descuento' | 'otras';
+    correction_type?: 'full' | 'partial';
+    correction_nature?: 'I' | 'S' | null;
+    correction_code?: 'R1' | 'R2' | 'R3' | 'R4' | 'R5' | null;
+    justification?: string | null;
     tags?: Array<string> | null;
     custom_fields?: Array<{
         field: string;
         value: string;
     }> | null;
+    /**
+     * Marks the invoice as an advance invoice (complete `F1` with all lines `NORMAL`, not an intra-EU goods delivery). On a draft it can be switched on or off; once issued it cannot change (422 `advance_flag_immutable`). Omitted keeps the current value.
+     */
+    is_advance?: boolean | null;
 };
 
 /**
@@ -40634,6 +42363,10 @@ export type UpdateProductRequest = {
      * Third-party integration key from your ERP/CRM. Partial update: an absent value is preserved. Free-form, up to 100 characters; unique per company.
      */
     external_id?: string | null;
+    /**
+     * Barcode of the product itself (EAN, UPC or any other symbology), up to 64 characters. Partial update: an absent value is preserved and `null` or an empty value removes it. A numeric code of 8, 12, 13 or 14 digits is a GS1 GTIN whose last digit is its check digit. Unique in the catalog of your company together with the barcodes of every variant and presentation: a barcode already in use is rejected with 422 `parameter_invalid_value` and `param` `barcode`.
+     */
+    barcode?: string | null;
     catalog_availability_mode?: 'open' | 'closed';
     option_groups?: Array<{
         /**
@@ -40740,7 +42473,7 @@ export type UpdateProductVariantRequest = {
      */
     manage_stock: boolean;
     /**
-     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise); to move the balance use `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`.
+     * Own balance of the variant, in the product base unit (up to 4 decimals). Send the current balance to leave it untouched — it may be negative when delivered documents ran ahead of the incoming stock. Any other value is a manual set and must be `>= 0` (422 otherwise): it never overwrites the balance silently, it enters the stock ledger as a manual adjustment in the default warehouse, exactly like `PATCH /v1/companies/{company}/products/{product}/stock` with `variant_id`, and shows up in the stock movements. When the variant starts managing its own stock it starts at zero and this quantity enters as a goods-in movement. A company that uses warehouses and has none to book it to answers 422 `warehouse_not_resolvable`.
      */
     stock: number;
     low_stock_threshold?: number | null;
@@ -40777,12 +42510,6 @@ export type UpdateProductVariantRequest = {
 
 /**
  * UpdateProformaPublicLinkRequest
- *
- * Public REST API v1 — PATCH /v1/companies/{company}/proformas/{proforma}/public-link.
- *
- * `SchemaName` disambiguates the OpenAPI schema: Quote and Proforma declare
- * structurally identical request bodies, so without a unique name they would
- * collide in `components.schemas`.
  */
 export type UpdateProformaPublicLinkRequest = {
     action: 'revoke' | 'activate' | 'extend' | 'reset' | 'publish';
@@ -41312,6 +43039,121 @@ export type UpdatePurchaseOrderRequest = {
          * Public ID of an ACTIVE warehouse of your company. On the order it is the warehouse the goods are expected at, and `null` removes it; on a line it overrides that choice for that line alone, and `null` makes the line inherit the warehouse of the order again.
          */
         warehouse_id?: string | null;
+    }>;
+};
+
+/**
+ * UpdatePurchaseReceiptV1Request
+ *
+ * Partially update a draft purchase receipt: only the keys you send change, and an omitted key means "leave it as it is". When `seller` is sent it replaces the whole seller snapshot, so `seller.name` is required; when `lines` is sent it replaces every line. An issued or voided receipt cannot be edited and returns 422 `invalid_status_transition`; its signatures are the only thing that can still change, through the sign operation. On a draft that already carries signatures, an edit that changes what was signed (the seller, any line, the total, `payment_method` or `vehicle_plate`) deletes all of them and their images, and the response shows `signatures: []`; `notes`, `external_id`, `seller_declares_private`, `identity_verified` and identical values keep them. Keys that are not documented are rejected with 400 `parameter_unknown`.
+ */
+export type UpdatePurchaseReceiptV1Request = {
+    /**
+     * The private individual the goods are bought from. On update it replaces the whole seller snapshot, so `seller.name` is required whenever it is sent.
+     */
+    seller?: {
+        /**
+         * Full name of the seller, 1 to 150 characters.
+         */
+        name?: string;
+        /**
+         * Identity document of the seller. It can be completed after creating the draft, but an issued receipt needs it.
+         */
+        id_document?: {
+            /**
+             * Document type: `dni`, `nie`, `passport` or `eu_id`. Required when the number is sent. The control letter of `dni` and `nie` is always checked.
+             */
+            type?: 'dni' | 'nie' | 'passport' | 'eu_id' | null;
+            /**
+             * Document number; spaces and hyphens are ignored and it is stored uppercase. Required when the type is sent.
+             */
+            number?: string | null;
+            /**
+             * ISO 3166-1 alpha-2 country that issued the document. Required for `passport` and `eu_id`; `dni` and `nie` are always `ES`.
+             */
+            country?: string | null;
+        } | null;
+        /**
+         * Street address of the seller, up to 255 characters.
+         */
+        address?: string | null;
+        /**
+         * Postal code of the seller, up to 10 characters.
+         */
+        postal_code?: string | null;
+        /**
+         * City of the seller, up to 100 characters.
+         */
+        city?: string | null;
+        /**
+         * Province of the seller, up to 100 characters.
+         */
+        province?: string | null;
+        /**
+         * ISO 3166-1 alpha-2 country of the seller's address.
+         */
+        country?: string | null;
+    };
+    /**
+     * Contact of the company to link to the seller. Optional: when it is missing, issuing the receipt finds or creates one from the identity document. A company-type contact is rejected.
+     */
+    seller_contact_id?: string | null;
+    /**
+     * Declaration that the seller acts as a private individual and not as a trader. Required to issue the receipt.
+     */
+    seller_declares_private?: boolean;
+    /**
+     * Whether the person attending the seller checked the identity document. Required to issue the receipt; the user and the time are recorded.
+     */
+    identity_verified?: boolean;
+    /**
+     * How the seller is paid: `cash`, `bank_transfer`, `card`, `check` or `other`. Cash of 1,000 euros or more is rejected (Law 7/2012, article 7).
+     */
+    payment_method?: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other';
+    /**
+     * Plate of the vehicle the goods arrived in, up to 15 characters (letters, digits and hyphen).
+     */
+    vehicle_plate?: string | null;
+    /**
+     * Free notes, up to 2000 characters.
+     */
+    notes?: string | null;
+    /**
+     * Identifier of the receipt in the integrator's system, 1 to 100 characters, unique per company.
+     */
+    external_id?: string | null;
+    /**
+     * Series the receipt is numbered in when it is issued: the id (UUID v7) of an active series of purchase receipts of the company. When it is omitted or `null`, the default series of the company at the time of issuing is used. A series of another company, of another type or archived is rejected.
+     */
+    series_id?: string | null;
+    /**
+     * Lines of the receipt, up to 500. On update it replaces all the lines. An empty list leaves the receipt without lines.
+     */
+    lines?: Array<{
+        /**
+         * What is bought, up to 500 characters.
+         */
+        description: string;
+        /**
+         * Quantity greater than zero, up to four decimals.
+         */
+        quantity: number;
+        /**
+         * Unit of the quantity: `kg`, `t`, `ud` or `l`.
+         */
+        unit: 'kg' | 't' | 'ud' | 'l';
+        /**
+         * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
+         */
+        unit_price: number | string;
+        /**
+         * European Waste Catalogue (LER) code: six digits, optionally with spaces, and a trailing `*` for hazardous waste.
+         */
+        waste_code?: string | null;
+        /**
+         * Product of the catalog the line refers to.
+         */
+        product_id?: string | null;
     }>;
 };
 
@@ -41955,6 +43797,155 @@ export type UpdateSalesOrderShippingAddressRequest = {
      * Country of the shipping address as an ISO 3166-1 alpha-2 code. Required as soon as any other field is sent; a body with every field empty clears the shipping address.
      */
     shipping_country?: string | null;
+};
+
+/**
+ * UpdateSelfBilledInvoiceRequest
+ *
+ * Partially update a draft self-billed invoice: only the keys you send change, and an omitted key means "leave it as it is". When `lines` is sent it replaces every line. The agreement in force of the supplier is resolved again on every edit. An issued, accepted, rejected or annulled invoice cannot be edited and returns 422 `invalid_status_transition`. Keys that are not documented are rejected with 400 `parameter_unknown`.
+ */
+export type UpdateSelfBilledInvoiceRequest = {
+    /**
+     * Public identifier (UUID v7) of the supplier contact of your company. The supplier needs an agreement in force on `operation_on` for the invoice to be issued; a contact of another company is rejected like one that does not exist.
+     */
+    supplier_id?: string;
+    /**
+     * Date of the operation, as `YYYY-MM-DD`. The agreement of the supplier must be in force that day to issue the invoice.
+     */
+    operation_on?: string;
+    /**
+     * VAT treatment of the whole invoice: `reverse_charge` (the buyer self-assesses the VAT), `standard` or `exempt`.
+     */
+    vat_treatment?: 'reverse_charge' | 'standard' | 'exempt';
+    /**
+     * Cause of the exemption, `E1` to `E6`. Required with `exempt` and not accepted with the other treatments.
+     */
+    exemption_cause?: 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | null;
+    /**
+     * Personal income tax withholding in percent, applied to the base: an integer from 0 to 47. When omitted it is 0.
+     */
+    retention_rate?: number;
+    /**
+     * How the supplier is paid: `cash`, `bank_transfer`, `card`, `check` or `other`. A cash payment of 1,000.00 EUR or more is rejected.
+     */
+    payment_method?: 'cash' | 'bank_transfer' | 'card' | 'check' | 'other' | null;
+    /**
+     * Plate of the vehicle the goods arrive in, up to 15 characters.
+     */
+    vehicle_plate?: string | null;
+    /**
+     * Free notes of the invoice, up to 1,000 characters.
+     */
+    notes?: string | null;
+    /**
+     * Identifier of the invoice in your system, up to 100 characters and unique per company. Use it with the find-by-external-id operation.
+     */
+    external_id?: string | null;
+    /**
+     * Lines of the invoice, up to 500. A draft admits none, but at least one is needed to issue it. On update the list replaces every line.
+     */
+    lines?: Array<{
+        /**
+         * What is bought, up to 500 characters.
+         */
+        description: string;
+        /**
+         * Quantity bought, greater than 0 and with up to 4 decimals.
+         */
+        quantity: number;
+        /**
+         * Unit of the quantity: `kg`, `t`, `ud` or `l`.
+         */
+        unit: 'kg' | 't' | 'ud' | 'l';
+        /**
+         * Unit price. Send a JSON number or a decimal string with up to 4 decimals (`"0.0125"`, `"100.0000"`): the string is the exact form the response returns, so a line read from the API can be sent back unchanged. Derived amounts are computed from it and keep 2 decimals.
+         */
+        unit_price: number | string;
+        /**
+         * VAT rate of the line in percent, with up to 2 decimals. With `reverse_charge` it is 4, 5, 10 or 21 (21 by default), with `standard` 21, 10, 5, 4 or 0 (21 by default) and with `exempt` it is 0.
+         */
+        vat_rate?: number | null;
+        /**
+         * European Waste Catalogue (LER) code, six digits with or without spaces and a trailing `*` for a hazardous waste (`17 04 01`, `16 06 01*`). Stored without spaces.
+         */
+        waste_code?: string | null;
+        /**
+         * Public identifier (UUID v7) of a product of your catalog the line refers to.
+         */
+        product_id?: string | null;
+    }>;
+};
+
+/**
+ * UpdateSelfBillingAgreementRequest
+ *
+ * Partially update an active self-billing agreement: only the keys you send change, with the same rules as the creation. The operations covered, the signing and validity dates, the acceptance procedure, the regime key and the VERI*FACTU power can change; the supplier and the series cannot, and any other key (`supplier_id` included) is rejected with 400 `parameter_unknown`. A revoked agreement cannot be edited and returns 422 `invalid_status_transition`.
+ */
+export type UpdateSelfBillingAgreementRequest = {
+    /**
+     * Date the agreement was signed, as `YYYY-MM-DD`.
+     */
+    signed_on?: string;
+    /**
+     * First day the agreement is in force, as `YYYY-MM-DD`. It cannot be before `signed_on`.
+     */
+    valid_from?: string;
+    /**
+     * Last day the agreement is in force, as `YYYY-MM-DD`, or `null` for an agreement with no end. It cannot be before `valid_from`.
+     */
+    valid_until?: string | null;
+    /**
+     * The operations the agreement covers, up to 1,000 characters.
+     */
+    operations_scope?: string;
+    /**
+     * How the supplier accepts each invoice: `in_person_signature`, `email` or `other`.
+     */
+    acceptance_procedure?: 'in_person_signature' | 'email' | 'other';
+    /**
+     * Description of the procedure, up to 500 characters. Required when `acceptance_procedure` is `other`.
+     */
+    acceptance_procedure_detail?: string | null;
+    /**
+     * Regime key of the supplier for the VERI*FACTU record: `01` (general), `18` (equivalence surcharge) or `20` (simplified).
+     */
+    supplier_regime_key?: '01' | '18' | '20';
+    /**
+     * Whether the supplier has registered a VERI*FACTU power in favour of your company with the tax agency.
+     */
+    verifactu_power_registered?: boolean;
+    /**
+     * Date the power was registered, as `YYYY-MM-DD`, not in the future. Required when `verifactu_power_registered` is `true`.
+     */
+    verifactu_power_registered_on?: string | null;
+};
+
+/**
+ * UpdateSelfBillingSettingsV1Request
+ *
+ * Partially update the self-billing settings of your company: only the keys you send change, and a `null` clears the four fields that accept it. `activity_registration_number` is the authorization or registration number of the activity (up to 60 characters), `nima` the environmental identification number (letters and digits only, up to 20), `itp_rate_percent` your own ITP rate in percent (greater than 0 and up to 20, with at most two decimals; `null` falls back to the rate of the autonomous community), `include_private_purchases_in_347` whether the purchases from private individuals count in the annual Model 347 (it only affects purchase receipts issued afterwards, and it cannot be `null`) and `receipt_legal_text` the legal text printed at the foot of the purchase receipt (up to 1000 characters). Any other key is rejected with 400 `parameter_unknown`; an invalid value is rejected with 422 `invalid_param_value` and the `param` of the field.
+ */
+export type UpdateSelfBillingSettingsV1Request = {
+    /**
+     * Activity authorization or registration number (waste manager or other), up to 60 characters. Optional: when omitted it keeps its current value; `null` clears it.
+     */
+    activity_registration_number?: string | null;
+    /**
+     * NIMA environmental identification number: letters and digits only, up to 20 characters. Optional: when omitted it keeps its current value; `null` clears it.
+     */
+    nima?: string | null;
+    /**
+     * Own ITP rate in percent, greater than 0 and up to 20, with two decimals at most. Optional: when omitted it keeps its current value; `null` clears it and the rate of the autonomous community applies.
+     */
+    itp_rate_percent?: number | null;
+    /**
+     * Whether the expenses of purchase receipts count in model 347. It only affects receipts issued afterwards. Optional: when omitted it keeps its current value; it cannot be `null`.
+     */
+    include_private_purchases_in_347?: boolean;
+    /**
+     * Legal text printed at the foot of the purchase receipt, up to 1000 characters. Optional: when omitted it keeps its current value; `null` clears it.
+     */
+    receipt_legal_text?: string | null;
 };
 
 /**
@@ -42677,7 +44668,7 @@ export type UpdateVeriFactuSettingsV1Request = {
      */
     auto_transmit?: boolean;
     /**
-     * Deprecated and ignored: the AEAT environment is set by the Factuarea instance, not per company (`production`, the real AEAT, on the production API), and the response returns it in `environment`. Still accepted so existing clients keep working; it will be removed on 2026-12-07.
+     * Deprecated and ignored: the AEAT environment cannot be chosen — it is `production` (the real AEAT) with live keys and `sandbox` (the AEAT test environment) in test mode on the production API — and the response returns it in `environment`. Still accepted so existing clients keep working; it will be removed on 2026-12-07.
      *
      * @deprecated
      */
@@ -42774,7 +44765,7 @@ export type UpdateWebhookEndpointRequest = {
      * New HTTPS URL that receives the signed events (up to 2048 characters). Omit the field to keep the current one.
      */
     url?: string | null;
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -42840,6 +44831,16 @@ export type UploadCompanyCertificateV1Request = {
 };
 
 /**
+ * UploadContactLogoV1Request
+ */
+export type UploadContactLogoV1Request = {
+    /**
+     * Contact logo: JPEG, PNG, GIF or WebP, up to 2 MB and at least 48 px per side.
+     */
+    logo: Blob | File;
+};
+
+/**
  * UploadPackImageV1Request
  *
  * Upload one image to the pack gallery as `multipart/form-data`: the `photo` field (`image` is accepted as an alias) with a jpeg, png, jpg, gif or webp file of at most 3 MB, and an optional `alt`. The gallery holds up to 5 images. The image is stored as WebP with a 480 px thumbnail and without EXIF data. Requires the `Idempotency-Key` header.
@@ -42891,6 +44892,18 @@ export type UploadPurchaseScansRequest = {
      * PDF, JPEG or PNG originals, one multipart part per file, each named `files[]`. At most 20 files, 20.0 MiB per file and 100.0 MiB per batch. Send the Idempotency-Key header; per-file rejection results use the same batch envelope even when status is 422.
      */
     'files[]': Array<Blob | File>;
+};
+
+/**
+ * UploadSelfBillingAgreementDocumentRequest
+ *
+ * Upload the signed copy of a self-billing agreement as `multipart/form-data`: `file` is a PDF, JPEG or PNG of up to 10 MB, judged by its content and not by its name. It replaces the previous copy, which can no longer be downloaded. A file of another type or over 10 MB is rejected with 422 `invalid_param_value` on `file`, and a company without storage left with 402 `storage_quota_exceeded`.
+ */
+export type UploadSelfBillingAgreementDocumentRequest = {
+    /**
+     * Signed copy of the agreement: a PDF, JPEG or PNG of up to 10 MB. The type is judged by the content of the file.
+     */
+    file: Blob | File;
 };
 
 /**
@@ -43061,15 +45074,15 @@ export type VatRegisterSummary = {
      */
     warnings: Array<{
         /**
-         * Stable warning code: an import purchase without customs document, a simplified purchase with deductible VAT, an investment good without origin invoice, a counterparty recorded as not registered that is written as another proof document, or an investment good that does not fit the VAT-only investment book.
+         * Stable warning code: an import purchase without customs document, a simplified purchase with deductible VAT, an investment good without origin invoice, a counterparty recorded as not registered that is written as another proof document, an investment good that does not fit the VAT-only investment book, or invoices with IGIC or IPSI that the VAT register does not cover (only for a company in the Canary Islands, Ceuta or Melilla, in `issued` and `received`).
          */
-        code: 'import_purchase_without_customs_document' | 'simplified_purchase_with_deductible_vat' | 'investment_good_without_origin_invoice' | 'counterparty_not_registered_review' | 'investment_good_excluded_from_vat_book';
+        code: 'import_purchase_without_customs_document' | 'simplified_purchase_with_deductible_vat' | 'investment_good_without_origin_invoice' | 'counterparty_not_registered_review' | 'investment_good_excluded_from_vat_book' | 'igic_operations_not_in_vat_register' | 'ipsi_operations_not_in_vat_register';
         /**
          * Explanation of the warning, in Spanish.
          */
         message: string;
         /**
-         * How many entries, invoices or goods the warning affects.
+         * How many entries, invoices or goods the warning affects. For the IGIC and IPSI warnings, how many invoices of the book and period have at least one line of that tax.
          */
         count: number;
     }>;
@@ -43139,7 +45152,7 @@ export type VeriFactuConfig = {
      */
     auto_transmit: boolean;
     /**
-     * AEAT environment your records are submitted to: `production` (the real AEAT) or `sandbox` (the AEAT pre-production test environment). It is set by the Factuarea instance, not per company: always `production` on the production API. Test mode (`fact_test_` keys) never reaches AEAT: VeriFactu operations return 403 `module_not_available_in_sandbox` there.
+     * AEAT environment your records are submitted to: `production` (the real AEAT) or `sandbox` (the AEAT pre-production test environment). On the production API it is always `production` with live keys and always `sandbox` in test mode (`fact_test_` keys): test-mode records go to the AEAT test environment and never to the real AEAT, and live records never to the test environment.
      */
     environment: 'production' | 'sandbox';
     /**
@@ -43151,13 +45164,17 @@ export type VeriFactuConfig = {
      */
     is_locked_until: string | null;
     /**
-     * Whether there is an active certificate configured.
+     * Whether there is a certificate in use: your own active certificate or, in test mode without one of your own, the one inherited from your live company (see `certificate_source`).
      */
     has_active_certificate: boolean;
     /**
-     * UUID v7 of the active certificate, or `null` if there is none.
+     * UUID v7 of the certificate in use, or `null` if there is none. When `certificate_source` is `inherited` it is the certificate of your live company, so the certificate endpoints of test mode do not list it.
      */
     active_certificate_id: string | null;
+    /**
+     * Where the certificate in use comes from: `own` (uploaded to this company) or `inherited` (test mode without an active certificate of its own: the active certificate of the live company). `null` when there is no certificate in use.
+     */
+    certificate_source: 'own' | 'inherited' | null;
     updated_at: string | null;
     /**
      * Who remits your records to AEAT: `own_certificate` (the default: your own certificate), `social_collaborator` (Factuarea remits with its certificate as social collaborator, annex I of the Resolution of 18-12-2024) or `power_of_attorney` (Factuarea remits under a power of attorney registered with AEAT). A third-party mode requires an active representation of the kind it asks for (`POST /v1/companies/{company}/verifactu/representation`); change it with `PATCH /v1/companies/{company}/verifactu/settings`.
@@ -43310,7 +45327,7 @@ export type VeriFactuRecord = {
      */
     aeat_csv: string | null;
     /**
-     * AEAT environment the record is submitted to: `production` (the real AEAT) or `sandbox` (the AEAT pre-production test environment). It is the environment of the Factuarea instance, the same as `environment` in `GET /v1/companies/{company}/verifactu/config`: always `production` on the production API.
+     * AEAT environment the record is submitted to: `production` (the real AEAT) or `sandbox` (the AEAT pre-production test environment). It is the environment of your company, the same as `environment` in `GET /v1/companies/{company}/verifactu/config`: on the production API, `production` with live keys and `sandbox` in test mode (`fact_test_` keys).
      */
     environment: 'production' | 'sandbox';
     /**
@@ -43346,6 +45363,190 @@ export type VeriFactuRecord = {
      * For a record AEAT accepted with errors (`status` `accepted` with an `aeat_error_code`), whether AEAT requires a subsanation of that admissible error: every `2xxx` code does except `2004` (FechaHoraHusoGenRegistro) and `2009` (ClaveRegimen with IPSI), which AEAT exempts (AEAT «Validaciones» v1.2.2, §4.3.1). `false` for a warning that is not an AEAT code (`duplicate_annulled`: review the invoice instead). `null` when the record is not accepted with a warning.
      */
     aeat_warning_requires_subsanation: boolean | null;
+    /**
+     * VeriFactu mode the record was generated in, which is fixed for the life of the record and is NOT the current mode of your company: `verifactu` (sent to AEAT automatically) or `no_verifactu` (signed and stored, and sent only through a requirement remission). A company that switches mode keeps the mode of its earlier records. `null` only for a record the instance cannot classify.
+     */
+    generation_mode: 'verifactu' | 'no_verifactu' | null;
+    /**
+     * Chain the record belongs to: `company` (every record of a sales invoice) or `issuer` (a record of a SUPPLIER, generated when your company issues an invoice on the supplier's behalf; it chains on its own chain, never on the one of your company). The tax ID of the supplier is never published here.
+     */
+    chain_scope: 'company' | 'issuer';
+    /**
+     * UUID v7 of the self-billed invoice the record belongs to. `null` in a record of a sales invoice. A record belongs to exactly one invoice, a sales one or a self-billed one. `can_subsanar` is always `false` in a supplier record: it has no sales invoice to correct; annul the self-billed invoice and issue another one.
+     */
+    self_billed_invoice_id: string | null;
+};
+
+/**
+ * VeriFactuRequirementRemission
+ *
+ * A requirement remission: the sending to AEAT, through its requirement service, of the NO VERI*FACTU records you signed and that a requirement asks for. It is processed in the background in envelopes of up to 1,000 records, and it keeps the answer of each envelope and the result of each record. Poll it until `status` is final (`completed`, `completed_with_errors` or `failed`).
+ */
+export type VeriFactuRequirementRemission = {
+    /**
+     * UUID v7 of the remission.
+     */
+    id: string;
+    object: 'verifactu_requirement_remission';
+    /**
+     * Reference of the AEAT requirement (`RefRequerimiento`): ASCII letters and digits only (`^[A-Za-z0-9]{1,18}$`), 1 to 18 characters. All the remissions that answer one requirement share it. A remission stored before this format was enforced may keep an older reference.
+     */
+    reference: string;
+    /**
+     * Whether this remission closes the requirement: its last envelope carries `FinRequerimiento=S`. The reference is closed when AEAT accepts that envelope (in full or partially), and no further remission with it is admitted.
+     */
+    final: boolean;
+    /**
+     * Lifecycle: `pending` (waiting its turn), `submitting` (envelopes going out), `completed` (every record `accepted` or `duplicate`), `completed_with_errors` (some record `accepted_with_errors` or `rejected`) or `failed` (no usable presenter or transport retries exhausted). The last three are final.
+     */
+    status: 'pending' | 'submitting' | 'completed' | 'completed_with_errors' | 'failed';
+    /**
+     * Why a `failed` remission stopped, or `null`: `TRANSPORT_EXHAUSTED` (an envelope kept failing at the network or server level), or the code of the presenter problem (`MISSING_CERTIFICATE`, `MISSING_REPRESENTATION`, `SYSTEM_CERTIFICATE_UNAVAILABLE`, `PRESENTER_NOT_ENABLED`, `SUBMISSION_REJECTED`).
+     */
+    failure_code: string | null;
+    /**
+     * When the remission was requested, ISO 8601.
+     */
+    requested_at: string;
+    /**
+     * When the remission reached a final status, ISO 8601. `null` while it is `pending` or `submitting`.
+     */
+    finished_at: string | null;
+    /**
+     * Number of records selected, whatever their result.
+     */
+    record_count: number;
+    /**
+     * Records of the remission by result. It always carries the six keys, with 0 when there is none.
+     */
+    totals: {
+        /**
+         * Records of the remission in `pending`.
+         */
+        pending: number;
+        /**
+         * Records of the remission in `accepted`.
+         */
+        accepted: number;
+        /**
+         * Records of the remission in `accepted_with_errors`.
+         */
+        accepted_with_errors: number;
+        /**
+         * Records of the remission in `rejected`.
+         */
+        rejected: number;
+        /**
+         * Records of the remission in `duplicate`.
+         */
+        duplicate: number;
+        /**
+         * Records of the remission in `not_sent`.
+         */
+        not_sent: number;
+    };
+    /**
+     * The envelopes of the remission in `sequence` order.
+     */
+    submissions: Array<VeriFactuRequirementRemissionSubmission>;
+};
+
+/**
+ * VeriFactuRequirementRemissionLine
+ *
+ * A billing record included in a requirement remission and its result. It has no identity of its own: `record_id` identifies it, and it is the cursor of the list.
+ */
+export type VeriFactuRequirementRemissionLine = {
+    object: 'verifactu_requirement_remission_line';
+    /**
+     * UUID v7 of the VeriFactu billing record this line sends.
+     */
+    record_id: string;
+    /**
+     * Full number of the invoice of the record, series included, as it goes in the XML.
+     */
+    invoice_number: string;
+    /**
+     * Record type: `alta` (registration) or `anulacion` (cancellation). Events are never sent in a requirement remission.
+     */
+    record_type: 'alta' | 'anulacion';
+    /**
+     * Envelope this record travels in.
+     */
+    sequence: number;
+    /**
+     * Result of the record: `pending` (not answered yet), `accepted`, `accepted_with_errors`, `rejected`, `duplicate` (AEAT already had it) or `not_sent` (the remission failed before it was sent: create another remission of the same reference with these records).
+     */
+    status: 'pending' | 'accepted' | 'accepted_with_errors' | 'rejected' | 'duplicate' | 'not_sent';
+    /**
+     * Error or warning code AEAT returned for the record, or `SCHEMA_INVALID` when the record does not meet the AEAT XML schema and was never sent, or `XML_NOT_STORED` when its signed XML is no longer stored. `null` without an error.
+     */
+    aeat_error_code: string | null;
+    /**
+     * Description that goes with `aeat_error_code`. `null` without an error.
+     */
+    aeat_error_description: string | null;
+};
+
+/**
+ * VeriFactuRequirementRemissionPreview
+ *
+ * What a requirement remission would send, without creating it or calling AEAT: the eligible records, the envelopes they would go in and, when you pass a `reference`, whether it is open, closed or in progress.
+ */
+export type VeriFactuRequirementRemissionPreview = {
+    object: 'verifactu_requirement_remission_preview';
+    /**
+     * Records that would be sent: NO VERI*FACTU records with a stored signed XML.
+     */
+    eligible_count: number;
+    /**
+     * Envelopes they would go in (up to 1,000 records each). 0 when there is nothing to send.
+     */
+    submission_count: number;
+    /**
+     * Maximum number of records one remission admits. Creating a remission above it answers 422 `verifactu_requirement_too_many_records`; here it is only reported.
+     */
+    max_records: number;
+    /**
+     * State of the `reference` you passed: `open` (more remissions are admitted), `closed` (a final remission already closed it: creating another answers 409 `verifactu_requirement_already_finalized`) or `in_progress` (another remission with it is still `pending` or `submitting`: 409 `verifactu_requirement_remission_in_progress`). `null` when you did not pass one.
+     */
+    reference_state: 'open' | 'closed' | 'in_progress' | null;
+};
+
+/**
+ * VeriFactuRequirementRemissionSubmission
+ *
+ * One envelope of a requirement remission: up to 1,000 records sent to AEAT in one call of its requirement service, with the answer AEAT gave. Envelopes go out in `sequence` order, and only the last envelope of a `final` remission carries `fin_requerimiento: true`.
+ */
+export type VeriFactuRequirementRemissionSubmission = {
+    /**
+     * Position of the envelope in the remission, starting at 1. The records go in chain order, so envelope 1 holds the first ones.
+     */
+    sequence: number;
+    /**
+     * Number of records planned for this envelope. Records that do not meet the AEAT XML schema are rejected locally and do not travel, so fewer can reach AEAT than this number.
+     */
+    record_count: number;
+    /**
+     * Whether this envelope carries the end-of-requirement mark (`FinRequerimiento=S`). Only the last envelope of a `final` remission does.
+     */
+    fin_requerimiento: boolean;
+    /**
+     * Overall result of the envelope as AEAT answered it (`EstadoEnvio`): `Correcto`, `ParcialmenteCorrecto` or `Incorrecto`. `null` until AEAT has answered it. The result of each record is in the lines of the remission.
+     */
+    estado_envio: 'Correcto' | 'ParcialmenteCorrecto' | 'Incorrecto' | null;
+    /**
+     * Secure Verification Code (Código Seguro de Verificación) AEAT returned for the envelope. `null` until AEAT answers, and when it rejects the whole envelope.
+     */
+    csv: string | null;
+    /**
+     * Times the envelope was sent. A network or server failure is retried with a growing wait, up to a maximum; a locally rejected envelope has 0.
+     */
+    attempts: number;
+    /**
+     * When the envelope was last sent, ISO 8601. `null` while it has not been sent.
+     */
+    sent_at: string | null;
 };
 
 /**
@@ -43450,6 +45651,18 @@ export type VersionedPurchaseScanRequest = {
  */
 export type VoidInvoiceRequest = {
     reason?: string | null;
+};
+
+/**
+ * VoidPurchaseReceiptV1Request
+ *
+ * Void an issued purchase receipt. IRREVERSIBLE, so an `Idempotency-Key` is required. `reason` is required (1 to 500 characters). The receipt keeps its number and is marked as voided, and its expense is cancelled; if the quarter of that expense has already been filed, the request is rejected with 422 `purchase_invoice_fiscal_period_filed` and nothing changes. Any other key is rejected with 400 `parameter_unknown`.
+ */
+export type VoidPurchaseReceiptV1Request = {
+    /**
+     * Reason for voiding the receipt, 1 to 500 characters. It is stored on the receipt.
+     */
+    reason: string;
 };
 
 /**
@@ -43824,7 +46037,10 @@ export type WebhookDelivery = {
     };
     completed_at: string | null;
     created_at: string;
-    payload: WebhookEventPayload;
+    /**
+     * Event payload delivered to the endpoint. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    payload: WebhookEventPayload | null;
 };
 
 /**
@@ -43843,7 +46059,7 @@ export type WebhookEndpoint = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -43890,7 +46106,7 @@ export type WebhookEndpointWithSecret = {
     /**
      * List of event types this endpoint subscribes to. `invoice.sent` is a deprecated alias of `invoice.issued` (same instant, same `data.object`): it is still accepted so existing endpoints keep working, but new integrations should subscribe to `invoice.issued`.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled'>;
     /**
      * Status of the endpoint: `active` (it receives deliveries), `degraded` (every delivery of the last 24 hours failed: deliveries are paused until a `ping` succeeds) or `disabled` (turned off by you: it receives none).
      */
@@ -44360,7 +46576,19 @@ export type WebhookEventPayload = ({
     type: 'price_list.item_updated';
 } & WebhookEventPayloadPriceListItemUpdated) | ({
     type: 'price_list.item_deleted';
-} & WebhookEventPayloadPriceListItemDeleted);
+} & WebhookEventPayloadPriceListItemDeleted) | ({
+    type: 'purchase_receipt.issued';
+} & WebhookEventPayloadPurchaseReceiptIssued) | ({
+    type: 'purchase_receipt.voided';
+} & WebhookEventPayloadPurchaseReceiptVoided) | ({
+    type: 'self_billed_invoice.issued';
+} & WebhookEventPayloadSelfBilledInvoiceIssued) | ({
+    type: 'self_billed_invoice.accepted';
+} & WebhookEventPayloadSelfBilledInvoiceAccepted) | ({
+    type: 'self_billed_invoice.rejected';
+} & WebhookEventPayloadSelfBilledInvoiceRejected) | ({
+    type: 'self_billed_invoice.annulled';
+} & WebhookEventPayloadSelfBilledInvoiceAnnulled);
 
 /**
  * WebhookEventPayloadAbsenceApproved
@@ -48990,6 +51218,80 @@ export type WebhookEventPayloadPurchaseOrderSent = {
 };
 
 /**
+ * WebhookEventPayloadPurchaseReceiptIssued
+ *
+ * Webhook delivery body for the `purchase_receipt.issued` event.
+ */
+export type WebhookEventPayloadPurchaseReceiptIssued = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `purchase_receipt.issued`.
+     */
+    type: 'purchase_receipt.issued';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataPurchaseReceiptIssued;
+};
+
+/**
+ * WebhookEventPayloadPurchaseReceiptVoided
+ *
+ * Webhook delivery body for the `purchase_receipt.voided` event.
+ */
+export type WebhookEventPayloadPurchaseReceiptVoided = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `purchase_receipt.voided`.
+     */
+    type: 'purchase_receipt.voided';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataPurchaseReceiptVoided;
+};
+
+/**
  * WebhookEventPayloadQuoteApproved
  *
  * Webhook delivery body for the `quote.approved` event.
@@ -50430,6 +52732,154 @@ export type WebhookEventPayloadSalesOrderUpdated = {
      */
     correlation_id: string | null;
     data: EventDataSalesOrderUpdated;
+};
+
+/**
+ * WebhookEventPayloadSelfBilledInvoiceAccepted
+ *
+ * Webhook delivery body for the `self_billed_invoice.accepted` event.
+ */
+export type WebhookEventPayloadSelfBilledInvoiceAccepted = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `self_billed_invoice.accepted`.
+     */
+    type: 'self_billed_invoice.accepted';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataSelfBilledInvoiceAccepted;
+};
+
+/**
+ * WebhookEventPayloadSelfBilledInvoiceAnnulled
+ *
+ * Webhook delivery body for the `self_billed_invoice.annulled` event.
+ */
+export type WebhookEventPayloadSelfBilledInvoiceAnnulled = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `self_billed_invoice.annulled`.
+     */
+    type: 'self_billed_invoice.annulled';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataSelfBilledInvoiceAnnulled;
+};
+
+/**
+ * WebhookEventPayloadSelfBilledInvoiceIssued
+ *
+ * Webhook delivery body for the `self_billed_invoice.issued` event.
+ */
+export type WebhookEventPayloadSelfBilledInvoiceIssued = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `self_billed_invoice.issued`.
+     */
+    type: 'self_billed_invoice.issued';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataSelfBilledInvoiceIssued;
+};
+
+/**
+ * WebhookEventPayloadSelfBilledInvoiceRejected
+ *
+ * Webhook delivery body for the `self_billed_invoice.rejected` event.
+ */
+export type WebhookEventPayloadSelfBilledInvoiceRejected = {
+    /**
+     * Opaque identifier of the event (UUID v7).
+     */
+    id: string;
+    /**
+     * Event type. Always `self_billed_invoice.rejected`.
+     */
+    type: 'self_billed_invoice.rejected';
+    /**
+     * API version (date-based) this delivery's payload is serialized under (e.g. `2026-10-05`): the version your endpoint is pinned to, or the latest one when it follows the latest. An event re-emitted by an automation declares the payload version its data was frozen in, which can be older than the endpoint's pinned version: a payload is never upgraded to a newer version. `null` only for legacy events emitted before versions were sealed.
+     */
+    api_version: string | null;
+    /**
+     * Unix timestamp (seconds) of when the event was created.
+     */
+    created: number;
+    /**
+     * `true` for production events (`fact_live_`); `false` for test-mode events (`fact_test_`).
+     */
+    livemode: boolean;
+    /**
+     * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`: a test delivery may be sent over a live endpoint (`livemode: true, test: true`).
+     */
+    test: boolean;
+    /**
+     * UUID v7 correlating this event end-to-end with the operation that produced it. `null` for events without a correlation context. The key is always present.
+     */
+    correlation_id: string | null;
+    data: EventDataSelfBilledInvoiceRejected;
 };
 
 /**
@@ -52496,7 +54946,7 @@ export type EventWritable = {
      */
     type: string;
     /**
-     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill. Distinct from `id`, which identifies the event itself.
+     * UUID v7 of the resource that produced this event (e.g. the invoice for `invoice.paid`). `null` for events without backfill, and `null` when the credential does not cover the read scope of the document that produced the event. Distinct from `id`, which identifies the event itself.
      */
     aggregate_id: string | null;
     /**
@@ -52515,7 +54965,10 @@ export type EventWritable = {
      * `true` when the event is a test delivery triggered from the dashboard; `false` for real events. Orthogonal to `livemode`, which reflects the key environment (live vs sandbox): a test delivery may be issued in either, so e.g. `livemode: true, test: true` is valid.
      */
     test: boolean;
-    data: EventDataWritable;
+    /**
+     * Event payload. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    data: EventDataWritable | null;
     /**
      * Unix timestamp (seconds) of when the event was created.
      */
@@ -52957,7 +55410,19 @@ export type EventDataWritable = ({
     type: 'price_list.item_updated';
 } & EventDataPriceListItemUpdated) | ({
     type: 'price_list.item_deleted';
-} & EventDataPriceListItemDeleted);
+} & EventDataPriceListItemDeleted) | ({
+    type: 'purchase_receipt.issued';
+} & EventDataPurchaseReceiptIssued) | ({
+    type: 'purchase_receipt.voided';
+} & EventDataPurchaseReceiptVoided) | ({
+    type: 'self_billed_invoice.issued';
+} & EventDataSelfBilledInvoiceIssued) | ({
+    type: 'self_billed_invoice.accepted';
+} & EventDataSelfBilledInvoiceAccepted) | ({
+    type: 'self_billed_invoice.rejected';
+} & EventDataSelfBilledInvoiceRejected) | ({
+    type: 'self_billed_invoice.annulled';
+} & EventDataSelfBilledInvoiceAnnulled);
 
 /**
  * EventDataFacturaeFaceCancellationRequested
@@ -53603,7 +56068,7 @@ export type InvoiceWritable = {
      */
     custom_fields: Array<CustomField>;
     /**
-     * AEAT VAT operation regime (`general`, `recargo_equivalencia`, `exenta`, etc.).
+     * VAT operation regime of the invoice: `general`, `intracomunitaria`, `importacion_exportacion` or `isp`. It is the value sent on create or update, or the one derived from the lines when omitted.
      */
     operation_regime: string;
     /**
@@ -53618,6 +56083,14 @@ export type InvoiceWritable = {
      * Read-only flag: whether this invoice is excluded from the annual Modelo 347 report. The public API cannot change it; the flag is managed from the Factuarea app.
      */
     exclude_347: boolean;
+    /**
+     * Whether this is an ADVANCE invoice: a complete invoice (`F1`, not corrective) with only `NORMAL` lines that bills a payment received before the operation is completed (art. 75.Dos LIVA). `false` on every other invoice. It can be set while the invoice is a draft (`is_advance` on create and update) and is frozen once it is issued (422 `advance_flag_immutable`). A later final invoice deducts it with an `ANTICIPO` line; use `operation_on` for the collection date when it differs from the issue date. An advance invoice cannot carry intra-EU goods deliveries exempt under art. 25 LIVA (422 `advance_not_allowed_intra_eu_goods`).
+     */
+    is_advance: boolean;
+    /**
+     * Deduction summary of an issued advance invoice: pending base per tax bucket and the final invoices that deduct it. `null` when `is_advance` is `false` and on a draft advance invoice.
+     */
+    advance: InvoiceAdvance | null;
     /**
      * Status of the AEAT VeriFactu submission.
      */
@@ -53804,7 +56277,7 @@ export type InvoiceWithCheckoutBlocksWritable = InvoiceWritable & {
         expires_at: string;
     } | null;
     /**
-     * Public link of the invoice (`/d/{id}`) from which the end customer downloads it — the same as `public_link.url`. `null` while the invoice is a draft or when its public link is disabled.
+     * Public link of the invoice (`/d/{secret}`) from which the end customer downloads it — the same as `public_link.url`. `{secret}` is an opaque 64-hexadecimal-character identifier, not the `id` of the invoice: whoever has the URL opens the document, so treat it as a credential. `null` while the link is not active (the invoice is a draft, the link was never activated, was revoked or has expired); sharing or sending the invoice activates it.
      */
     public_url?: string | null;
 };
@@ -53818,7 +56291,7 @@ export type PdfTemplateDefaultsWritable = {
     company_template_id: string | null;
     company_commercial_identity_id: string | null;
     type_defaults: Array<{
-        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet';
+        document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         purpose: 'complete' | 'simplified' | 'corrective' | 'simplified_corrective';
         template_id: string | null;
     }>;
@@ -54010,7 +56483,10 @@ export type WebhookDeliveryWritable = {
     };
     completed_at: string | null;
     created_at: string;
-    payload: WebhookEventPayloadWritable;
+    /**
+     * Event payload delivered to the endpoint. `null` when the credential does not cover the read scope of the document that produced the event.
+     */
+    payload: WebhookEventPayloadWritable | null;
 };
 
 /**
@@ -54448,7 +56924,19 @@ export type WebhookEventPayloadWritable = ({
     type: 'price_list.item_updated';
 } & WebhookEventPayloadPriceListItemUpdated) | ({
     type: 'price_list.item_deleted';
-} & WebhookEventPayloadPriceListItemDeleted);
+} & WebhookEventPayloadPriceListItemDeleted) | ({
+    type: 'purchase_receipt.issued';
+} & WebhookEventPayloadPurchaseReceiptIssued) | ({
+    type: 'purchase_receipt.voided';
+} & WebhookEventPayloadPurchaseReceiptVoided) | ({
+    type: 'self_billed_invoice.issued';
+} & WebhookEventPayloadSelfBilledInvoiceIssued) | ({
+    type: 'self_billed_invoice.accepted';
+} & WebhookEventPayloadSelfBilledInvoiceAccepted) | ({
+    type: 'self_billed_invoice.rejected';
+} & WebhookEventPayloadSelfBilledInvoiceRejected) | ({
+    type: 'self_billed_invoice.annulled';
+} & WebhookEventPayloadSelfBilledInvoiceAnnulled);
 
 /**
  * WebhookEventPayloadFacturaeFaceCancellationRequested
@@ -55946,6 +58434,76 @@ export type IfNoneMatch = string;
  * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
  */
 export type FactuareaVersion = string;
+
+export type PublicApiV1ContactsLogoAcceptData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo/accept';
+};
+
+export type PublicApiV1ContactsLogoAcceptErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoAcceptError = PublicApiV1ContactsLogoAcceptErrors[keyof PublicApiV1ContactsLogoAcceptErrors];
+
+export type PublicApiV1ContactsLogoAcceptResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoAcceptResponse = PublicApiV1ContactsLogoAcceptResponses[keyof PublicApiV1ContactsLogoAcceptResponses];
 
 export type PublicApiV1AccountNifTransfersAcceptData = {
     body: AcceptNifTransferV1Request;
@@ -57803,6 +60361,73 @@ export type PublicApiV1InvoicesAnnulResponses = {
 };
 
 export type PublicApiV1InvoicesAnnulResponse = PublicApiV1InvoicesAnnulResponses[keyof PublicApiV1InvoicesAnnulResponses];
+
+export type PublicApiV1SelfBilledInvoicesAnnulData = {
+    body: AnnulSelfBilledInvoiceRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/annul';
+};
+
+export type PublicApiV1SelfBilledInvoicesAnnulErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesAnnulError = PublicApiV1SelfBilledInvoicesAnnulErrors[keyof PublicApiV1SelfBilledInvoicesAnnulErrors];
+
+export type PublicApiV1SelfBilledInvoicesAnnulResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesAnnulResponse = PublicApiV1SelfBilledInvoicesAnnulResponses[keyof PublicApiV1SelfBilledInvoicesAnnulResponses];
 
 export type PublicApiV1ManagedAccountsImportsCreateData = {
     body: ManagedAccountImportV1Request;
@@ -68425,7 +71050,7 @@ export type PublicApiV1AutomationsRulesListData = {
         /**
          * Module key of the rule’s trigger, as the catalogue publishes it (e.g. `invoices`, `sales_orders`). A module outside your plan returns no rules; an unknown key is rejected. Exact match on `module`.
          */
-        module?: 'invoices' | 'quotes' | 'proformas' | 'delivery_notes' | 'transport_documents' | 'purchase_invoices' | 'recurring_invoices' | 'contacts' | 'products' | 'packs' | 'tax_settings' | 'series_settings' | 'facturae' | 'integration_stripe' | 'integration_gocardless' | 'integrations' | 'control_horario' | 'automations' | 'tasks' | 'sales_orders' | 'purchase_orders' | 'warehouses' | 'fulfilment' | 'returns';
+        module?: 'invoices' | 'quotes' | 'proformas' | 'delivery_notes' | 'transport_documents' | 'purchase_invoices' | 'recurring_invoices' | 'contacts' | 'products' | 'packs' | 'tax_settings' | 'series_settings' | 'facturae' | 'integration_stripe' | 'integration_gocardless' | 'integrations' | 'control_horario' | 'automations' | 'tasks' | 'sales_orders' | 'purchase_orders' | 'warehouses' | 'fulfilment' | 'returns' | 'self_billing';
         /**
          * Creation date (ISO 8601). Greater than or equal to the given value.
          */
@@ -70248,6 +72873,14 @@ export type PublicApiV1InvoicesListData = {
          */
         'paid_on[lt]'?: string;
         /**
+         * Advance filter: `true` returns only the advance invoices (`is_advance`), `false` only the rest. Accepts `true`, `false`, `1` or `0`; any other value is rejected with 422 `parameter_invalid_enum`.
+         */
+        is_advance?: boolean;
+        /**
+         * Balance filter: `true` returns only issued advance invoices that still have base pending deduction; `false` returns every other invoice. Accepts `true`, `false`, `1` or `0`; otherwise 422.
+         */
+        has_pending_advance?: boolean;
+        /**
          * Sort order: `created`, `total`, `number` ascending, or with a `-` prefix for descending (default `-created`).
          */
         sort?: 'created' | '-created' | 'total' | '-total' | 'number' | '-number';
@@ -70632,7 +73265,7 @@ export type PublicApiV1AccountNifTransfersCreateErrors = {
      */
     404: Error;
     /**
-     * Validation failed — e.g. the API key plan limit was reached, or an invoice language outside the allowed catalog (`es`, `en`, `ca`). The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * Validation failed (`invalid_param_value`: a field of the body is malformed, for example a `reduce_seats_on_accept` or an `accept_offer_package_loss` that is not a boolean), or a business rule rejected the issuance (`business_rule_violation`): an `expires_at` in the past, unreadable or above the product ceiling (`param` `expires_at`), or `offer_package_loss_unconfirmed` (`param` `accept_offer_package_loss`). The latter means that the reduction asked for by `reduce_seats_on_accept` (the default) would end an offer package with minimums: no transfer is created, `error.details` carries the package (`package_id`, `name`, `effective_at`) and its `lines` (`from_price`, `to_price`, `interval`, `concept`), and the request is repeated with `accept_offer_package_loss: true` to confirm the loss or with `reduce_seats_on_accept: false` to keep the seats. The `error.param` field identifies which input is invalid, if any. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
      */
     422: Error;
     /**
@@ -71625,7 +74258,7 @@ export type PublicApiV1ProductsVariantsCreateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_locked`: another write to the catalog of the company holds the lock that keeps SKUs and slugs unique and did not release it in time. Nothing was written by this request; send the same request again. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -72820,6 +75453,168 @@ export type PublicApiV1PurchaseOrdersCreateResponses = {
 
 export type PublicApiV1PurchaseOrdersCreateResponse = PublicApiV1PurchaseOrdersCreateResponses[keyof PublicApiV1PurchaseOrdersCreateResponses];
 
+export type PublicApiV1PurchaseReceiptsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Only receipts in this status: `draft`, `issued` or `voided`. Any other value returns 422 `invalid_param_value`.
+         */
+        status?: 'draft' | 'issued' | 'voided';
+        /**
+         * Inclusive lower bound of the issue date, as `YYYY-MM-DD`. It cannot be later than `issued_to`. Drafts have no issue date and never match a range.
+         */
+        issued_from?: string;
+        /**
+         * Inclusive upper bound of the issue date, as `YYYY-MM-DD`. It cannot be earlier than `issued_from`.
+         */
+        issued_to?: string;
+        /**
+         * Partial, case-insensitive match against the name of the seller, up to 150 characters.
+         */
+        seller_name?: string;
+        /**
+         * Exact match against the identifier you assigned to the receipt, up to 100 characters. To fetch one receipt by it, use the find-by-external-id operation.
+         */
+        external_id?: string;
+        /**
+         * Number of receipts to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `id` of the last receipt of the previous page (the `next_cursor` you received). An `id` that is not a receipt of your company returns 422 `invalid_param_value`.
+         */
+        starting_after?: string;
+        /**
+         * Cursor for backward pagination: the `id` of the first receipt of the current page. Not combinable with `starting_after`.
+         */
+        ending_before?: string;
+    };
+    url: '/companies/{company}/purchase-receipts';
+};
+
+export type PublicApiV1PurchaseReceiptsListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsListError = PublicApiV1PurchaseReceiptsListErrors[keyof PublicApiV1PurchaseReceiptsListErrors];
+
+export type PublicApiV1PurchaseReceiptsListResponses = {
+    200: PaginatedList & {
+        data?: Array<PurchaseReceipt>;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsListResponse = PublicApiV1PurchaseReceiptsListResponses[keyof PublicApiV1PurchaseReceiptsListResponses];
+
+export type PublicApiV1PurchaseReceiptsCreateData = {
+    body: CreatePurchaseReceiptV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts';
+};
+
+export type PublicApiV1PurchaseReceiptsCreateErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase receipt of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     */
+    409: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsCreateError = PublicApiV1PurchaseReceiptsCreateErrors[keyof PublicApiV1PurchaseReceiptsCreateErrors];
+
+export type PublicApiV1PurchaseReceiptsCreateResponses = {
+    /**
+     * Purchase receipt created successfully as a draft. The `Location` header contains the canonical URL of the newly created resource.
+     */
+    201: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsCreateResponse = PublicApiV1PurchaseReceiptsCreateResponses[keyof PublicApiV1PurchaseReceiptsCreateResponses];
+
 export type PublicApiV1QuotesListData = {
     body?: never;
     headers?: {
@@ -73363,6 +76158,157 @@ export type PublicApiV1RecurringInvoicesCreateResponses = {
 };
 
 export type PublicApiV1RecurringInvoicesCreateResponse = PublicApiV1RecurringInvoicesCreateResponses[keyof PublicApiV1RecurringInvoicesCreateResponses];
+
+export type PublicApiV1VerifactuRequirementRemissionsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of remissions to return. Integer between 1 and 100. Defaults to 25. A non-integer or out-of-range value returns 400.
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `id` of the last of the remissions on the previous page. Forward only; a malformed cursor returns 400.
+         */
+        starting_after?: string;
+        /**
+         * Reference of the requirement (`RefRequerimiento`): ASCII letters and digits, 1 to 18 characters. A value in another format is not rejected; it matches no remission. Exact match on `reference`.
+         */
+        reference?: string;
+        /**
+         * Status of the remission. Exact match on `status`.
+         */
+        status?: 'pending' | 'submitting' | 'completed' | 'completed_with_errors' | 'failed';
+    };
+    url: '/companies/{company}/verifactu/requirement-remissions';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListError = PublicApiV1VerifactuRequirementRemissionsListErrors[keyof PublicApiV1VerifactuRequirementRemissionsListErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsListResponses = {
+    /**
+     * A page of requirement remissions, oldest first, each with its envelopes and the count of its records per result.
+     */
+    200: {
+        data: Array<VeriFactuRequirementRemission>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsListResponse = PublicApiV1VerifactuRequirementRemissionsListResponses[keyof PublicApiV1VerifactuRequirementRemissionsListResponses];
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateData = {
+    body: CreateRequirementRemissionV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * A `record_ids` entry does not exist or belongs to another company (`verifactu_record_not_found`, with `error.param` `record_ids.N`, counted from 0). Nothing is created.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `verifactu_requirement_already_finalized`: a `final` remission of the same `reference` already ended with its closing envelope accepted by AEAT (in full or partially), so the requirement is closed and admits no further remission. Nothing was created; use the reference of a new requirement. `POST …/requirement-remissions/preview` tells you beforehand with `reference_state: closed`. `verifactu_requirement_remission_in_progress`: another remission of the same `reference` is still `pending` or `submitting`. Nothing was created; poll that remission until its `status` is final and then send this one. `POST …/requirement-remissions/preview` tells you beforehand with `reference_state: in_progress`.
+     */
+    409: Error;
+    /**
+     * Validation failed (`invalid_param_value`; a `reference` with anything other than ASCII letters and digits, or longer than 18 characters, has `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`), or the selection cannot be sent: `verifactu_record_not_remittable_on_requirement` (a `record_ids` entry was not generated in NO VERI*FACTU or has no stored signature), `verifactu_requirement_no_eligible_records` (the period has no signed NO VERI*FACTU record) or `verifactu_requirement_too_many_records` (the selection is above the cap per remission). If the company has no usable presenter (certificate or representation), the answer carries the code that already names that cause, such as `verifactu_not_eligible`. Nothing is created.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateError = PublicApiV1VerifactuRequirementRemissionsCreateErrors[keyof PublicApiV1VerifactuRequirementRemissionsCreateErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateResponses = {
+    /**
+     * The remission was created in `pending` and is processed in the background. `Location` points to it: poll it until its `status` is final. Repeating the request with the same `Idempotency-Key` returns the same remission without sending anything again.
+     */
+    202: {
+        data: VeriFactuRequirementRemission;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsCreateResponse = PublicApiV1VerifactuRequirementRemissionsCreateResponses[keyof PublicApiV1VerifactuRequirementRemissionsCreateResponses];
 
 export type PublicApiV1ReturnsListData = {
     body?: never;
@@ -73924,6 +76870,346 @@ export type PublicApiV1SalesOrdersCreateResponses = {
 
 export type PublicApiV1SalesOrdersCreateResponse = PublicApiV1SalesOrdersCreateResponses[keyof PublicApiV1SalesOrdersCreateResponses];
 
+export type PublicApiV1SelfBilledInvoicesListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: pass the `id` of the last object on the previous page (the `next_cursor` of the previous response).
+         */
+        starting_after?: string;
+        /**
+         * Cursor for backward pagination: pass the `id` of the first object on the current page.
+         */
+        ending_before?: string;
+        /**
+         * Invoice status: `draft`, `issued`, `accepted`, `rejected` or `annulled`. Exact match on `status`.
+         */
+        status?: 'draft' | 'issued' | 'accepted' | 'rejected' | 'annulled';
+        /**
+         * Public ID of the supplier contact the invoices are issued for. A supplier of another company yields an empty page. Exact match on `supplier_id`.
+         */
+        supplier_id?: string;
+        /**
+         * Public ID of the self-billing agreement the invoices are issued under. An agreement of another company yields an empty page. Exact match on `agreement_id`.
+         */
+        agreement_id?: string;
+        /**
+         * VAT treatment: `reverse_charge`, `standard` or `exempt`. Exact match on `vat_treatment`.
+         */
+        vat_treatment?: 'reverse_charge' | 'standard' | 'exempt';
+        /**
+         * Inclusive lower bound of the issue date, as `YYYY-MM-DD`. It cannot be later than `issued_to`. Drafts have no issue date and never match a range. Exact match on `issued_from`.
+         */
+        issued_from?: string;
+        /**
+         * Inclusive upper bound of the issue date, as `YYYY-MM-DD`. It cannot be earlier than `issued_from`. Exact match on `issued_to`.
+         */
+        issued_to?: string;
+        /**
+         * Invoice number, up to 40 characters. A draft has none and never matches. Exact match on `number`.
+         */
+        number?: string;
+        /**
+         * Sort order: `issued_on` ascending, or with a `-` prefix for descending (default `-created`).
+         */
+        sort?: 'issued_on' | '-issued_on';
+        /**
+         * Free-text search over the invoice number, the `external_id` and the supplier name, case-insensitive, up to 100 characters.
+         */
+        search?: string;
+    };
+    url: '/companies/{company}/self-billed-invoices';
+};
+
+export type PublicApiV1SelfBilledInvoicesListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesListError = PublicApiV1SelfBilledInvoicesListErrors[keyof PublicApiV1SelfBilledInvoicesListErrors];
+
+export type PublicApiV1SelfBilledInvoicesListResponses = {
+    200: PaginatedList & {
+        data?: Array<SelfBilledInvoice>;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesListResponse = PublicApiV1SelfBilledInvoicesListResponses[keyof PublicApiV1SelfBilledInvoicesListResponses];
+
+export type PublicApiV1SelfBilledInvoicesCreateData = {
+    body: CreateSelfBilledInvoiceRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices';
+};
+
+export type PublicApiV1SelfBilledInvoicesCreateErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another self-billed invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     */
+    409: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesCreateError = PublicApiV1SelfBilledInvoicesCreateErrors[keyof PublicApiV1SelfBilledInvoicesCreateErrors];
+
+export type PublicApiV1SelfBilledInvoicesCreateResponses = {
+    /**
+     * Self-billed invoice created successfully as a draft. The `Location` header contains the canonical URL of the newly created resource.
+     */
+    201: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesCreateResponse = PublicApiV1SelfBilledInvoicesCreateResponses[keyof PublicApiV1SelfBilledInvoicesCreateResponses];
+
+export type PublicApiV1SelfBillingAgreementsListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: {
+        /**
+         * Number of objects to return, between 1 and 100 (default 25).
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: pass the `id` of the last object on the previous page (the `next_cursor` of the previous response).
+         */
+        starting_after?: string;
+        /**
+         * Cursor for backward pagination: pass the `id` of the first object on the current page.
+         */
+        ending_before?: string;
+        /**
+         * Agreement status: `active` or `revoked`. Exact match on `status`.
+         */
+        status?: 'active' | 'revoked';
+        /**
+         * Public ID of the supplier contact the agreements are signed with. A supplier of another company yields an empty page. Exact match on `supplier_id`.
+         */
+        supplier_id?: string;
+        /**
+         * Only agreements in force on this day (`YYYY-MM-DD`): `active`, with the day between `valid_from` and `valid_until` (no end date means in force from its start). Exact match on `effective_on`.
+         */
+        effective_on?: string;
+        /**
+         * Sort order: `signed_on` ascending, or with a `-` prefix for descending (default `-created`).
+         */
+        sort?: 'signed_on' | '-signed_on';
+        /**
+         * Free-text search over the supplier name and tax ID and the code of the dedicated series, case-insensitive, up to 100 characters.
+         */
+        search?: string;
+    };
+    url: '/companies/{company}/self-billing-agreements';
+};
+
+export type PublicApiV1SelfBillingAgreementsListErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The self-billing agreement request cannot be processed: a field failed validation or the terms are inconsistent (a validity that ends before it starts or starts before the signing date, a procedure `other` without description, a regime key outside `01`, `18` and `20`, a power without its date), a supplier that is not a supplier contact of your company, an agreement that is not active (editing or revoking a revoked one), a missing reason, or a signed copy that is not a PDF, a JPEG or a PNG of up to 10 MB.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsListError = PublicApiV1SelfBillingAgreementsListErrors[keyof PublicApiV1SelfBillingAgreementsListErrors];
+
+export type PublicApiV1SelfBillingAgreementsListResponses = {
+    200: PaginatedList & {
+        data?: Array<SelfBillingAgreement>;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsListResponse = PublicApiV1SelfBillingAgreementsListResponses[keyof PublicApiV1SelfBillingAgreementsListResponses];
+
+export type PublicApiV1SelfBillingAgreementsCreateData = {
+    body: CreateSelfBillingAgreementRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements';
+};
+
+export type PublicApiV1SelfBillingAgreementsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `self_billing_agreement_already_active`: the supplier already has an agreement in `active` status, and a supplier can only have one. Revoke it before creating another; revoking is irreversible and does not change the invoices already issued. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The self-billing agreement request cannot be processed: a field failed validation or the terms are inconsistent (a validity that ends before it starts or starts before the signing date, a procedure `other` without description, a regime key outside `01`, `18` and `20`, a power without its date), a supplier that is not a supplier contact of your company, an agreement that is not active (editing or revoking a revoked one), a missing reason, or a signed copy that is not a PDF, a JPEG or a PNG of up to 10 MB.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsCreateError = PublicApiV1SelfBillingAgreementsCreateErrors[keyof PublicApiV1SelfBillingAgreementsCreateErrors];
+
+export type PublicApiV1SelfBillingAgreementsCreateResponses = {
+    /**
+     * Self-billing agreement created successfully. The `Location` header contains the canonical URL of the newly created resource.
+     */
+    201: {
+        data: SelfBillingAgreement;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsCreateResponse = PublicApiV1SelfBillingAgreementsCreateResponses[keyof PublicApiV1SelfBillingAgreementsCreateResponses];
+
 export type PublicApiV1SeriesListData = {
     body?: never;
     headers?: {
@@ -73952,7 +77238,7 @@ export type PublicApiV1SeriesListData = {
          */
         ending_before?: string;
         /**
-         * Document type: `invoice`, `quote`, `delivery_note`, `proforma` or `transport_document`. Exact match on `document_type`.
+         * Document type: `invoice`, `quote`, `delivery_note`, `proforma`, `transport_document`, `sales_order`, `purchase_order` or `purchase_receipt`. Exact match on `document_type`.
          */
         document_type?: string;
         /**
@@ -75849,9 +79135,9 @@ export type PublicApiV1PdfTemplatesListData = {
          */
         state?: 'active' | 'archived' | 'all';
         /**
-         * Only templates of this kind: `commercial`, `transport-document` or `logistic-sheet`. Omitted lists every kind.
+         * Only templates of this kind: `commercial`, `transport-document`, `logistic-sheet` or `self-billing`. Omitted lists every kind.
          */
-        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet';
+        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         /**
          * Only templates compatible with this document type: `invoice`, `quote`, `proforma`, `delivery-note`, `sales-order` or `purchase-order`.
          */
@@ -75927,14 +79213,14 @@ export type PublicApiV1PdfTemplatesCreateData = {
         revision_id?: string;
         name: string;
         /**
-         * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA) or `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet). It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
+         * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA), `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet) or `self-billing` (the three self-billing documents: purchase receipt, self-billed invoice and self-billing agreement; brand, font and colors plus its own footer and own text). Creating one needs the `self_billing` module. It is fixed at creation and never changes. Defaults to `commercial` when omitted on create and returned on every template and revision.
          */
-        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet';
+        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         description?: string | null;
         base_preset?: 'classic' | 'modern' | 'minimal' | 'corporative' | 'premium';
         configuration?: PdfTemplateConfigurationChanges;
         /**
-         * Commercial document types the template serves. A `transport-document` or `logistic-sheet` template serves none of them: the list is empty and its only compatibility is the A4 format.
+         * Commercial document types the template serves. A `transport-document`, `logistic-sheet` or `self-billing` template serves none of them: the list is empty and its only compatibility is the A4 format.
          */
         supported_types?: Array<'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order'>;
         supported_purposes?: {
@@ -78682,7 +81968,7 @@ export type PublicApiV1InvoicesUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -81368,6 +84654,204 @@ export type PublicApiV1PurchaseOrdersUpdateResponses = {
 
 export type PublicApiV1PurchaseOrdersUpdateResponse = PublicApiV1PurchaseOrdersUpdateResponses[keyof PublicApiV1PurchaseOrdersUpdateResponses];
 
+export type PublicApiV1PurchaseReceiptsDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}';
+};
+
+export type PublicApiV1PurchaseReceiptsDeleteErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsDeleteError = PublicApiV1PurchaseReceiptsDeleteErrors[keyof PublicApiV1PurchaseReceiptsDeleteErrors];
+
+export type PublicApiV1PurchaseReceiptsDeleteResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1PurchaseReceiptsDeleteResponse = PublicApiV1PurchaseReceiptsDeleteResponses[keyof PublicApiV1PurchaseReceiptsDeleteResponses];
+
+export type PublicApiV1PurchaseReceiptsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}';
+};
+
+export type PublicApiV1PurchaseReceiptsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsShowError = PublicApiV1PurchaseReceiptsShowErrors[keyof PublicApiV1PurchaseReceiptsShowErrors];
+
+export type PublicApiV1PurchaseReceiptsShowResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsShowResponse = PublicApiV1PurchaseReceiptsShowResponses[keyof PublicApiV1PurchaseReceiptsShowResponses];
+
+export type PublicApiV1PurchaseReceiptsUpdateData = {
+    body?: UpdatePurchaseReceiptV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}';
+};
+
+export type PublicApiV1PurchaseReceiptsUpdateErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another purchase receipt of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     */
+    409: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsUpdateError = PublicApiV1PurchaseReceiptsUpdateErrors[keyof PublicApiV1PurchaseReceiptsUpdateErrors];
+
+export type PublicApiV1PurchaseReceiptsUpdateResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsUpdateResponse = PublicApiV1PurchaseReceiptsUpdateResponses[keyof PublicApiV1PurchaseReceiptsUpdateResponses];
+
 export type PublicApiV1QuotesDeleteData = {
     body?: never;
     headers: {
@@ -82162,6 +85646,204 @@ export type PublicApiV1SalesOrdersUpdateResponses = {
 };
 
 export type PublicApiV1SalesOrdersUpdateResponse = PublicApiV1SalesOrdersUpdateResponses[keyof PublicApiV1SalesOrdersUpdateResponses];
+
+export type PublicApiV1SelfBilledInvoicesDeleteData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}';
+};
+
+export type PublicApiV1SelfBilledInvoicesDeleteErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesDeleteError = PublicApiV1SelfBilledInvoicesDeleteErrors[keyof PublicApiV1SelfBilledInvoicesDeleteErrors];
+
+export type PublicApiV1SelfBilledInvoicesDeleteResponses = {
+    /**
+     * No content
+     */
+    204: void;
+};
+
+export type PublicApiV1SelfBilledInvoicesDeleteResponse = PublicApiV1SelfBilledInvoicesDeleteResponses[keyof PublicApiV1SelfBilledInvoicesDeleteResponses];
+
+export type PublicApiV1SelfBilledInvoicesShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}';
+};
+
+export type PublicApiV1SelfBilledInvoicesShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesShowError = PublicApiV1SelfBilledInvoicesShowErrors[keyof PublicApiV1SelfBilledInvoicesShowErrors];
+
+export type PublicApiV1SelfBilledInvoicesShowResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesShowResponse = PublicApiV1SelfBilledInvoicesShowResponses[keyof PublicApiV1SelfBilledInvoicesShowResponses];
+
+export type PublicApiV1SelfBilledInvoicesUpdateData = {
+    body?: UpdateSelfBilledInvoiceRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}';
+};
+
+export type PublicApiV1SelfBilledInvoicesUpdateErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `external_id_already_exists`: another self-billed invoice of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     */
+    409: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesUpdateError = PublicApiV1SelfBilledInvoicesUpdateErrors[keyof PublicApiV1SelfBilledInvoicesUpdateErrors];
+
+export type PublicApiV1SelfBilledInvoicesUpdateResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesUpdateResponse = PublicApiV1SelfBilledInvoicesUpdateResponses[keyof PublicApiV1SelfBilledInvoicesUpdateResponses];
 
 export type PublicApiV1DeliveryNotesPackagesDeleteData = {
     body?: never;
@@ -86364,6 +90046,68 @@ export type PublicApiV1PurchaseOrdersPdfResponses = {
 
 export type PublicApiV1PurchaseOrdersPdfResponse = PublicApiV1PurchaseOrdersPdfResponses[keyof PublicApiV1PurchaseOrdersPdfResponses];
 
+export type PublicApiV1PurchaseReceiptsPdfData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: {
+        /**
+         * Send `1` to get the PDF as an attachment (`Content-Disposition: attachment`) instead of inline.
+         */
+        download?: string;
+    };
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}/pdf';
+};
+
+export type PublicApiV1PurchaseReceiptsPdfErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsPdfError = PublicApiV1PurchaseReceiptsPdfErrors[keyof PublicApiV1PurchaseReceiptsPdfErrors];
+
+export type PublicApiV1PurchaseReceiptsPdfResponses = {
+    200: Blob | File;
+};
+
+export type PublicApiV1PurchaseReceiptsPdfResponse = PublicApiV1PurchaseReceiptsPdfResponses[keyof PublicApiV1PurchaseReceiptsPdfResponses];
+
 export type PublicApiV1PurchaseScansSourceData = {
     body?: never;
     headers?: {
@@ -86658,6 +90402,258 @@ export type PublicApiV1SalesOrdersPdfResponses = {
 };
 
 export type PublicApiV1SalesOrdersPdfResponse = PublicApiV1SalesOrdersPdfResponses[keyof PublicApiV1SalesOrdersPdfResponses];
+
+export type PublicApiV1SelfBilledInvoicesPdfData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: {
+        /**
+         * Send `1` to get the PDF as an attachment (`Content-Disposition: attachment`) instead of inline.
+         */
+        download?: string;
+    };
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/pdf';
+};
+
+export type PublicApiV1SelfBilledInvoicesPdfErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesPdfError = PublicApiV1SelfBilledInvoicesPdfErrors[keyof PublicApiV1SelfBilledInvoicesPdfErrors];
+
+export type PublicApiV1SelfBilledInvoicesPdfResponses = {
+    200: Blob | File;
+};
+
+export type PublicApiV1SelfBilledInvoicesPdfResponse = PublicApiV1SelfBilledInvoicesPdfResponses[keyof PublicApiV1SelfBilledInvoicesPdfResponses];
+
+export type PublicApiV1SelfBillingAgreementsDocumentDownloadData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}/document';
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentDownloadErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentDownloadError = PublicApiV1SelfBillingAgreementsDocumentDownloadErrors[keyof PublicApiV1SelfBillingAgreementsDocumentDownloadErrors];
+
+export type PublicApiV1SelfBillingAgreementsDocumentDownloadResponses = {
+    200: Blob | File;
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentDownloadResponse = PublicApiV1SelfBillingAgreementsDocumentDownloadResponses[keyof PublicApiV1SelfBillingAgreementsDocumentDownloadResponses];
+
+export type PublicApiV1SelfBillingAgreementsDocumentUploadData = {
+    body: UploadSelfBillingAgreementDocumentRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}/document';
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentUploadErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The operation requires a payment that could not be completed: either no payment method is on file (`error.details.payment_setup_url` links to the Billing Portal where it can be set up), the immediate charge was declined by the payment provider, the account lacks the plan or add-on this operation bills against, the annual document limit is reached (`plan_limit_exceeded`, with `error.details.period_end` indicating the end of the period — wait until it has ended or upgrade the plan to continue now), or the account has reached its maximum usage (`storage_quota_exceeded`, raised by upload operations such as signing a delivery note or attaching a file to an expense — contact support before retrying). Nothing was created or modified — resolve the cause and retry the same request. Version note: `error.type` is `payment_required_error` from `Factuarea-Version: 2026-09-01` onwards; earlier versions receive `invalid_request_error` for the three codes that predate that cut (`payment_method_required`, `employee_seat_payment_method_required` and `employee_seat_charge_failed`; every other 402 code, such as `addon_required`, `plan_limit_exceeded` or the additional tax ID codes, is newer and always carries `payment_required_error`). `error.code` is stable across every version.
+     */
+    402: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billing agreement request cannot be processed: a field failed validation or the terms are inconsistent (a validity that ends before it starts or starts before the signing date, a procedure `other` without description, a regime key outside `01`, `18` and `20`, a power without its date), a supplier that is not a supplier contact of your company, an agreement that is not active (editing or revoking a revoked one), a missing reason, or a signed copy that is not a PDF, a JPEG or a PNG of up to 10 MB.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentUploadError = PublicApiV1SelfBillingAgreementsDocumentUploadErrors[keyof PublicApiV1SelfBillingAgreementsDocumentUploadErrors];
+
+export type PublicApiV1SelfBillingAgreementsDocumentUploadResponses = {
+    200: {
+        data: SelfBillingAgreement;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsDocumentUploadResponse = PublicApiV1SelfBillingAgreementsDocumentUploadResponses[keyof PublicApiV1SelfBillingAgreementsDocumentUploadResponses];
+
+export type PublicApiV1SelfBillingAgreementsPdfData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: {
+        /**
+         * Send `1` to get the PDF as an attachment (`Content-Disposition: attachment`) instead of inline.
+         */
+        download?: boolean;
+    };
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}/pdf';
+};
+
+export type PublicApiV1SelfBillingAgreementsPdfErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsPdfError = PublicApiV1SelfBillingAgreementsPdfErrors[keyof PublicApiV1SelfBillingAgreementsPdfErrors];
+
+export type PublicApiV1SelfBillingAgreementsPdfResponses = {
+    200: Blob | File;
+};
+
+export type PublicApiV1SelfBillingAgreementsPdfResponse = PublicApiV1SelfBillingAgreementsPdfResponses[keyof PublicApiV1SelfBillingAgreementsPdfResponses];
 
 export type PublicApiV1DeliveryNotesShippingLabelData = {
     body?: never;
@@ -87057,6 +91053,195 @@ export type PublicApiV1TransportDocumentsPdfResponses = {
 
 export type PublicApiV1TransportDocumentsPdfResponse = PublicApiV1TransportDocumentsPdfResponses[keyof PublicApiV1TransportDocumentsPdfResponses];
 
+export type PublicApiV1VerifactuEventsXmlData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the VeriFactu event.
+         */
+        event: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/events/{event}/xml';
+};
+
+export type PublicApiV1VerifactuEventsXmlErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The event does not exist or belongs to another company (`verifactu_record_not_found`), or it has no stored XML (`verifactu_record_xml_not_stored`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuEventsXmlError = PublicApiV1VerifactuEventsXmlErrors[keyof PublicApiV1VerifactuEventsXmlErrors];
+
+export type PublicApiV1VerifactuEventsXmlResponses = {
+    /**
+     * The XML of the event exactly as it was stored, as an attachment. An event generated in NO VERI*FACTU carries its XAdES signature.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuEventsXmlResponse = PublicApiV1VerifactuEventsXmlResponses[keyof PublicApiV1VerifactuEventsXmlResponses];
+
+export type PublicApiV1VerifactuRecordsXmlData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the VeriFactu billing record.
+         */
+        record: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/records/{record}/xml';
+};
+
+export type PublicApiV1VerifactuRecordsXmlErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The record does not exist or belongs to another company (`verifactu_record_not_found`), or it has no stored XML (`verifactu_record_xml_not_stored`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRecordsXmlError = PublicApiV1VerifactuRecordsXmlErrors[keyof PublicApiV1VerifactuRecordsXmlErrors];
+
+export type PublicApiV1VerifactuRecordsXmlResponses = {
+    /**
+     * The XML of the record exactly as it was stored, as an attachment. A NO VERI*FACTU record carries its XAdES signature; a VERI*FACTU record is returned unsigned.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuRecordsXmlResponse = PublicApiV1VerifactuRecordsXmlResponses[keyof PublicApiV1VerifactuRecordsXmlResponses];
+
+export type PublicApiV1VerifactuRecordsXmlArchiveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive): by issue date for billing records and by generation date for events.
+         */
+        from: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `from`.
+         */
+        to: string;
+    };
+    url: '/companies/{company}/verifactu/records/xml-archive';
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed (`from` and `to` are required `YYYY-MM-DD` dates and `from` cannot be after `to`), or the period holds more documents than the archive cap or would exceed its size cap (`verifactu_xml_archive_too_large`). Nothing is generated: narrow the period.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveError = PublicApiV1VerifactuRecordsXmlArchiveErrors[keyof PublicApiV1VerifactuRecordsXmlArchiveErrors];
+
+export type PublicApiV1VerifactuRecordsXmlArchiveResponses = {
+    /**
+     * A ZIP with one XML file per record of the period, exactly as stored: `facturacion/` for billing records and `eventos/` for events. It has no entries when the period has no records.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1VerifactuRecordsXmlArchiveResponse = PublicApiV1VerifactuRecordsXmlArchiveResponses[keyof PublicApiV1VerifactuRecordsXmlArchiveResponses];
+
 export type PublicApiV1AutomationsRulesDryRunData = {
     body: DryRunAutomationRuleV1Request;
     headers?: {
@@ -87268,6 +91453,10 @@ export type PublicApiV1InvoicesDuplicateResponses = {
      */
     201: {
         data: Invoice;
+        /**
+         * Notices about what the copy does NOT inherit from the original invoice. Present only when there is something to report, otherwise the key is absent. Today it carries one notice: the original was a final invoice that deducted advance payments (`ANTICIPO` lines), and the copy does not include those lines — an advance is only deducted in the final invoice it was applied to — so review the amounts and deduct the advance again if it applies. Advance invoices (`is_advance`) are copied as a draft that keeps the flag and need no notice.
+         */
+        warnings?: Array<string>;
     };
 };
 
@@ -87511,9 +91700,9 @@ export type PublicApiV1PdfTemplatesDuplicateData = {
         expected_version: number;
         name: string;
         /**
-         * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA) or `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet). A template never changes kind. Omitted, the copy keeps the kind of the source; `transport-document` or `logistic-sheet` on a commercial source creates a new control template that copies only the design (preset, branding, typography and colors). A control template cannot be duplicated as `commercial`.
+         * Template kind: `commercial` (invoice, quote, pro forma, delivery note, sales order and purchase order), `transport-document` (transport control document, DeCA), `logistic-sheet` (warehouse sheets: picking list, packing list, shipping label, transfer note, return sheet and receiving sheet) or `self-billing` (the three self-billing documents: purchase receipt, self-billed invoice and self-billing agreement; brand, font and colors plus its own footer and own text). Creating one needs the `self_billing` module. A template never changes kind. Omitted, the copy keeps the kind of the source; `transport-document`, `logistic-sheet` or `self-billing` on a commercial source creates a new control template that copies only the design (preset, branding, typography and colors; a self-billing copy leaves its footer and own texts empty). A control template cannot be duplicated as `commercial`. Creating a `self-billing` copy needs the `self_billing` module.
          */
-        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet';
+        document_kind?: 'commercial' | 'transport-document' | 'logistic-sheet' | 'self-billing';
         description?: string | null;
     };
     headers?: {
@@ -87717,6 +91906,83 @@ export type PublicApiV1InvoicesExportExcelResponses = {
 };
 
 export type PublicApiV1InvoicesExportExcelResponse = PublicApiV1InvoicesExportExcelResponses[keyof PublicApiV1InvoicesExportExcelResponses];
+
+export type PublicApiV1SelfBillingPoliceRegisterData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * First day of the period (`YYYY-MM-DD`, inclusive): by issue date.
+         */
+        from: string;
+        /**
+         * Last day of the period (`YYYY-MM-DD`, inclusive). It cannot be before `from` and the period cannot exceed 366 days.
+         */
+        to: string;
+        /**
+         * Id (UUID v7) of a purchase receipt or self-billed invoice series of your company, archived or not: only its documents are listed. Omit it for all series. Series of another company or type: 422.
+         */
+        series_id?: string;
+    };
+    url: '/companies/{company}/self-billing/police-register';
+};
+
+export type PublicApiV1SelfBillingPoliceRegisterErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The period holds more documents than the export cap allows (`export_document_cap_exceeded`). Nothing is generated and nothing is metered: narrow the period.
+     */
+    413: Error;
+    /**
+     * Validation failed (`invalid_param_value`: `from` and `to` are required `YYYY-MM-DD` dates, `series_id` is a UUID of a purchase receipt or self-billed invoice series of your company, and `error.param` names the field), or the period is not valid: `to` is before `from` or the period exceeds the maximum number of days (`police_register_period_invalid`, with `error.param` `to`). Nothing is generated.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingPoliceRegisterError = PublicApiV1SelfBillingPoliceRegisterErrors[keyof PublicApiV1SelfBillingPoliceRegisterErrors];
+
+export type PublicApiV1SelfBillingPoliceRegisterResponses = {
+    /**
+     * The police register of the period as an Excel file (`.xlsx`), as an attachment: one row per purchase receipt and per self-billed invoice issued in the period, with the voided ones marked and never left out.
+     */
+    200: Blob | File;
+};
+
+export type PublicApiV1SelfBillingPoliceRegisterResponse = PublicApiV1SelfBillingPoliceRegisterResponses[keyof PublicApiV1SelfBillingPoliceRegisterResponses];
 
 export type PublicApiV1ProjectsTasksExportData = {
     body?: never;
@@ -88760,6 +93026,65 @@ export type PublicApiV1PurchaseOrdersFindBySupplierReferenceResponses = {
 
 export type PublicApiV1PurchaseOrdersFindBySupplierReferenceResponse = PublicApiV1PurchaseOrdersFindBySupplierReferenceResponses[keyof PublicApiV1PurchaseOrdersFindBySupplierReferenceResponses];
 
+export type PublicApiV1PurchaseReceiptsFindByExternalIdData = {
+    body: FindPurchaseReceiptByExternalIdV1Request;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/find-by-external-id';
+};
+
+export type PublicApiV1PurchaseReceiptsFindByExternalIdErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsFindByExternalIdError = PublicApiV1PurchaseReceiptsFindByExternalIdErrors[keyof PublicApiV1PurchaseReceiptsFindByExternalIdErrors];
+
+export type PublicApiV1PurchaseReceiptsFindByExternalIdResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsFindByExternalIdResponse = PublicApiV1PurchaseReceiptsFindByExternalIdResponses[keyof PublicApiV1PurchaseReceiptsFindByExternalIdResponses];
+
 export type PublicApiV1QuotesFindByExternalIdData = {
     body: FindQuoteByExternalIdRequest;
     headers?: {
@@ -89120,6 +93445,65 @@ export type PublicApiV1SalesOrdersFindByExternalIdResponses = {
 };
 
 export type PublicApiV1SalesOrdersFindByExternalIdResponse = PublicApiV1SalesOrdersFindByExternalIdResponses[keyof PublicApiV1SalesOrdersFindByExternalIdResponses];
+
+export type PublicApiV1SelfBilledInvoicesFindByExternalIdData = {
+    body: FindSelfBilledInvoiceByExternalIdRequest;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/find-by-external-id';
+};
+
+export type PublicApiV1SelfBilledInvoicesFindByExternalIdErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesFindByExternalIdError = PublicApiV1SelfBilledInvoicesFindByExternalIdErrors[keyof PublicApiV1SelfBilledInvoicesFindByExternalIdErrors];
+
+export type PublicApiV1SelfBilledInvoicesFindByExternalIdResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesFindByExternalIdResponse = PublicApiV1SelfBilledInvoicesFindByExternalIdResponses[keyof PublicApiV1SelfBilledInvoicesFindByExternalIdResponses];
 
 export type PublicApiV1SeriesFindByCodeData = {
     body: FindSeriesByCodeRequest;
@@ -94001,7 +98385,7 @@ export type PublicApiV1PdfTemplatesDefaultsSetData = {
         company_template_id?: string | null;
         company_commercial_identity_id?: string | null;
         type_defaults?: Array<{
-            document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet';
+            document_type: 'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order' | 'transport-document' | 'logistic-sheet' | 'self-billing';
             purpose: 'complete' | 'simplified' | 'corrective' | 'simplified_corrective';
             template_id: string | null;
         }> | null;
@@ -94978,6 +99362,70 @@ export type PublicApiV1PurchaseOrdersStatsResponses = {
 
 export type PublicApiV1PurchaseOrdersStatsResponse = PublicApiV1PurchaseOrdersStatsResponses[keyof PublicApiV1PurchaseOrdersStatsResponses];
 
+export type PublicApiV1PurchaseReceiptsItpSummaryData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query: {
+        /**
+         * Month to summarize, as `YYYY-MM` (for example `2026-12`). A month without its leading zero, or outside `01` to `12`, returns 422 `invalid_param_value`.
+         */
+        month: string;
+    };
+    url: '/companies/{company}/purchase-receipts/itp-summary';
+};
+
+export type PublicApiV1PurchaseReceiptsItpSummaryErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsItpSummaryError = PublicApiV1PurchaseReceiptsItpSummaryErrors[keyof PublicApiV1PurchaseReceiptsItpSummaryErrors];
+
+export type PublicApiV1PurchaseReceiptsItpSummaryResponses = {
+    200: {
+        data: PurchaseReceiptItpSummary;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsItpSummaryResponse = PublicApiV1PurchaseReceiptsItpSummaryResponses[keyof PublicApiV1PurchaseReceiptsItpSummaryResponses];
+
 export type PublicApiV1PurchaseScansStatsData = {
     body?: never;
     headers?: {
@@ -95677,6 +100125,181 @@ export type PublicApiV1CompaniesSeatChargePreviewResponses = {
 };
 
 export type PublicApiV1CompaniesSeatChargePreviewResponse = PublicApiV1CompaniesSeatChargePreviewResponses[keyof PublicApiV1CompaniesSeatChargePreviewResponses];
+
+export type PublicApiV1SelfBilledInvoicesVerifactuGetData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/verifactu';
+};
+
+export type PublicApiV1SelfBilledInvoicesVerifactuGetErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesVerifactuGetError = PublicApiV1SelfBilledInvoicesVerifactuGetErrors[keyof PublicApiV1SelfBilledInvoicesVerifactuGetErrors];
+
+export type PublicApiV1SelfBilledInvoicesVerifactuGetResponses = {
+    200: SelfBilledInvoiceVeriFactuRecord;
+};
+
+export type PublicApiV1SelfBilledInvoicesVerifactuGetResponse = PublicApiV1SelfBilledInvoicesVerifactuGetResponses[keyof PublicApiV1SelfBilledInvoicesVerifactuGetResponses];
+
+export type PublicApiV1SelfBillingSettingsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing/settings';
+};
+
+export type PublicApiV1SelfBillingSettingsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingSettingsShowError = PublicApiV1SelfBillingSettingsShowErrors[keyof PublicApiV1SelfBillingSettingsShowErrors];
+
+export type PublicApiV1SelfBillingSettingsShowResponses = {
+    200: {
+        data: SelfBillingSettings;
+    };
+};
+
+export type PublicApiV1SelfBillingSettingsShowResponse = PublicApiV1SelfBillingSettingsShowResponses[keyof PublicApiV1SelfBillingSettingsShowResponses];
+
+export type PublicApiV1SelfBillingSettingsUpdateData = {
+    body?: UpdateSelfBillingSettingsV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing/settings';
+};
+
+export type PublicApiV1SelfBillingSettingsUpdateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingSettingsUpdateError = PublicApiV1SelfBillingSettingsUpdateErrors[keyof PublicApiV1SelfBillingSettingsUpdateErrors];
+
+export type PublicApiV1SelfBillingSettingsUpdateResponses = {
+    200: {
+        data: SelfBillingSettings;
+    };
+};
+
+export type PublicApiV1SelfBillingSettingsUpdateResponse = PublicApiV1SelfBillingSettingsUpdateResponses[keyof PublicApiV1SelfBillingSettingsUpdateResponses];
 
 export type PublicApiV1SeriesActivitiesData = {
     body?: never;
@@ -97336,7 +101959,7 @@ export type PublicApiV1VerifactuStatsData = {
          */
         date_to?: string;
         /**
-         * AEAT environment: `production` (the real AEAT) or `sandbox`. Records go to the environment of the instance, so its value returns every record and any other value none.
+         * AEAT environment: `production` (the real AEAT) or `sandbox`. A company sends all its records to one environment (`sandbox` in test mode), so that value returns every record and any other none.
          */
         environment?: string;
     };
@@ -98175,6 +102798,148 @@ export type PublicApiV1InvoicesIssueResponses = {
 
 export type PublicApiV1InvoicesIssueResponse = PublicApiV1InvoicesIssueResponses[keyof PublicApiV1InvoicesIssueResponses];
 
+export type PublicApiV1PurchaseReceiptsIssueData = {
+    body?: IssuePurchaseReceiptV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}/issue';
+};
+
+export type PublicApiV1PurchaseReceiptsIssueErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsIssueError = PublicApiV1PurchaseReceiptsIssueErrors[keyof PublicApiV1PurchaseReceiptsIssueErrors];
+
+export type PublicApiV1PurchaseReceiptsIssueResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsIssueResponse = PublicApiV1PurchaseReceiptsIssueResponses[keyof PublicApiV1PurchaseReceiptsIssueResponses];
+
+export type PublicApiV1SelfBilledInvoicesIssueData = {
+    body?: IssueSelfBilledInvoiceRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/issue';
+};
+
+export type PublicApiV1SelfBilledInvoicesIssueErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesIssueError = PublicApiV1SelfBilledInvoicesIssueErrors[keyof PublicApiV1SelfBilledInvoicesIssueErrors];
+
+export type PublicApiV1SelfBilledInvoicesIssueResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesIssueResponse = PublicApiV1SelfBilledInvoicesIssueResponses[keyof PublicApiV1SelfBilledInvoicesIssueResponses];
+
 export type PublicApiV1TransportDocumentsIssueData = {
     body?: never;
     headers: {
@@ -98703,6 +103468,10 @@ export type PublicApiV1AccountRequestLogsListData = {
          */
         company?: string;
         /**
+         * Where the request came in: `api` for calls to this public API or `mcp` for tool calls made through the assistant transport; any other value returns 422. Without it both sources are returned.
+         */
+        source?: 'api' | 'mcp';
+        /**
          * Number of logs to return, between 1 and 100 (default 50).
          */
         limit?: number;
@@ -99146,6 +103915,10 @@ export type PublicApiV1DevelopersRequestLogsListData = {
          * Environment of the API key that issued the request (live, test).
          */
         environment?: 'live' | 'test';
+        /**
+         * Where the request came in: `api` for calls to this public API or `mcp` for tool calls made through the assistant transport; any other value returns 422. Without it both sources are returned.
+         */
+        source?: 'api' | 'mcp';
         /**
          * Number of logs to return, between 1 and 100 (default 50).
          */
@@ -101882,7 +106655,12 @@ export type PublicApiV1InvoicesCorrectivesData = {
          */
         invoice: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Also return the corrective invoices still in draft (`status: draft`, `number: null`). Defaults to `false`: only the issued ones, which are the ones that count as rectified.
+         */
+        include_drafts?: boolean;
+    };
     url: '/companies/{company}/invoices/{invoice}/correctives';
 };
 
@@ -101903,6 +106681,10 @@ export type PublicApiV1InvoicesCorrectivesErrors = {
      * The requested resource does not exist or belongs to another company.
      */
     404: Error;
+    /**
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was.
+     */
+    422: Error;
     /**
      * Rate limit exceeded. Retry after the duration in `Retry-After`.
      */
@@ -104464,6 +109246,87 @@ export type PublicApiV1RecurringInvoicesLogsResponses = {
 
 export type PublicApiV1RecurringInvoicesLogsResponse = PublicApiV1RecurringInvoicesLogsResponses[keyof PublicApiV1RecurringInvoicesLogsResponses];
 
+export type PublicApiV1VerifactuRequirementRemissionsLinesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the requirement remission.
+         */
+        remission: string;
+    };
+    query?: {
+        /**
+         * Number of lines to return. Integer between 1 and 100. Defaults to 25. A non-integer or out-of-range value returns 400.
+         */
+        limit?: number;
+        /**
+         * Cursor for forward pagination: the `next_cursor` of the previous page, which is the `record_id` of its last line. Forward only; a malformed cursor returns 400.
+         */
+        starting_after?: string;
+        /**
+         * Result of the record in the remission. Exact match on `status`.
+         */
+        status?: 'pending' | 'accepted' | 'accepted_with_errors' | 'rejected' | 'duplicate' | 'not_sent';
+    };
+    url: '/companies/{company}/verifactu/requirement-remissions/{remission}/lines';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The remission does not exist or belongs to another company (`verifactu_requirement_remission_not_found`).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesError = PublicApiV1VerifactuRequirementRemissionsLinesErrors[keyof PublicApiV1VerifactuRequirementRemissionsLinesErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesResponses = {
+    /**
+     * A page of the records of the remission, in chain order, each with its AEAT result.
+     */
+    200: {
+        data: Array<VeriFactuRequirementRemissionLine>;
+        has_more: boolean;
+        next_cursor: string | null;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsLinesResponse = PublicApiV1VerifactuRequirementRemissionsLinesResponses[keyof PublicApiV1VerifactuRequirementRemissionsLinesResponses];
+
 export type PublicApiV1ReturnsCorrectiveCandidatesListData = {
     body?: never;
     headers?: {
@@ -106964,7 +111827,7 @@ export type PublicApiV1VerifactuRecordsListData = {
          */
         date_to?: string;
         /**
-         * AEAT environment: `production` (the real AEAT) or `sandbox`. Records go to the environment of the instance, so its value returns every record and any other value none.
+         * AEAT environment: `production` (the real AEAT) or `sandbox`. A company sends all its records to one environment (`sandbox` in test mode), so that value returns every record and any other none.
          */
         environment?: string;
     };
@@ -109671,6 +114534,68 @@ export type PublicApiV1RecurringInvoicesPreviewResponses = {
 
 export type PublicApiV1RecurringInvoicesPreviewResponse = PublicApiV1RecurringInvoicesPreviewResponses[keyof PublicApiV1RecurringInvoicesPreviewResponses];
 
+export type PublicApiV1VerifactuRequirementRemissionsPreviewData = {
+    body?: PreviewRequirementRemissionV1Request;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions/preview';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * A `record_ids` entry does not exist or belongs to another company (`verifactu_record_not_found`, with `error.param` `record_ids.N`, counted from 0).
+     */
+    404: Error;
+    /**
+     * Validation failed (`invalid_param_value`; a `reference` sent with anything other than ASCII letters and digits, or longer than 18 characters, has `error.param` `reference` and `error.errors[0].code` `parameter_invalid_value`), or a `record_ids` entry is not eligible (`verifactu_record_not_remittable_on_requirement`, with `error.param` `record_ids.N`). A selection above the cap per remission is not an error here: `max_records` reports it.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewError = PublicApiV1VerifactuRequirementRemissionsPreviewErrors[keyof PublicApiV1VerifactuRequirementRemissionsPreviewErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewResponses = {
+    /**
+     * What the remission would send: eligible records, envelopes and, with a `reference`, whether it is open, closed or in progress. Nothing was created and the AEAT was not called.
+     */
+    200: {
+        data: VeriFactuRequirementRemissionPreview;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsPreviewResponse = PublicApiV1VerifactuRequirementRemissionsPreviewResponses[keyof PublicApiV1VerifactuRequirementRemissionsPreviewResponses];
+
 export type PublicApiV1ReturnsRefundPreviewData = {
     body?: never;
     headers?: {
@@ -110170,7 +115095,7 @@ export type PublicApiV1PdfTemplatesPublishRevisionData = {
         base_preset?: 'classic' | 'modern' | 'minimal' | 'corporative' | 'premium';
         configuration?: PdfTemplateConfigurationChanges;
         /**
-         * Commercial document types the template serves. A `transport-document` or `logistic-sheet` template serves none of them: the list is empty and its only compatibility is the A4 format.
+         * Commercial document types the template serves. A `transport-document`, `logistic-sheet` or `self-billing` template serves none of them: the list is empty and its only compatibility is the A4 format.
          */
         supported_types?: Array<'invoice' | 'quote' | 'proforma' | 'delivery-note' | 'sales-order' | 'purchase-order'>;
         supported_purposes?: {
@@ -110837,6 +115762,77 @@ export type PublicApiV1TimeEntriesManualResponses = {
 
 export type PublicApiV1TimeEntriesManualResponse = PublicApiV1TimeEntriesManualResponses[keyof PublicApiV1TimeEntriesManualResponses];
 
+export type PublicApiV1SelfBilledInvoicesAcceptanceData = {
+    body: RecordSelfBilledInvoiceAcceptanceRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/acceptance';
+};
+
+export type PublicApiV1SelfBilledInvoicesAcceptanceErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The operation requires a payment that could not be completed: either no payment method is on file (`error.details.payment_setup_url` links to the Billing Portal where it can be set up), the immediate charge was declined by the payment provider, the account lacks the plan or add-on this operation bills against, the annual document limit is reached (`plan_limit_exceeded`, with `error.details.period_end` indicating the end of the period — wait until it has ended or upgrade the plan to continue now), or the account has reached its maximum usage (`storage_quota_exceeded`, raised by upload operations such as signing a delivery note or attaching a file to an expense — contact support before retrying). Nothing was created or modified — resolve the cause and retry the same request. Version note: `error.type` is `payment_required_error` from `Factuarea-Version: 2026-09-01` onwards; earlier versions receive `invalid_request_error` for the three codes that predate that cut (`payment_method_required`, `employee_seat_payment_method_required` and `employee_seat_charge_failed`; every other 402 code, such as `addon_required`, `plan_limit_exceeded` or the additional tax ID codes, is newer and always carries `payment_required_error`). `error.code` is stable across every version.
+     */
+    402: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesAcceptanceError = PublicApiV1SelfBilledInvoicesAcceptanceErrors[keyof PublicApiV1SelfBilledInvoicesAcceptanceErrors];
+
+export type PublicApiV1SelfBilledInvoicesAcceptanceResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesAcceptanceResponse = PublicApiV1SelfBilledInvoicesAcceptanceResponses[keyof PublicApiV1SelfBilledInvoicesAcceptanceResponses];
+
 export type PublicApiV1EmployeeBatchesRefreshQuoteData = {
     body: VersionedEmployeeBatchBody;
     headers: {
@@ -111141,6 +116137,482 @@ export type PublicApiV1ReturnsRefundResponses = {
 };
 
 export type PublicApiV1ReturnsRefundResponse = PublicApiV1ReturnsRefundResponses[keyof PublicApiV1ReturnsRefundResponses];
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the delivery note.
+         */
+        delivery_note: string;
+    };
+    query?: never;
+    url: '/companies/{company}/delivery-notes/{delivery_note}/public-link/regenerate';
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The delivery note does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateError = PublicApiV1DeliveryNotesPublicLinkRegenerateErrors[keyof PublicApiV1DeliveryNotesPublicLinkRegenerateErrors];
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1DeliveryNotesPublicLinkRegenerateResponse = PublicApiV1DeliveryNotesPublicLinkRegenerateResponses[keyof PublicApiV1DeliveryNotesPublicLinkRegenerateResponses];
+
+export type PublicApiV1InvoicesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the invoice.
+         */
+        invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/invoices/{invoice}/public-link/regenerate';
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The invoice does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateError = PublicApiV1InvoicesPublicLinkRegenerateErrors[keyof PublicApiV1InvoicesPublicLinkRegenerateErrors];
+
+export type PublicApiV1InvoicesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1InvoicesPublicLinkRegenerateResponse = PublicApiV1InvoicesPublicLinkRegenerateResponses[keyof PublicApiV1InvoicesPublicLinkRegenerateResponses];
+
+export type PublicApiV1ProformasPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the proforma.
+         */
+        proforma: string;
+    };
+    query?: never;
+    url: '/companies/{company}/proformas/{proforma}/public-link/regenerate';
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The proforma does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateError = PublicApiV1ProformasPublicLinkRegenerateErrors[keyof PublicApiV1ProformasPublicLinkRegenerateErrors];
+
+export type PublicApiV1ProformasPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1ProformasPublicLinkRegenerateResponse = PublicApiV1ProformasPublicLinkRegenerateResponses[keyof PublicApiV1ProformasPublicLinkRegenerateResponses];
+
+export type PublicApiV1QuotesPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the quote.
+         */
+        quote: string;
+    };
+    query?: never;
+    url: '/companies/{company}/quotes/{quote}/public-link/regenerate';
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The quote does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateError = PublicApiV1QuotesPublicLinkRegenerateErrors[keyof PublicApiV1QuotesPublicLinkRegenerateErrors];
+
+export type PublicApiV1QuotesPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1QuotesPublicLinkRegenerateResponse = PublicApiV1QuotesPublicLinkRegenerateResponses[keyof PublicApiV1QuotesPublicLinkRegenerateResponses];
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateData = {
+    body?: never;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the sales order.
+         */
+        sales_order: string;
+    };
+    query?: never;
+    url: '/companies/{company}/sales-orders/{sales_order}/public-link/regenerate';
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The sales order does not exist or belongs to another company; both answer the same.
+     */
+    404: Error;
+    /**
+     * The public link cannot be regenerated (`public_link_not_regenerable`): only an `active` link that has not expired can be, so a link that was never activated, was revoked or has expired is rejected and nothing changes. Activate or extend it first (`PATCH …/public-link`, or sharing the document), then regenerate.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateError = PublicApiV1SalesOrdersPublicLinkRegenerateErrors[keyof PublicApiV1SalesOrdersPublicLinkRegenerateErrors];
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateResponses = {
+    200: {
+        data: RegeneratedPublicLink;
+    };
+};
+
+export type PublicApiV1SalesOrdersPublicLinkRegenerateResponse = PublicApiV1SalesOrdersPublicLinkRegenerateResponses[keyof PublicApiV1SalesOrdersPublicLinkRegenerateResponses];
+
+export type PublicApiV1InvoicesRefundsCreateData = {
+    body: RegisterInvoiceRefundRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the invoice.
+         */
+        invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/invoices/{invoice}/refunds';
+};
+
+export type PublicApiV1InvoicesRefundsCreateErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * The request conflicts with data that already exists or with a request running at the same time. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `pdf_legal_source_changed`: the legal data of the invoice changed after its presentation was captured, so that presentation can no longer be delivered as it is. Create an explicit legal presentation revision and repeat the request. Nothing was sent or delivered. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     */
+    409: Error;
+    /**
+     * Validation failed, or the invoice cannot undergo the requested state transition (e.g. marking an already-paid invoice as paid, or editing an issued invoice — use a corrective instead). The `error.param` field identifies which input is invalid, if any. Issuing or annulling an invoice can also be rejected with `verifactu_not_eligible`: either a field of the invoice does not fit its billing record, or — only when the company has VeriFactu enabled in NO VERI*FACTU mode — it has no usable signing certificate (`error.subcode: signing_certificate_unavailable`; `error.param` is `certificate`, `representation` or `system_certificate`, depending on what is missing); in both cases the invoice stays exactly as it was.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1InvoicesRefundsCreateError = PublicApiV1InvoicesRefundsCreateErrors[keyof PublicApiV1InvoicesRefundsCreateErrors];
+
+export type PublicApiV1InvoicesRefundsCreateResponses = {
+    201: {
+        data: InvoicePaymentDetail;
+    };
+};
+
+export type PublicApiV1InvoicesRefundsCreateResponse = PublicApiV1InvoicesRefundsCreateResponses[keyof PublicApiV1InvoicesRefundsCreateResponses];
+
+export type PublicApiV1PurchaseInvoicesRegisterRefundData = {
+    body: RegisterPurchaseInvoiceRefundRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase invoice.
+         */
+        purchase_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-invoices/{purchase_invoice}/refunds';
+};
+
+export type PublicApiV1PurchaseInvoicesRegisterRefundErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed, or the expense cannot undergo the requested state transition (e.g. marking an already-received expense as received). The `error.param` field identifies which input is invalid, if any.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseInvoicesRegisterRefundError = PublicApiV1PurchaseInvoicesRegisterRefundErrors[keyof PublicApiV1PurchaseInvoicesRegisterRefundErrors];
+
+export type PublicApiV1PurchaseInvoicesRegisterRefundResponses = {
+    /**
+     * The newly registered supplier refund: a ledger entry with `kind: refund` and a negative `amount`.
+     */
+    201: {
+        data: PurchaseInvoicePayment;
+    };
+};
+
+export type PublicApiV1PurchaseInvoicesRegisterRefundResponse = PublicApiV1PurchaseInvoicesRegisterRefundResponses[keyof PublicApiV1PurchaseInvoicesRegisterRefundResponses];
 
 export type PublicApiV1ManagedAccountsClaimTokensCreateData = {
     body?: ReissueManagedAccountClaimV1Request;
@@ -111820,6 +117292,146 @@ export type PublicApiV1AccountConnectReturnDomainsDeleteResponses = {
 };
 
 export type PublicApiV1AccountConnectReturnDomainsDeleteResponse = PublicApiV1AccountConnectReturnDomainsDeleteResponses[keyof PublicApiV1AccountConnectReturnDomainsDeleteResponses];
+
+export type PublicApiV1ContactsLogoRemoveData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo';
+};
+
+export type PublicApiV1ContactsLogoRemoveErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoRemoveError = PublicApiV1ContactsLogoRemoveErrors[keyof PublicApiV1ContactsLogoRemoveErrors];
+
+export type PublicApiV1ContactsLogoRemoveResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoRemoveResponse = PublicApiV1ContactsLogoRemoveResponses[keyof PublicApiV1ContactsLogoRemoveResponses];
+
+export type PublicApiV1ContactsLogoUploadData = {
+    body: UploadContactLogoV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo';
+};
+
+export type PublicApiV1ContactsLogoUploadErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoUploadError = PublicApiV1ContactsLogoUploadErrors[keyof PublicApiV1ContactsLogoUploadErrors];
+
+export type PublicApiV1ContactsLogoUploadResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoUploadResponse = PublicApiV1ContactsLogoUploadResponses[keyof PublicApiV1ContactsLogoUploadResponses];
 
 export type PublicApiV1PurchaseOrdersLinesDeleteData = {
     body?: never;
@@ -115885,6 +121497,73 @@ export type PublicApiV1AccountNifTransfersRevokeResponses = {
 
 export type PublicApiV1AccountNifTransfersRevokeResponse = PublicApiV1AccountNifTransfersRevokeResponses[keyof PublicApiV1AccountNifTransfersRevokeResponses];
 
+export type PublicApiV1SelfBillingAgreementsRevokeData = {
+    body: RevokeSelfBillingAgreementRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}/revoke';
+};
+
+export type PublicApiV1SelfBillingAgreementsRevokeErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billing agreement request cannot be processed: a field failed validation or the terms are inconsistent (a validity that ends before it starts or starts before the signing date, a procedure `other` without description, a regime key outside `01`, `18` and `20`, a power without its date), a supplier that is not a supplier contact of your company, an agreement that is not active (editing or revoking a revoked one), a missing reason, or a signed copy that is not a PDF, a JPEG or a PNG of up to 10 MB.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsRevokeError = PublicApiV1SelfBillingAgreementsRevokeErrors[keyof PublicApiV1SelfBillingAgreementsRevokeErrors];
+
+export type PublicApiV1SelfBillingAgreementsRevokeResponses = {
+    200: {
+        data: SelfBillingAgreement;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsRevokeResponse = PublicApiV1SelfBillingAgreementsRevokeResponses[keyof PublicApiV1SelfBillingAgreementsRevokeResponses];
+
 export type PublicApiV1StorefrontKeysRevokeData = {
     body?: RevokeStorefrontKeyRequest;
     headers: {
@@ -116647,6 +122326,76 @@ export type PublicApiV1ContactsSearchResponses = {
 
 export type PublicApiV1ContactsSearchResponse = PublicApiV1ContactsSearchResponses[keyof PublicApiV1ContactsSearchResponses];
 
+export type PublicApiV1ContactsLogoSearchData = {
+    body?: never;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the contact.
+         */
+        contact: string;
+    };
+    query?: never;
+    url: '/companies/{company}/contacts/{contact}/logo/search';
+};
+
+export type PublicApiV1ContactsLogoSearchErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`). `company_inactive`: the company in the path is deactivated; reactivate it to operate.
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1ContactsLogoSearchError = PublicApiV1ContactsLogoSearchErrors[keyof PublicApiV1ContactsLogoSearchErrors];
+
+export type PublicApiV1ContactsLogoSearchResponses = {
+    /**
+     * `ContactLogoV1Resource`
+     */
+    200: {
+        data: ContactLogo;
+    };
+};
+
+export type PublicApiV1ContactsLogoSearchResponse = PublicApiV1ContactsLogoSearchResponses[keyof PublicApiV1ContactsLogoSearchResponses];
+
 export type PublicApiV1ProductsSearchData = {
     body?: never;
     headers?: {
@@ -117201,7 +122950,7 @@ export type PublicApiV1DeliveryNotesSendData = {
     /**
      * Delivery-note send accepts the `presentation_precondition` object with exactly seven fields and the optional `expected_presentation_uuid` and `expected_publication_id`. The object is required when revisioned presentation is enabled for the company and the delivery note has no retained capture yet (a missing object returns 428 `pdf_presentation_precondition_required`); an already captured delivery note is re-sent as captured without it and without creating a new version; otherwise it is ignored, as are the optional identities.
      */
-    body: SendDeliveryNoteRequest;
+    body?: SendDeliveryNoteRequest;
     headers: {
         /**
          * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
@@ -117808,6 +123557,73 @@ export type PublicApiV1SalesOrdersSendResponses = {
 };
 
 export type PublicApiV1SalesOrdersSendResponse = PublicApiV1SalesOrdersSendResponses[keyof PublicApiV1SalesOrdersSendResponses];
+
+export type PublicApiV1SelfBilledInvoicesSendData = {
+    body?: SendSelfBilledInvoiceRequest;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billed invoice.
+         */
+        self_billed_invoice: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billed-invoices/{self_billed_invoice}/send';
+};
+
+export type PublicApiV1SelfBilledInvoicesSendErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billed invoice request cannot be processed: a field failed validation (a waste code, a unit or a VAT rate that the treatment does not allow, an exemption cause, a retention outside 0 to 47), a supplier without an agreement in force on the date of the operation or without a valid Spanish tax ID, a cash payment of 1,000.00 euros or more, an invoice without lines, a signature that is not a PNG or JPEG image, an operation that its status does not allow (editing or deleting an issued invoice, issuing one twice, deciding twice, annulling a draft, sending a draft), a missing address for the copy or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBilledInvoicesSendError = PublicApiV1SelfBilledInvoicesSendErrors[keyof PublicApiV1SelfBilledInvoicesSendErrors];
+
+export type PublicApiV1SelfBilledInvoicesSendResponses = {
+    200: {
+        data: SelfBilledInvoice;
+    };
+};
+
+export type PublicApiV1SelfBilledInvoicesSendResponse = PublicApiV1SelfBilledInvoicesSendResponses[keyof PublicApiV1SelfBilledInvoicesSendResponses];
 
 export type PublicApiV1StockTransfersSendData = {
     body: SendStockTransferV1Request;
@@ -119761,6 +125577,68 @@ export type PublicApiV1MonthlyTimeRecordClosesShowResponses = {
 
 export type PublicApiV1MonthlyTimeRecordClosesShowResponse = PublicApiV1MonthlyTimeRecordClosesShowResponses[keyof PublicApiV1MonthlyTimeRecordClosesShowResponses];
 
+export type PublicApiV1VerifactuRequirementRemissionsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the requirement remission.
+         */
+        remission: string;
+    };
+    query?: never;
+    url: '/companies/{company}/verifactu/requirement-remissions/{remission}';
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The remission does not exist or belongs to another company (`verifactu_requirement_remission_not_found`).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowError = PublicApiV1VerifactuRequirementRemissionsShowErrors[keyof PublicApiV1VerifactuRequirementRemissionsShowErrors];
+
+export type PublicApiV1VerifactuRequirementRemissionsShowResponses = {
+    /**
+     * The requirement remission with its envelopes and the count of its records per result.
+     */
+    200: {
+        data: VeriFactuRequirementRemission;
+    };
+};
+
+export type PublicApiV1VerifactuRequirementRemissionsShowResponse = PublicApiV1VerifactuRequirementRemissionsShowResponses[keyof PublicApiV1VerifactuRequirementRemissionsShowResponses];
+
 export type PublicApiV1EmployeeSeatOfferRedemptionsShowData = {
     body?: never;
     headers?: {
@@ -119892,6 +125770,132 @@ export type PublicApiV1GestoriaSeatOfferRedemptionsShowResponses = {
 };
 
 export type PublicApiV1GestoriaSeatOfferRedemptionsShowResponse = PublicApiV1GestoriaSeatOfferRedemptionsShowResponses[keyof PublicApiV1GestoriaSeatOfferRedemptionsShowResponses];
+
+export type PublicApiV1SelfBillingAgreementsShowData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}';
+};
+
+export type PublicApiV1SelfBillingAgreementsShowErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsShowError = PublicApiV1SelfBillingAgreementsShowErrors[keyof PublicApiV1SelfBillingAgreementsShowErrors];
+
+export type PublicApiV1SelfBillingAgreementsShowResponses = {
+    200: {
+        data: SelfBillingAgreement;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsShowResponse = PublicApiV1SelfBillingAgreementsShowResponses[keyof PublicApiV1SelfBillingAgreementsShowResponses];
+
+export type PublicApiV1SelfBillingAgreementsUpdateData = {
+    body?: UpdateSelfBillingAgreementRequest;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the self-billing agreement.
+         */
+        self_billing_agreement: string;
+    };
+    query?: never;
+    url: '/companies/{company}/self-billing-agreements/{self_billing_agreement}';
+};
+
+export type PublicApiV1SelfBillingAgreementsUpdateErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range. `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The self-billing agreement request cannot be processed: a field failed validation or the terms are inconsistent (a validity that ends before it starts or starts before the signing date, a procedure `other` without description, a regime key outside `01`, `18` and `20`, a power without its date), a supplier that is not a supplier contact of your company, an agreement that is not active (editing or revoking a revoked one), a missing reason, or a signed copy that is not a PDF, a JPEG or a PNG of up to 10 MB.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1SelfBillingAgreementsUpdateError = PublicApiV1SelfBillingAgreementsUpdateErrors[keyof PublicApiV1SelfBillingAgreementsUpdateErrors];
+
+export type PublicApiV1SelfBillingAgreementsUpdateResponses = {
+    200: {
+        data: SelfBillingAgreement;
+    };
+};
+
+export type PublicApiV1SelfBillingAgreementsUpdateResponse = PublicApiV1SelfBillingAgreementsUpdateResponses[keyof PublicApiV1SelfBillingAgreementsUpdateResponses];
 
 export type PublicApiV1StockAvailabilityShowData = {
     body?: never;
@@ -121193,6 +127197,77 @@ export type PublicApiV1DeliveryNotesSignResponses = {
 };
 
 export type PublicApiV1DeliveryNotesSignResponse = PublicApiV1DeliveryNotesSignResponses[keyof PublicApiV1DeliveryNotesSignResponses];
+
+export type PublicApiV1PurchaseReceiptsSignData = {
+    body: SignPurchaseReceiptV1Request;
+    headers?: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency).
+         */
+        'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}/sign';
+};
+
+export type PublicApiV1PurchaseReceiptsSignErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The operation requires a payment that could not be completed: either no payment method is on file (`error.details.payment_setup_url` links to the Billing Portal where it can be set up), the immediate charge was declined by the payment provider, the account lacks the plan or add-on this operation bills against, the annual document limit is reached (`plan_limit_exceeded`, with `error.details.period_end` indicating the end of the period — wait until it has ended or upgrade the plan to continue now), or the account has reached its maximum usage (`storage_quota_exceeded`, raised by upload operations such as signing a delivery note or attaching a file to an expense — contact support before retrying). Nothing was created or modified — resolve the cause and retry the same request. Version note: `error.type` is `payment_required_error` from `Factuarea-Version: 2026-09-01` onwards; earlier versions receive `invalid_request_error` for the three codes that predate that cut (`payment_method_required`, `employee_seat_payment_method_required` and `employee_seat_charge_failed`; every other 402 code, such as `addon_required`, `plan_limit_exceeded` or the additional tax ID codes, is newer and always carries `payment_required_error`). `error.code` is stable across every version.
+     */
+    402: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsSignError = PublicApiV1PurchaseReceiptsSignErrors[keyof PublicApiV1PurchaseReceiptsSignErrors];
+
+export type PublicApiV1PurchaseReceiptsSignResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsSignResponse = PublicApiV1PurchaseReceiptsSignResponses[keyof PublicApiV1PurchaseReceiptsSignResponses];
 
 export type PublicApiV1RecurringInvoicesSkipData = {
     body?: never;
@@ -124634,6 +130709,73 @@ export type PublicApiV1InvoicesVoidResponses = {
 };
 
 export type PublicApiV1InvoicesVoidResponse = PublicApiV1InvoicesVoidResponses[keyof PublicApiV1InvoicesVoidResponses];
+
+export type PublicApiV1PurchaseReceiptsVoidData = {
+    body: VoidPurchaseReceiptV1Request;
+    headers: {
+        /**
+         * Client-generated opaque key (up to 255 characters; UUID v7 recommended) that makes retries safe: the first response is cached and replayed for repeats without re-executing the mutation. Reusing a key with a different body returns `422 idempotency_key_reused`; the values of secret fields (`password`, `secret`…) count as part of the body, so retrying with a corrected secret under the same key is a different request, never the replay of the earlier answer. See the [Idempotency guide](/guides/idempotency). **Required on this operation**: repeating it delivers an effect that cannot be taken back (an email sent, a file generated, a third-party call, a charge), so a request without this header is rejected with `422 idempotency_key_required` before any business logic runs.
+         */
+        'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+        /**
+         * Public identifier (UUID v7) of the purchase receipt.
+         */
+        purchase_receipt: string;
+    };
+    query?: never;
+    url: '/companies/{company}/purchase-receipts/{purchase_receipt}/void';
+};
+
+export type PublicApiV1PurchaseReceiptsVoidErrors = {
+    /**
+     * The request is syntactically malformed — e.g. an unknown query parameter, an integer parameter with non-numeric value, or a value outside the documented range.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * The purchase receipt request cannot be processed: a field failed validation (an identity document with a wrong control letter, a malformed waste code, an image that is not a PNG or JPEG signature), a cash payment of 1,000.00 euros or more, a seller that is a company, the identity of the seller not checked, a receipt without lines, an operation that its status does not allow (editing or deleting an issued receipt, issuing one twice, voiding a draft) or a quarter of the expense that is already filed.
+     */
+    422: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1PurchaseReceiptsVoidError = PublicApiV1PurchaseReceiptsVoidErrors[keyof PublicApiV1PurchaseReceiptsVoidErrors];
+
+export type PublicApiV1PurchaseReceiptsVoidResponses = {
+    200: {
+        data: PurchaseReceipt;
+    };
+};
+
+export type PublicApiV1PurchaseReceiptsVoidResponse = PublicApiV1PurchaseReceiptsVoidResponses[keyof PublicApiV1PurchaseReceiptsVoidResponses];
 
 export type WebhooksEventWebhookPayload = WebhookEventPayloadWritable;
 

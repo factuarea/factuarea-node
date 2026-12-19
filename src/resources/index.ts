@@ -50,6 +50,7 @@ import { ProjectsResource } from "./projects.js";
 import { PromotionsResource } from "./promotions.js";
 import { PurchaseInvoicesResource } from "./purchaseInvoices.js";
 import { PurchaseOrdersResource } from "./purchaseOrders.js";
+import { PurchaseReceiptsResource } from "./purchaseReceipts.js";
 import { PurchaseReorderSuggestionsResource } from "./purchaseReorderSuggestions.js";
 import { PurchaseScanEmailsResource } from "./purchaseScanEmails.js";
 import { PurchaseScansResource } from "./purchaseScans.js";
@@ -57,6 +58,10 @@ import { QuotesResource } from "./quotes.js";
 import { RecurringInvoicesResource } from "./recurringInvoices.js";
 import { ReturnsResource } from "./returns.js";
 import { SalesOrdersResource } from "./salesOrders.js";
+import { SelfBilledInvoicesResource } from "./selfBilledInvoices.js";
+import { SelfBillingResource } from "./selfBilling.js";
+import { SelfBillingAgreementsResource } from "./selfBillingAgreements.js";
+import { SelfBillingSettingsResource } from "./selfBillingSettings.js";
 import { SeriesResource } from "./series.js";
 import { ShopifyResource } from "./shopify.js";
 import { StockAvailabilityResource } from "./stockAvailability.js";
@@ -136,6 +141,7 @@ export { ProjectsResource } from "./projects.js";
 export { PromotionsResource } from "./promotions.js";
 export { PurchaseInvoicesResource } from "./purchaseInvoices.js";
 export { PurchaseOrdersResource } from "./purchaseOrders.js";
+export { PurchaseReceiptsResource } from "./purchaseReceipts.js";
 export { PurchaseReorderSuggestionsResource } from "./purchaseReorderSuggestions.js";
 export { PurchaseScanEmailsResource } from "./purchaseScanEmails.js";
 export { PurchaseScansResource } from "./purchaseScans.js";
@@ -143,6 +149,10 @@ export { QuotesResource } from "./quotes.js";
 export { RecurringInvoicesResource } from "./recurringInvoices.js";
 export { ReturnsResource } from "./returns.js";
 export { SalesOrdersResource } from "./salesOrders.js";
+export { SelfBilledInvoicesResource } from "./selfBilledInvoices.js";
+export { SelfBillingResource } from "./selfBilling.js";
+export { SelfBillingAgreementsResource } from "./selfBillingAgreements.js";
+export { SelfBillingSettingsResource } from "./selfBillingSettings.js";
 export { SeriesResource } from "./series.js";
 export { ShopifyResource } from "./shopify.js";
 export { StockAvailabilityResource } from "./stockAvailability.js";
@@ -223,6 +233,7 @@ export interface ResourceNamespaces {
   promotions: PromotionsResource;
   purchaseInvoices: PurchaseInvoicesResource;
   purchaseOrders: PurchaseOrdersResource;
+  purchaseReceipts: PurchaseReceiptsResource;
   purchaseReorderSuggestions: PurchaseReorderSuggestionsResource;
   purchaseScanEmails: PurchaseScanEmailsResource;
   purchaseScans: PurchaseScansResource;
@@ -230,6 +241,10 @@ export interface ResourceNamespaces {
   recurringInvoices: RecurringInvoicesResource;
   returns: ReturnsResource;
   salesOrders: SalesOrdersResource;
+  selfBilledInvoices: SelfBilledInvoicesResource;
+  selfBilling: SelfBillingResource;
+  selfBillingAgreements: SelfBillingAgreementsResource;
+  selfBillingSettings: SelfBillingSettingsResource;
   series: SeriesResource;
   shopify: ShopifyResource;
   stockAvailability: StockAvailabilityResource;
@@ -312,6 +327,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     promotions: new PromotionsResource(client),
     purchaseInvoices: new PurchaseInvoicesResource(client),
     purchaseOrders: new PurchaseOrdersResource(client),
+    purchaseReceipts: new PurchaseReceiptsResource(client),
     purchaseReorderSuggestions: new PurchaseReorderSuggestionsResource(client),
     purchaseScanEmails: new PurchaseScanEmailsResource(client),
     purchaseScans: new PurchaseScansResource(client),
@@ -319,6 +335,10 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     recurringInvoices: new RecurringInvoicesResource(client),
     returns: new ReturnsResource(client),
     salesOrders: new SalesOrdersResource(client),
+    selfBilledInvoices: new SelfBilledInvoicesResource(client),
+    selfBilling: new SelfBillingResource(client),
+    selfBillingAgreements: new SelfBillingAgreementsResource(client),
+    selfBillingSettings: new SelfBillingSettingsResource(client),
     series: new SeriesResource(client),
     shopify: new ShopifyResource(client),
     stockAvailability: new StockAvailabilityResource(client),
