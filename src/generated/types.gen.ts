@@ -6976,6 +6976,10 @@ export type CreateBusinessContactV1Request = {
     vat_id?: string | null;
     business_name?: string | null;
     commercial_name?: string | null;
+    /**
+     * Confirmation that another contact of the company may keep the same tax ID or alternative identification (for example another site or centre of the same entity). Send `true` only after confirming it with the person; without it, or with `false`, a fiscal identity already used by another contact is rejected with 409. It is a permission of this request: it is not stored and never returned.
+     */
+    allow_duplicate_tax_id?: boolean;
     address?: {
         line_1?: string | null;
         line_2?: string | null;
@@ -17012,12 +17016,27 @@ export type ImportBusinessContactsV1Request = {
      * Maximum file size: 10240 kilobytes.
      */
     file: Blob | File;
+    /**
+     * Map of contact field (a column of the import template) to file header. Omit it when the headers of the file are those of the template. Send one part per entry, named `mapping[name]`, or a single `mapping` part with the whole object as JSON.
+     */
     mapping?: {
         [key: string]: string;
     };
-    target_roles?: Array<'customer' | 'supplier' | 'lead'>;
+    /**
+     * Roles of the rows that state none. Send one part per role, each named `target_roles[]`. A single `target_roles` field with one role, or with several separated by commas, is also accepted; repeating `target_roles` without the brackets keeps only the last one.
+     */
+    'target_roles[]'?: Array<'customer' | 'supplier' | 'lead'>;
     conflict_strategy?: 'reject' | 'update' | 'merge';
+    /**
+     * When true, the rows are classified and nothing is imported. Send it as `true` or `false` (`1` and `0` are also accepted).
+     */
     dry_run?: boolean;
+    /**
+     * Earlier name of `target_roles[]`. A form field with this name is sent as `target_roles[]`.
+     *
+     * @deprecated
+     */
+    target_roles?: Array<'customer' | 'supplier' | 'lead'>;
 };
 
 /**
@@ -17051,7 +17070,7 @@ export type ImportPurchaseOrdersV1Request = {
      */
     file: Blob | File;
     /**
-     * Map of file column header to target field. It must include at least `document_number`, `supplier_tax_id`, `line_sku` and `line_quantity`.
+     * Map of file column header to target field. It must include at least `document_number`, `supplier_tax_id`, `line_sku` and `line_quantity`. Send one part per entry, named `mapping[Column header]`, or a single `mapping` part with the whole object as JSON; use JSON when a header contains `]`.
      */
     mapping: {
         [key: string]: string;
@@ -17067,13 +17086,13 @@ export type ImportSalesOrdersV1Request = {
      */
     file: Blob | File;
     /**
-     * Map of file column header to target field. It must include at least `document_number`, `date`, `buyer_name`, `line_description`, `line_quantity` and `line_price`.
+     * Map of file column header to target field. It must include at least `document_number`, `date`, `buyer_name`, `line_description`, `line_quantity` and `line_price`. Send one part per entry, named `mapping[Column header]`, or a single `mapping` part with the whole object as JSON; use JSON when a header contains `]`.
      */
     mapping: {
         [key: string]: string;
     };
     /**
-     * When true, series codes that do not exist yet are created automatically (named `Importada {code}`).
+     * When true, series codes that do not exist yet are created automatically (named `Importada {code}`). Send it as `true` or `false` (`1` and `0` are also accepted).
      */
     auto_create_series?: boolean;
 };
@@ -17087,7 +17106,7 @@ export type ImportWarehouseStockV1Request = {
      */
     file: Blob | File;
     /**
-     * Map of file column header to target field. It must include `warehouse_code` and `quantity`, plus `product_sku` or `product_external_id`.
+     * Map of file column header to target field. It must include `warehouse_code` and `quantity`, plus `product_sku` or `product_external_id`. Send one part per entry, named `mapping[Column header]`, or a single `mapping` part with the whole object as JSON; use JSON when a header contains `]`.
      */
     mapping: {
         [key: string]: string;
@@ -17106,7 +17125,7 @@ export type ImportWarehousesV1Request = {
      */
     file: Blob | File;
     /**
-     * Map of file column header to warehouse field. It must include at least `code`, `name`, `address_line1`, `city` and `postal_code`.
+     * Map of file column header to warehouse field. It must include at least `code`, `name`, `address_line1`, `city` and `postal_code`. Send one part per entry, named `mapping[Column header]`, or a single `mapping` part with the whole object as JSON; use JSON when a header contains `]`.
      */
     mapping: {
         [key: string]: string;
@@ -22978,11 +22997,23 @@ export type PreviewBusinessContactImportV1Request = {
      * Maximum file size: 10240 kilobytes.
      */
     file: Blob | File;
+    /**
+     * Map of contact field (a column of the import template) to file header. Omit it when the headers of the file are those of the template. Send one part per entry, named `mapping[name]`, or a single `mapping` part with the whole object as JSON.
+     */
     mapping?: {
         [key: string]: string;
     };
-    target_roles?: Array<'customer' | 'supplier' | 'lead'>;
+    /**
+     * Roles of the rows that state none. Send one part per role, each named `target_roles[]`. A single `target_roles` field with one role, or with several separated by commas, is also accepted; repeating `target_roles` without the brackets keeps only the last one.
+     */
+    'target_roles[]'?: Array<'customer' | 'supplier' | 'lead'>;
     conflict_strategy?: 'reject' | 'update' | 'merge';
+    /**
+     * Earlier name of `target_roles[]`. A form field with this name is sent as `target_roles[]`.
+     *
+     * @deprecated
+     */
+    target_roles?: Array<'customer' | 'supplier' | 'lead'>;
 };
 
 /**
@@ -41297,6 +41328,10 @@ export type UpdateBusinessContactV1Request = {
     vat_id?: string | null;
     business_name?: string | null;
     commercial_name?: string | null;
+    /**
+     * Confirmation that another contact of the company may keep the same tax ID or alternative identification (for example another site or centre of the same entity). Send `true` only after confirming it with the person; without it, or with `false`, a fiscal identity already used by another contact is rejected with 409. It is a permission of this request: it is not stored and never returned.
+     */
+    allow_duplicate_tax_id?: boolean;
     address?: {
         line_1?: string | null;
         line_2?: string | null;
@@ -69407,7 +69442,7 @@ export type PublicApiV1StorefrontOrdersConfirmPaymentErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `idempotency_key_in_use`: the same `Idempotency-Key` is still in flight on another request of the buyer that has not finished. Nothing was written by this one; wait a few seconds and retry with the SAME key: the retry returns the result of the first request instead of repeating the operation. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `pdf_legal_source_changed`: the legal data of the invoice changed after its presentation was captured, so that presentation can no longer be delivered as it is. Create an explicit legal presentation revision and repeat the request. Nothing was sent or delivered. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `idempotency_key_in_use`: the same `Idempotency-Key` is still in flight on another request of the buyer that has not finished. Nothing was written by this one; wait a few seconds and retry with the SAME key: the retry returns the result of the first request instead of repeating the operation. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `pdf_legal_source_changed`: the legal data of the invoice changed after its presentation was captured, so that presentation can no longer be delivered as it is. Create an explicit legal presentation revision and repeat the request. Nothing was sent or delivered. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -70235,7 +70270,7 @@ export type PublicApiV1SalesOrdersConvertToInvoiceErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `pdf_legal_source_changed`: the legal data of the invoice changed after its presentation was captured, so that presentation can no longer be delivered as it is. Create an explicit legal presentation revision and repeat the request. Nothing was sent or delivered. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `pdf_presentation_conflict`: the presentation of the document changed since you read it. The selection version or the presentation you referenced is no longer the current one, or another request captured it at the same time. Read the presentation again, review it and repeat the request: the server never substitutes a newer version for you. Nothing was changed. `pdf_presentation_context_changed`: what you reviewed no longer matches the document. Its content, the reviewed preview, the expected presentation or the requested format differ from the current ones. Refresh the preview, review it again and repeat the request with the new values. Nothing was changed. `pdf_legal_source_changed`: the legal data of the invoice changed after its presentation was captured, so that presentation can no longer be delivered as it is. Create an explicit legal presentation revision and repeat the request. Nothing was sent or delivered. `invoice_payment_terms_version_conflict`: the payment schedule of the invoice changed since the version you read. `details.current_version` is the current one and `details.recovery` is `reload_or_keep_local`: read the invoice again and repeat the request. Nothing was changed. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -71361,7 +71396,7 @@ export type PublicApiV1ContactsCreateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `idempotency_key_in_use`: another request with the same `Idempotency-Key` and the same API key is still running. Nothing was written by this one; retry after a few seconds with the same key and body to receive the result of the first request. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `idempotency_key_in_use`: another request with the same `Idempotency-Key` and the same API key is still running. Nothing was written by this one; retry after a few seconds with the same key and body to receive the result of the first request. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -80841,7 +80876,7 @@ export type PublicApiV1ContactsUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_already_exists` with `subcode` `external_id_already_exists`: another contact of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_already_exists` with `subcode` `external_id_already_exists`: another contact of the company already uses that `external_id`; `details.existing_resource_id` is its identifier.
      */
     409: Error;
     /**
@@ -102098,7 +102133,7 @@ export type PublicApiV1ContactsImportErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_already_exists` with `subcode` `external_id_already_exists`: another contact of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_already_exists` with `subcode` `external_id_already_exists`: another contact of the company already uses that `external_id`; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -102842,7 +102877,7 @@ export type PublicApiV1PurchaseReceiptsIssueErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -102913,7 +102948,7 @@ export type PublicApiV1SelfBilledInvoicesIssueErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `expense_number_taken`: another expense of the company already carries the number the document would take, so the expense it needs cannot be created. Nothing was issued and no number was consumed; review the numbering of the series or the expense that holds that number. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -103122,7 +103157,7 @@ export type PublicApiV1SalesOrdersLinkContactErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -127438,7 +127473,7 @@ export type PublicApiV1StorefrontOrdersCheckoutErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**
@@ -129919,7 +129954,7 @@ export type PublicApiV1StorefrontOrdersBuyerIdentityUpdateErrors = {
      */
     404: Error;
     /**
-     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
+     * The request conflicts with data that already exists or with a request running at the same time. `resource_already_exists` with `subcode` `tax_id_already_exists`: another contact of the company already has that fiscal identity; `details.existing_resource_id` is its identifier. When creating or updating a contact, if it really is another contact that shares the NIF (for example another site or centre of the same entity), repeat the request with `allow_duplicate_tax_id: true`; send it only once the person has confirmed it. On update it is only checked when the fiscal identity changes. `resource_conflict`: another request was reserving identifiers for the same kind of record at that moment and this one could not complete its reservation. Nothing was written; send the request again after a few seconds.
      */
     409: Error;
     /**

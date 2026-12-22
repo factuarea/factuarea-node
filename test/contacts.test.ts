@@ -118,4 +118,38 @@ describe("canonical contacts", () => {
     body.append("target_roles[]", "supplier");
     expect(await testClient().contacts[method](COMPANY, body)).toEqual({ data: { create: 1, invalid: 0 } });
   });
+
+  // The server reads the role list from `target_roles[]`: a repeated bare
+  // `target_roles` would keep only its last value.
+  describe.each(["previewImport", "import"] as const)("contact roles sent to %s", (method) => {
+    const snapshot = (form: FormData) => {
+      const parts: Array<[string, FormDataEntryValue]> = [];
+      form.forEach((value, name) => parts.push([name, value]));
+      return parts;
+    };
+
+    it.each<[string, Array<[string, string]>]>([
+      ["the former name, repeated", [["target_roles", "customer"], ["target_roles", "supplier"]]],
+      ["the former name, separated by commas", [["target_roles", "customer,supplier"]]],
+      ["the contract name, repeated", [["target_roles[]", "customer"], ["target_roles[]", "supplier"]]],
+    ])("arrive as a list with %s and leave the caller's form as it was", async (_label, fields) => {
+      const path = method === "previewImport" ? "/contacts/import/preview" : "/contacts/import";
+      let received = new FormData();
+      server.use(http.post(`${COMPANY_URL}${path}`, async ({ request }) => {
+        received = await request.formData();
+        return HttpResponse.json({ data: {} });
+      }));
+      const body = new FormData();
+      body.append("file", new Blob(["Name\nContact\n"], { type: "text/csv" }), "contacts.csv");
+      for (const [name, value] of fields) body.append(name, value);
+      const before = snapshot(body);
+
+      await testClient().contacts[method](COMPANY, body);
+
+      expect(received.getAll("target_roles[]")).toEqual(["customer", "supplier"]);
+      expect(received.has("target_roles")).toBe(false);
+      expect((received.get("file") as File).name).toBe("contacts.csv");
+      expect(snapshot(body)).toEqual(before);
+    });
+  });
 });
