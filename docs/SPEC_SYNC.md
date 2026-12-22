@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| self-billing, purchase receipts, VeriFactu XML and requirement remissions, contact logos, public-link regeneration and refunds (1022 operations over 815 paths) | `60a0cbcc542d0d897db233915b004e2c2619ef71ad262136d55722dfcfdc8c77` |
+| the previous export plus the contact import role list as `target_roles[]` and the shared tax ID confirmation (1022 operations over 815 paths)                  | `2395844c89b0a351f36325f41a52321df528428ffd62f40c25226d53b53ea97b` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`af90e4a07d3402cf677df11c50fd54c46d779a8ce5cc7422fd0e57e4a9fc33e0`.
+`5f7408a50146510d0a1585d07b3edd6bc1aeff17166d89da9174ed53ef060747`.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers

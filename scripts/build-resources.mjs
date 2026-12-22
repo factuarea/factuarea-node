@@ -108,6 +108,19 @@ const NO_RETRY_OPERATIONS = new Map([
   ],
 ]);
 
+/**
+ * Multipart list fields that shipped under their bare name (`target_roles`) and
+ * that the contract now publishes as `name[]`. A repeated bare field keeps only
+ * its last value on the server, so these operations send the form with every
+ * value under `name[]`, whichever name the caller used (see
+ * BRACKETED_LIST_SOURCE). The type alias for the old name is added in
+ * `openapi-ts.config.ts`.
+ */
+const BRACKETED_LIST_FIELDS = new Map([
+  ["public-api.v1.contacts.import", ["target_roles"]],
+  ["public-api.v1.contacts.preview_import", ["target_roles"]],
+]);
+
 /** Header parameters the client already manages (version, idempotency, profile). */
 const MANAGED_HEADERS = new Set(["idempotency-key", "factuarea-version", "x-active-profile"]);
 
@@ -396,6 +409,7 @@ for (const [path, methods] of Object.entries(spec.paths)) {
       idempotent: idempotencyRequiredOffPost(method, op, spec),
       operationId: op.operationId,
       legacyConfigSecond: LEGACY_CONFIG_SECOND.has(op.operationId),
+      listFields: BRACKETED_LIST_FIELDS.get(op.operationId) ?? [],
       summary: op.summary ?? "",
     };
     node.ops.push(entry);
@@ -443,6 +457,7 @@ function methodSource(entry) {
     idempotent,
     operationId,
     legacyConfigSecond,
+    listFields,
     summary,
   } = entry;
   const lines = [];
@@ -547,10 +562,18 @@ function methodSource(entry) {
   }
 
   // ---- Multipart upload
+  if (listFields.length > 0 && !mp) {
+    throw new Error(
+      `build-resources: ${operationId} is in BRACKETED_LIST_FIELDS but is not a multipart upload.`
+    );
+  }
   if (mp) {
     sig.push("formData: FormData", "config?: RequestConfig");
     lines.push(`  async ${action}(${sig.join(", ")}): Promise<${ret}> {`);
     lines.push(`    const path = ${pathExpr};`);
+    for (const field of listFields) {
+      lines.push(`    formData = bracketListField(formData, "${field}");`);
+    }
     lines.push(`    return this._sendForm<${ret}>(path, formData, config);`);
     lines.push(`  }`);
     return lines.join("\n");
@@ -607,6 +630,31 @@ function methodSource(entry) {
   lines.push(`  }`);
   return lines.join("\n");
 }
+
+/** Runtime half of BRACKETED_LIST_FIELDS, copied into the files that use it. */
+const BRACKETED_LIST_SOURCE = `/**
+ * The server reads a list from repeated \`name[]\` fields; a repeated bare \`name\`
+ * keeps only its last value. When the form uses the bare name (one value, or
+ * several separated by commas or semicolons), returns a copy with every value
+ * under \`name[]\`. Otherwise returns the form as it is.
+ */
+function bracketListField(form: FormData, name: string): FormData {
+  if (!form.has(name)) return form;
+  const listName = \`\${name}[]\`;
+  const items = new Set<string>();
+  const copy = new FormData();
+  form.forEach((value, field) => {
+    if ((field === name || field === listName) && typeof value === "string") {
+      for (const item of value.split(/[,;]+/)) {
+        if (item.trim() !== "") items.add(item.trim());
+      }
+      return;
+    }
+    copy.append(field, value);
+  });
+  for (const item of items) copy.append(listName, item);
+  return copy;
+}`;
 
 /**
  * A listing and a group of operations can share a name: `purchase_invoices.expense_categories`
@@ -780,7 +828,13 @@ for (const top of sortedTops) {
   }
   // The runtime half of a listing that is also a group, only where one exists.
   const usesCallableGroup = body.some((source) => source.includes("callableGroup("));
-  const parts = [fileHeader, ...(usesCallableGroup ? [CALLABLE_GROUP_SOURCE] : []), ...body];
+  const usesBracketedList = body.some((source) => source.includes("bracketListField("));
+  const parts = [
+    fileHeader,
+    ...(usesCallableGroup ? [CALLABLE_GROUP_SOURCE] : []),
+    ...(usesBracketedList ? [BRACKETED_LIST_SOURCE] : []),
+    ...body,
+  ];
 
   const fileName = `${top}.ts`;
   writeFileSync(join(outDir, fileName), parts.join("\n\n") + "\n", "utf8");
