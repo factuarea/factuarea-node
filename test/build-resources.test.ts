@@ -973,7 +973,8 @@ describe("committed resources", () => {
       expect(readFileSync(join(outDir, file), "utf8"), file).toBe(read(file));
     }
     expect(readdirSync(outDir).sort()).toEqual(readdirSync(join(repoRoot, "src", "resources")).sort());
-  });
+    // It runs the generator over the whole contract: several seconds on the CI machines.
+  }, 60_000);
 
   it.each([
     ["pdfTemplates.ts", "async publishRevision(company: string, template: string, body?: PublicApiV1PdfTemplatesPublishRevisionData[\"body\"]"],
