@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.1
+
+### Patch Changes
+
+- [#54](https://github.com/factuarea/factuarea-node/pull/54) [`e96b693`](https://github.com/factuarea/factuarea-node/commit/e96b6938bb3462bec32ab8f18d46b4686c65d869) Thanks [@Chelu97](https://github.com/Chelu97)! - Follow the published contract for contacts.
+
+  - The role list of `contacts.import` and `contacts.previewImport` is now named `target_roles[]`. The earlier `target_roles` name stays in the types, marked as deprecated, so existing code keeps compiling.
+  - Both methods send a `target_roles` form field as `target_roles[]`. Until now, repeating `target_roles` kept only its last role.
+  - `contacts.create` and `contacts.update` accept `allow_duplicate_tax_id`, to confirm that another contact may keep the same tax ID. The type of `contacts.bulkCreate` includes it too, but the API ignores it there.
+
 ## 0.19.0
 
 ### Minor Changes

@@ -10,6 +10,30 @@ import type { Page } from "../core/pagination.js";
 import type { PublicApiV1ContactsActivitiesResponses, PublicApiV1ContactsArchiveResponses, PublicApiV1ContactsAssignContactRoleResponses, PublicApiV1ContactsBulkArchiveData, PublicApiV1ContactsBulkArchiveResponses, PublicApiV1ContactsBulkChangeContactRoleStatusData, PublicApiV1ContactsBulkChangeContactRoleStatusResponses, PublicApiV1ContactsBulkCreateData, PublicApiV1ContactsBulkCreateResponses, PublicApiV1ContactsBulkDeleteData, PublicApiV1ContactsBulkDeleteResponses, PublicApiV1ContactsChangeContactRoleStatusData, PublicApiV1ContactsChangeContactRoleStatusResponses, PublicApiV1ContactsCreateData, PublicApiV1ContactsCreateResponses, PublicApiV1ContactsDeleteResponses, PublicApiV1ContactsFindByExternalIdData, PublicApiV1ContactsFindByExternalIdResponses, PublicApiV1ContactsFindByTaxIdData, PublicApiV1ContactsFindByTaxIdResponses, PublicApiV1ContactsImportResponses, PublicApiV1ContactsImportTemplateResponses, PublicApiV1ContactsImportsShowResponses, PublicApiV1ContactsLogoAcceptResponses, PublicApiV1ContactsLogoRemoveResponses, PublicApiV1ContactsLogoSearchResponses, PublicApiV1ContactsLogoUploadResponses, PublicApiV1ContactsOptionsResponses, PublicApiV1ContactsPreviewImportResponses, PublicApiV1ContactsRemoveContactRoleResponses, PublicApiV1ContactsRestoreResponses, PublicApiV1ContactsShowResponses, PublicApiV1ContactsStatsResponses, PublicApiV1ContactsUpdateBankAccountsData, PublicApiV1ContactsUpdateBankAccountsResponses, PublicApiV1ContactsUpdateCustomerProfileData, PublicApiV1ContactsUpdateCustomerProfileResponses, PublicApiV1ContactsUpdateData, PublicApiV1ContactsUpdateResponses, PublicApiV1ContactsUpdateSupplierProfileData, PublicApiV1ContactsUpdateSupplierProfileResponses, PublicApiV1ContactsVerifyCensusData, PublicApiV1ContactsVerifyCensusResponses } from "../generated/types.gen.js";
 
 
+/**
+ * The server reads a list from repeated `name[]` fields; a repeated bare `name`
+ * keeps only its last value. When the form uses the bare name (one value, or
+ * several separated by commas or semicolons), returns a copy with every value
+ * under `name[]`. Otherwise returns the form as it is.
+ */
+function bracketListField(form: FormData, name: string): FormData {
+  if (!form.has(name)) return form;
+  const listName = `${name}[]`;
+  const items = new Set<string>();
+  const copy = new FormData();
+  form.forEach((value, field) => {
+    if ((field === name || field === listName) && typeof value === "string") {
+      for (const item of value.split(/[,;]+/)) {
+        if (item.trim() !== "") items.add(item.trim());
+      }
+      return;
+    }
+    copy.append(field, value);
+  });
+  for (const item of items) copy.append(listName, item);
+  return copy;
+}
+
 export class ContactsLogoResource extends BaseResource {
   /** Accept a suggested contact logo */
   async accept(company: string, contact: string, config?: RequestConfig): Promise<PublicApiV1ContactsLogoAcceptResponses[200]> {
@@ -177,12 +201,14 @@ export class ContactsResource extends BaseResource {
   /** Import contacts */
   async import(company: string, formData: FormData, config?: RequestConfig): Promise<PublicApiV1ContactsImportResponses[200 | 202]> {
     const path = this.buildPath("/companies/{company}/contacts/import", { "company": company });
+    formData = bracketListField(formData, "target_roles");
     return this._sendForm<PublicApiV1ContactsImportResponses[200 | 202]>(path, formData, config);
   }
 
   /** Preview a contact import */
   async previewImport(company: string, formData: FormData, config?: RequestConfig): Promise<PublicApiV1ContactsPreviewImportResponses[200]> {
     const path = this.buildPath("/companies/{company}/contacts/import/preview", { "company": company });
+    formData = bracketListField(formData, "target_roles");
     return this._sendForm<PublicApiV1ContactsPreviewImportResponses[200]>(path, formData, config);
   }
 
