@@ -69,6 +69,24 @@ describe("webhook signature verification", () => {
     expect(() => verifyWebhook(eventBody, "t=123", SECRET)).toThrow(WebhookSignatureError);
   });
 
+  it("rejects an empty or blank secret, even when the signature was made with it", () => {
+    const now = 1_700_000_000_000;
+    for (const secret of ["", "  "]) {
+      const header = sign(eventBody, Math.floor(now / 1000), secret);
+      expect(() => verifyWebhook(eventBody, header, secret, { now })).toThrow(/signing secret/);
+    }
+  });
+
+  it("applies the default tolerance when the one given is not a number", () => {
+    const now = 1_700_000_000_000;
+    const options = { toleranceSeconds: Number(undefined), now };
+
+    expect(() => verifyWebhook(eventBody, sign(eventBody, Math.floor(now / 1000) - 600), SECRET, options)).toThrow(
+      /tolerance/,
+    );
+    expect(() => verifyWebhook(eventBody, sign(eventBody, Math.floor(now / 1000) - 200), SECRET, options)).not.toThrow();
+  });
+
   it("can skip the timestamp check with toleranceSeconds=0", () => {
     const header = sign(eventBody, 1); // ancient timestamp
     expect(() => verifyWebhook(eventBody, header, SECRET, { toleranceSeconds: 0 })).not.toThrow();

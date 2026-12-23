@@ -88,7 +88,7 @@ prod.environment;    // "live"
 ```ts
 new Factuarea({
   apiKey: "fact_live_…",        // required
-  baseUrl: "https://api.factuarea.com/v1", // override for self-hosted/staging
+  baseUrl: "https://api.factuarea.com/v1", // override for self-hosted/staging; https (or http to localhost)
   timeout: 60_000,              // per-request timeout in ms (default 60s)
   maxRetries: 2,                // retry attempts after the first try (default 2)
   factuareaVersion: "2026-06-01", // pinned API version header (default: this release's)

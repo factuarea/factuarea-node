@@ -109,7 +109,10 @@ export interface StorefrontPaginatedList<T> {
 export interface StorefrontTransportOptions {
   /** Publishable storefront credential (`sf_pk_…`). */
   publishableKey: string;
-  /** Override the base URL (staging, a local proxy). Default production v1. */
+  /**
+   * Override the base URL (staging, a local proxy). Default production v1.
+   * Must be `https://`; `http://` only for `localhost` and loopback addresses.
+   */
   baseUrl?: string;
   /** Per-request timeout in ms. Default 30000. */
   timeout?: number;
@@ -173,6 +176,32 @@ function safeJsonParse(text: string): unknown {
   }
 }
 
+/**
+ * The two address rules of the server client, written again on purpose: this
+ * entry point imports nothing from `src/core/` (see the header).
+ */
+function assertSecureBaseUrl(baseUrl: string): string {
+  let url: URL | undefined;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    url = undefined;
+  }
+  const loopback = /^(localhost|\[::1\]|127\.\d+\.\d+\.\d+)$/.test(url?.hostname ?? "");
+  if (url?.protocol === "https:" || (url?.protocol === "http:" && loopback)) {
+    return baseUrl;
+  }
+  throw new TypeError(
+    "Factuarea storefront: `baseUrl` must use https:// (http:// is only accepted for localhost and loopback addresses).",
+  );
+}
+
+/** Whether the URL parser would resolve a `.` or `..` segment of `path`. */
+function hasDotSegment(path: string): boolean {
+  const [pathname = ""] = path.replace(/[\t\n\r]/g, "").replace(/[\u0000-\u0020]+$/, "").split(/[?#]/, 1);
+  return pathname.split(/[/\\]/).some((segment) => /^(\.|%2e){1,2}$/i.test(segment));
+}
+
 export class StorefrontTransport {
   readonly #publishableKey: string;
   readonly #baseUrl: string;
@@ -187,7 +216,7 @@ export class StorefrontTransport {
     // The guard lives here too, not only in the client: whoever builds a
     // transport by hand gets the same rejection, at construction.
     this.#publishableKey = assertPublishableStorefrontKey(options.publishableKey);
-    this.#baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.#baseUrl = assertSecureBaseUrl(options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.#timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
     this.#maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.#defaultHeaders = options.defaultHeaders ?? {};
@@ -208,12 +237,19 @@ export class StorefrontTransport {
   buildPath(template: string, params: Record<string, string>): string {
     return template.replace(/\{([^}]+)\}/g, (_match, key: string) => {
       const value = params[key];
-      if (value === undefined || value === null || value === "") {
+      const segment = value === undefined || value === null ? "" : String(value);
+      if (segment === "") {
         throw new TypeError(
           `Factuarea storefront: missing path parameter \`${key}\` for ${template}.`,
         );
       }
-      return encodeURIComponent(value);
+      // Percent-encoding leaves dots as they are and the URL parser resolves them.
+      if (segment === "." || segment === "..") {
+        throw new TypeError(
+          `Factuarea storefront: path parameter \`${key}\` for ${template} cannot be "." or "..".`,
+        );
+      }
+      return encodeURIComponent(segment);
     });
   }
 
@@ -341,6 +377,11 @@ export class StorefrontTransport {
 
   #buildUrl(path: string, query?: StorefrontQuery): string {
     const normalized = path.startsWith("/") ? path : `/${path}`;
+    if (hasDotSegment(normalized)) {
+      throw new TypeError(
+        `Factuarea storefront: the request path cannot contain "." or ".." segments: ${JSON.stringify(path)}.`,
+      );
+    }
     const url = new URL(this.#baseUrl + normalized);
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value === undefined || value === null) {

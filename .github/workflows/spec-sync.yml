@@ -79,14 +79,19 @@ jobs:
     name: Sync spec & regenerate
     runs-on: ubuntu-latest
     steps:
+      # The generator, the build and the tests run code derived from the downloaded
+      # spec: the job token is not left in the checkout for them.
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # Dependency install scripts do not run: this job holds write permissions.
+      - run: npm ci --ignore-scripts
 
       - name: Download published spec
         run: |

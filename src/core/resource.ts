@@ -108,14 +108,22 @@ export abstract class BaseResource {
     this.client = client;
   }
 
-  /** Interpolates `{name}` path params into a path template. */
+  /**
+   * Interpolates `{name}` path params into a path template, each value
+   * percent-encoded into ONE segment. An empty value, `.` and `..` are refused:
+   * percent-encoding leaves dots as they are and the URL parser resolves them.
+   */
   protected buildPath(template: string, params: Record<string, string | number>): string {
     return template.replace(/\{([^}]+)\}/g, (_match, key: string) => {
       const value = params[key];
-      if (value === undefined || value === null || value === "") {
+      const segment = value === undefined || value === null ? "" : String(value);
+      if (segment === "") {
         throw new TypeError(`Factuarea: missing path parameter \`${key}\` for ${template}.`);
       }
-      return encodeURIComponent(String(value));
+      if (segment === "." || segment === "..") {
+        throw new TypeError(`Factuarea: path parameter \`${key}\` for ${template} cannot be "." or "..".`);
+      }
+      return encodeURIComponent(segment);
     });
   }
 

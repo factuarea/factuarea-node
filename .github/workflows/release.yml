@@ -44,11 +44,14 @@ jobs:
           registry-url: https://registry.npmjs.org
 
       # Trusted Publishing (OIDC) requires npm >= 11.5.1. setup-node ships an
-      # older npm, so pin a known-good version explicitly.
+      # older npm, so install an exact version, published at least 7 days before
+      # it was pinned here.
       - name: Ensure npm supports Trusted Publishing (OIDC)
-        run: npm install -g npm@^11.5.1
+        run: npm install -g --ignore-scripts npm@11.21.3
 
-      - run: npm ci
+      # Dependency install scripts do not run in the job that publishes, and
+      # none is needed to build or test.
+      - run: npm ci --ignore-scripts
 
       # Regenerated layer must match the committed spec (same gate as CI).
       - name: Verify generated layer is in sync with the spec

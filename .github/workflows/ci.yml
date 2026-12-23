@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Node ${{ matrix.node }}
@@ -19,7 +22,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      # Dependency install scripts do not run, and none is needed: tools with native binaries
+      # (esbuild) get them from their platform packages.
+      - run: npm ci --ignore-scripts
       - name: Verify generated layer is in sync with the spec
         run: |
           npm run generate
