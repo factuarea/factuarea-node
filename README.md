@@ -104,7 +104,7 @@ The request version `2026-11-01` adds the value `paused` to the `status` of a st
 
 Use `factuarea.contacts` for customer, supplier and lead identities. A contact can hold multiple roles, so creating a supplier relationship does not require duplicating an existing customer's identity. Sales documents still name their reference `client_id`, and purchases use `supplier_id`; both accept the canonical contact UUID with the corresponding active role.
 
-Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1022 operations over 815 paths, and the client exposes every namespace the resource layer builds (90 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `carriers`, `companies`, `contacts`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
+Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1168 operations over 924 paths, and the client exposes every namespace the resource layer builds (121 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `bankAccounts`, `bankConnectionAccounts`, `bankConnectionAuthorizations`, `bankConnections`, `bankDetectionFindings`, `bankInstitutions`, `bankInternalTransfers`, `bankLoans`, `bankPayments`, `bankPosition`, `bankReconciliationBatches`, `bankReconciliations`, `bankRuleProposals`, `bankRules`, `bankSettlementGroups`, `bankStatements`, `bankTransactionAttachments`, `bankTransactions`, `carriers`, `collectionAccountAssignments`, `companies`, `contacts`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `sepaBatches`, `sepaCreditorIdentifiers`, `sepaMandates`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReportPayments`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `treasuryAlertRules`, `treasuryBudgets`, `treasuryDetectedRecurrences`, `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryScheduledItems`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
 
 Nested groups are available too, such as `factuarea.products.gallery.upload(...)`, `factuarea.salesOrders.lines.create(...)` or `factuarea.storefront.products.variants.list(...)`.
 
@@ -238,6 +238,80 @@ Writes that cannot be undone (confirming, closing or cancelling an order, dispat
 
 `warehouses`, `warehouseStock` (opening stock per warehouse), `salesOrders` and `purchaseOrders` share the same import flow: `importTemplate(company)` downloads the template, `previewImport(company, formData)` checks a file without writing, `import(company, formData)` loads it, and `imports.show(company, id)` and `imports.errors(company, id)` read the outcome and the per-row outcome file. The template and the outcome file are `BinaryResponse` values. `stockMovements.list(company, params)` lists the stock movements of the company by date range and follows the cursor.
 
+### Banking and treasury
+
+Bank accounts, statements, movements, reconciliation, rules, loans, treasury forecasting, SEPA mandates and remittances, and bank payments. All of it lives on the company axis, so each call takes the company id first. Access depends on the company's plan and active modules, and with a `fact_test_` key banking and SEPA operations answer `403` `module_not_available_in_sandbox`.
+
+Connecting a bank and ordering payments from it are not available yet: listing banks and starting a connection answer `422` with the subcode `provider_not_released`, and verifying payees and creating an order answer `422` `bank_payment_not_released`. Import the statement file instead, and pay suppliers with a SEPA remittance.
+
+| Area | Resources |
+| --- | --- |
+| Accounts | `bankAccounts`, `collectionAccountAssignments` and `bankPosition` |
+| Statements and movements | `bankStatements`, `bankTransactions` and `bankTransactionAttachments` |
+| Connections | `bankInstitutions`, `bankConnections`, `bankConnectionAuthorizations` and `bankConnectionAccounts` |
+| Reconciliation and rules | `bankReconciliations`, `bankReconciliationBatches`, `bankRules` and `bankRuleProposals` |
+| Detection and loans | `bankDetectionFindings`, `bankInternalTransfers`, `bankSettlementGroups`, `taxReportPayments` and `bankLoans` (with `installments`) |
+| Treasury | `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryBudgets`, `treasuryAlertRules`, `treasuryScheduledItems` and `treasuryDetectedRecurrences` |
+| SEPA | `sepaCreditorIdentifiers`, `sepaMandates` and `sepaBatches` |
+| Payments | `bankPayments` |
+
+```ts
+// Import a statement: the preview writes nothing, then you confirm the same form.
+const statement = new FormData();
+statement.append("file", new Blob([await readFile("statement.csv")], { type: "text/csv" }), "statement.csv");
+statement.append("column_mapping", JSON.stringify({ Date: "operation_date", Concept: "description", Amount: "amount" }));
+const preview = await factuarea.bankStatements.importPreview(company, statement);
+if (preview.data.can_confirm) await factuarea.bankStatements.importConfirm(company, statement);
+
+// List movements; the iterator follows the cursor.
+for await (const item of await factuarea.bankTransactions.list(company, { status: ["pending"] })) {
+  const movement = item as BankTransaction;
+  console.log(movement.operation_date, movement.amount, movement.counterparty.iban_masked);
+}
+
+// Reconcile a movement with an invoice.
+await factuarea.bankTransactions.reconcile(
+  company,
+  movementId,
+  { allocations: [{ destination: { type: "sales_invoice", id: invoiceId }, amount: "121.00" }], payment_date: "2027-01-15" },
+  { idempotencyKey: `reconcile-${movementId}` },
+);
+
+// A rule, and the forecast.
+await factuarea.bankRules.create(company, {
+  name: "Bank fees",
+  conditions: [{ type: "description_contains", value: "FEE" }],
+  action: "categorize",
+  expense_category_id: categoryId,
+});
+const forecast = await factuarea.treasuryForecast.show(company, { horizon: 90 });
+console.log(forecast.data.projected_minimum);
+
+// Issue a direct debit remittance and download its SEPA file.
+const batch = await factuarea.sepaBatches.create(company, {
+  kind: "direct_debit",
+  scheme: "core",
+  company_bank_account_id: accountId,
+  creditor_identifier_id: creditorId,
+  requested_date: "2027-01-15",
+});
+await factuarea.sepaBatches.addItems(company, batch.data.id, { items: [{ invoice_id: invoiceId }] });
+await factuarea.sepaBatches.issue(company, batch.data.id);
+const file = await factuarea.sepaBatches.downloadFile(company, batch.data.id); // BinaryResponse (XML)
+
+// Order the payment of an expense. No money moves until the holder authorizes it at their bank.
+const order = { debtor_account_id: accountId, expense_id: expenseId };
+await factuarea.bankPayments.verifyPayees(company, order); // any result but a match goes in `payee_decisions`
+const payment = await factuarea.bankPayments.create(company, order, { idempotencyKey: `payment-${expenseId}` });
+console.log(payment.data.authorization_url); // secret: where the holder authorizes the order
+```
+
+- Amounts are decimal strings, never numbers.
+- The IBAN of a third party comes back masked (`counterparty.iban_masked`, `debtor_iban_masked`, `creditor_iban_masked`).
+- Account balances need the `bank_balances:read` scope: `bankPosition.show` and `treasuryReports.position` require it, and the treasury forecast leaves them out without it.
+- `bank_payments:read`, `bank_payments:write` and `bank_connections:connect` are privileged: `*` does not cover them, and only an API key that names them has them.
+- Irreversible operations (reconciling, issuing or closing a remittance, ordering a payment…) send an `Idempotency-Key` automatically; pin an `idempotencyKey` when you retry across processes.
+
 ## Purchase scans
 
 `purchaseScans` supports `create` (multipart batch), `list`, `show`, `stats`, `review`, `convert`, `duplicateResolution`, `retry`, `archive`, `restore` and `source` (binary). `purchaseScanEmails.list` returns inbound messages and attachment outcomes. Read operations require `purchase_invoices:read`, mutations `purchase_invoices:write`, and archive `purchase_invoices:delete`; the company's scanner/OCR entitlement must also be active.
@@ -361,6 +435,13 @@ const all = await page.toArray();
 
 The SDK manages cursors for you using the API's `next_cursor` / `has_more`.
 
+What a listing publishes next to its items (`meta`, `summary`, `highlights`, `counts`…) is in `page.body`, typed on the listings that publish something there, and every page brings its own:
+
+```ts
+const loans = await factuarea.bankLoans.list(company, { include_summary: true });
+console.log(loans.body.summary?.outstanding_principal, loans.body.meta?.total);
+```
+
 ## Automatic retries
 
 Transient failures — `429` (rate limit), `5xx` and network errors — are retried automatically with exponential backoff and full jitter, honouring the `Retry-After` header. Deterministic client errors (e.g. `422` validation) are **never** retried and surface immediately. Tune with `maxRetries` (globally or per request).
@@ -446,6 +527,8 @@ xml.body;            // raw ArrayBuffer
 ```
 
 The VAT registers file, `vatRegisters.export(company, book, { year, file_format })`, is one of them: an `xlsx` workbook or a CSV, and `contentType` tells which.
+
+Banking adds four: `bankTransactionAttachments.download(company, movement, attachment)` returns the stored PDF, image or XML; `bankTransactions.export(company, body)` an `xlsx` workbook or a CSV; `sepaBatches.downloadFile(company, batch)` the SEPA XML of an issued remittance; and `sepaMandates.pdf(company, mandate)` the mandate document.
 
 Endpoints that can answer with bytes, a JSON status document or no body (`invoices.pdf`, `quotes.pdf`, `proformas.pdf`, `deliveryNotes.pdf`, `pdfArtifacts.download`, `pdfTemplates.assetGet`) return a `BinaryOrJsonResponse`. Narrow on `kind` before touching the result:
 

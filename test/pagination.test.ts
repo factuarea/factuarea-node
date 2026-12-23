@@ -106,3 +106,48 @@ describe("auto-pagination", () => {
     expect(seen).toEqual([null, "p1"]);
   });
 });
+
+describe("what a listing publishes next to its items", () => {
+  const envelope = (page: 1 | 2) => ({
+    data: [{ id: String(page) }],
+    has_more: page === 1,
+    next_cursor: page === 1 ? "1" : null,
+    meta: { page },
+    summary: { open_total: page },
+  });
+
+  function loanPages() {
+    return http.get(`${COMPANY_URL}/bank-loans`, ({ request }) =>
+      HttpResponse.json(envelope(new URL(request.url).searchParams.has("starting_after") ? 2 : 1)),
+    );
+  }
+
+  it("is in page.body, and every page brings its own", async () => {
+    server.use(loanPages());
+    const first = await testClient().bankLoans.list(COMPANY, { include_summary: true });
+    const second = await first.getNextPage();
+
+    expect(first.body).toEqual(envelope(1));
+    expect(second?.body).toEqual(envelope(2));
+  });
+
+  it("leaves the items, the iteration and toArray as they were", async () => {
+    server.use(loanPages());
+    const page = await testClient().bankLoans.list(COMPANY);
+    const iterated: unknown[] = [];
+    for await (const item of page) {
+      iterated.push(item);
+    }
+
+    expect(page.data).toEqual([{ id: "1" }]);
+    expect(iterated).toEqual([{ id: "1" }, { id: "2" }]);
+    expect(await page.toArray()).toEqual([{ id: "1" }, { id: "2" }]);
+  });
+
+  it("is there on every listing, also one that publishes nothing else", async () => {
+    server.use(pageHandler());
+    const page = await testClient().invoices.list(COMPANY);
+
+    expect(page.body).toEqual({ data: [{ id: "1" }, { id: "2" }], has_more: true, next_cursor: "2" });
+  });
+});

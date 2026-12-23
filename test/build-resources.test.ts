@@ -957,6 +957,66 @@ function duplicateMembers(source: string): string[] {
   return found;
 }
 
+describe("cursor listings that publish something next to their items", () => {
+  const cursor = [{ name: "starting_after", in: "query", required: false, schema: { type: "string" } }];
+  const listing = (resource: string, own: Record<string, unknown>) => ({
+    get: {
+      operationId: `public-api.v1.${resource}.list`,
+      "x-speakeasy-group": resource,
+      parameters: cursor,
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              schema: {
+                allOf: [{ $ref: "#/components/schemas/PaginatedList" }, { type: "object", properties: own }],
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  const array = { type: "array" };
+
+  it("types page.body with the response of that operation, and leaves the other listings as they were", () => {
+    const dir = scratchDir();
+    const outDir = join(dir, "resources");
+    const typesPath = join(dir, "types.gen.ts");
+    writeFileSync(
+      typesPath,
+      ["Widgets", "Gadgets"]
+        .map((name) => `export type PublicApiV1${name}ListResponses = {\n    200: { data?: unknown[] };\n};\n`)
+        .join("\n"),
+      "utf8",
+    );
+    const specPath = writeSpec(dir, {
+      openapi: "3.1.0",
+      components: {
+        schemas: {
+          PaginatedList: {
+            type: "object",
+            properties: { object: { type: "string" }, data: array, has_more: {}, next_cursor: {} },
+          },
+        },
+      },
+      paths: {
+        "/widgets": listing("widgets", { data: array, summary: { type: "object" } }),
+        "/gadgets": listing("gadgets", { data: array }),
+      },
+    });
+
+    expect(run(specPath, outDir, typesPath).status).toBe(0);
+    const widgets = readFileSync(join(outDir, "widgets.ts"), "utf8");
+    expect(widgets).toContain("Promise<Page<unknown, PublicApiV1WidgetsListResponses[200]>>");
+    expect(widgets).toContain("return this._paginate<unknown, PublicApiV1WidgetsListResponses[200]>(");
+    expect(widgets).toContain("import type { PublicApiV1WidgetsListResponses }");
+    const gadgets = readFileSync(join(outDir, "gadgets.ts"), "utf8");
+    expect(gadgets).toContain("Promise<Page<unknown>>");
+    expect(gadgets).toContain("return this._paginate<unknown>(");
+  });
+});
+
 // The committed resources are the generator's output for the committed spec, and
 // the document-template operations are there, on the company axis, under the
 // names the contract promises. The

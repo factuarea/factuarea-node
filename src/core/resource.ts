@@ -182,13 +182,13 @@ export abstract class BaseResource {
     return response.data;
   }
 
-  protected async _paginate<T>(
+  protected async _paginate<T, B = Record<string, unknown>>(
     path: string,
     query: Record<string, unknown> | undefined,
     cursorParam: CursorParam,
     config?: RequestConfig,
-  ): Promise<Page<T>> {
-    return fetchPage<T>(this.client, path, flattenQuery(query), cursorParam, config);
+  ): Promise<Page<T, B>> {
+    return fetchPage<T, B>(this.client, path, flattenQuery(query), cursorParam, config);
   }
 
   protected async _binary(

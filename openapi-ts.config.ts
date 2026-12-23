@@ -2,7 +2,7 @@ import { defineConfig } from "@hey-api/openapi-ts";
 
 /**
  * Keeps the earlier name of the contact import role list in the types. The
- * contract publishes `target_roles[]`, and releases up to 0.19 typed the field
+ * contract publishes `target_roles[]`, and releases up to 0.19.0 typed the field
  * as `target_roles`, so both names stay and code written against the earlier one
  * still compiles. The resources send a `target_roles` form field under the new
  * name (`BRACKETED_LIST_FIELDS` in `scripts/build-resources.mjs`).
