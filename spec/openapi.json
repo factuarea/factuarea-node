@@ -31045,7 +31045,7 @@
     "/companies/{company}/purchase-invoices/{purchase_invoice}/attach-file": {
       "post": {
         "operationId": "public-api.v1.purchase_invoices.attach_file",
-        "description": "Upload the original PDF document for an expense as `multipart/form-data`. Replaces any previously attached file. Returns the updated expense.",
+        "description": "Upload the document of an expense as `multipart/form-data` (`file`): PDF, PNG, JPEG, XML or HTML, up to 10 MB. Replaces any previously attached file. Returns the updated expense.",
         "summary": "Attach a file to an expense",
         "tags": [
           "Purchase Invoices"
@@ -148689,7 +148689,7 @@
       },
       "post": {
         "operationId": "public-api.v1.products.video.upload",
-        "description": "Attach a video file (mp4, mov, avi or webm; up to 50 MB) to the product. Replaces any existing video.",
+        "description": "Attach a video file (mp4, mov, avi or webm; up to 10 MB) to the product. Replaces any existing video.",
         "summary": "Upload a video to a product",
         "tags": [
           "Products"
@@ -261299,7 +261299,7 @@
     "/companies/{company}/contacts/import": {
       "post": {
         "operationId": "public-api.v1.contacts.import",
-        "description": "Import contacts from CSV with target roles, field mapping, conflict strategy and optional `dry_run`.\n- Returns an `import_uuid` with 200 (sync) or 202 (queued); `dry_run` is synchronous and uses no quota.\n- Exhausted allowance returns 429 `import_row_quota_exceeded`; an empty file 422 subcode `empty_import`.\n- CSV, TXT, XLSX or XLS up to 10 MB.\n- A row whose `external_id` starts with the reserved prefix `channel-holder:` is invalid, with its error on `external_id`.",
+        "description": "Import contacts from CSV with target roles, field mapping, conflict strategy and optional `dry_run`.\n- Returns an `import_uuid` with 200 (sync) or 202 (queued); `dry_run` is synchronous and uses no quota.\n- Exhausted allowance returns 429 `import_row_quota_exceeded`; an empty file 422 subcode `empty_import`.\n- CSV, TXT, XLSX or XLS up to 10 MB and 25,000 data rows, or 422 `import_row_limit_exceeded`: split the file.\n- A row whose `external_id` starts with the reserved prefix `channel-holder:` is invalid, with its error on `external_id`.",
         "summary": "Import contacts",
         "tags": [
           "Contacts"
@@ -261730,6 +261730,19 @@
                   "$ref": "#/components/schemas/Error"
                 },
                 "examples": {
+                  "import_row_limit_exceeded": {
+                    "summary": "Split a file with more rows than admitted",
+                    "value": {
+                      "error": {
+                        "type": "invalid_request_error",
+                        "code": "import_row_limit_exceeded",
+                        "message": "El archivo trae 30.000 filas de datos y se admiten como máximo 25.000. Divídelo en varios archivos e impórtalos uno detrás de otro. No se ha importado ninguna fila.",
+                        "param": "file",
+                        "doc_url": "https://docs.factuarea.com/guides/errors#import_row_limit_exceeded",
+                        "request_id": "req_example"
+                      }
+                    }
+                  },
                   "empty_import": {
                     "summary": "Fill in the template before applying the import",
                     "value": {
@@ -326215,7 +326228,7 @@
     "/companies/{company}/contacts/import/preview": {
       "post": {
         "operationId": "public-api.v1.contacts.preview_import",
-        "description": "Validate a contact import without writing. Each row is classified as `create`, `update`, `add_role`, `merge_candidate`, `skip`, `conflict` or `invalid`; ambiguous identities are never merged automatically. A file containing only column headers returns 200 with total 0, no rows and source_headers preserved in their original order, so clients can inspect template columns before adding data.\n- A row whose `external_id` starts with the reserved prefix `channel-holder:` is invalid, with its error on `external_id`.",
+        "description": "Validate a contact import without writing. Each row is classified as `create`, `update`, `add_role`, `merge_candidate`, `skip`, `conflict` or `invalid`; ambiguous identities are never merged automatically. A file with only column headers returns 200 with total 0 and `source_headers` in their original order.\n- Up to 10 MB and 25,000 data rows; more rows return 422 `import_row_limit_exceeded`: split the file.\n- A row whose `external_id` starts with the reserved prefix `channel-holder:` is invalid, with its error on `external_id`.",
         "summary": "Preview a contact import",
         "tags": [
           "Contacts"
@@ -326400,7 +326413,49 @@
             "$ref": "#/components/responses/NotFoundCompanyAxis"
           },
           "422": {
-            "$ref": "#/components/responses/UnprocessableEntityIdempotentWriteRequiredIdempotencyKey"
+            "description": "Validation failed. The `error.param` field identifies which input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "import_row_limit_exceeded": {
+                    "summary": "Split a file with more rows than admitted",
+                    "value": {
+                      "error": {
+                        "type": "invalid_request_error",
+                        "code": "import_row_limit_exceeded",
+                        "message": "El archivo trae 30.000 filas de datos y se admiten como máximo 25.000. Divídelo en varios archivos e impórtalos uno detrás de otro. No se ha importado ninguna fila.",
+                        "param": "file",
+                        "doc_url": "https://docs.factuarea.com/guides/errors#import_row_limit_exceeded",
+                        "request_id": "req_example"
+                      }
+                    }
+                  },
+                  "idempotency_key_reused": {
+                    "$ref": "#/components/examples/middleware_error_idempotency_key_reused"
+                  },
+                  "invalid_idempotency_key_format": {
+                    "$ref": "#/components/examples/middleware_error_invalid_idempotency_key_format"
+                  },
+                  "idempotency_key_required": {
+                    "$ref": "#/components/examples/middleware_error_idempotency_key_required"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Identifier of this request (`req_` + ULID, or the value you sent, up to 40 characters). Quote it when contacting support.",
+                "schema": {
+                  "type": "string",
+                  "examples": [
+                    "req_01JQZP8K4M9N2T5V7X0Y3B6D8F"
+                  ]
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
@@ -431712,7 +431767,7 @@
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
-            "description": "Maximum file size: 51200 kilobytes."
+            "description": "The document of the expense: PDF, PNG, JPEG, XML or HTML, up to 10 MB."
           }
         },
         "required": [
@@ -470774,7 +470829,7 @@
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
-            "description": "Maximum file size: 10240 kilobytes."
+            "description": "CSV, TXT, XLSX or XLS file, up to 10 MB and 25,000 data rows; split a bigger file."
           },
           "mapping": {
             "type": "object",
@@ -488948,7 +489003,7 @@
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
-            "description": "Maximum file size: 10240 kilobytes."
+            "description": "CSV, TXT, XLSX or XLS file, up to 10 MB and 25,000 data rows; split a bigger file."
           },
           "mapping": {
             "type": "object",
@@ -550844,13 +550899,13 @@
       },
       "UploadProductVideoRequest": {
         "type": "object",
-        "description": "Upload the product video as `multipart/form-data`: the `video` field — mp4, mov, avi or webm, max 50 MB.",
+        "description": "Upload the product video as `multipart/form-data`: the `video` field — mp4, mov, avi or webm, max 10 MB.",
         "properties": {
           "video": {
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
-            "description": "Maximum file size: 51200 kilobytes."
+            "description": "Video file: mp4, mov, avi or webm, up to 10 MB."
           }
         },
         "required": [

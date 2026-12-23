@@ -2670,7 +2670,7 @@ export type AssignableStorefrontScopes = {
  */
 export type AttachPurchaseInvoiceFileRequest = {
     /**
-     * Maximum file size: 51200 kilobytes.
+     * The document of the expense: PDF, PNG, JPEG, XML or HTML, up to 10 MB.
      */
     file: Blob | File;
 };
@@ -17013,7 +17013,7 @@ export type Holiday = {
  */
 export type ImportBusinessContactsV1Request = {
     /**
-     * Maximum file size: 10240 kilobytes.
+     * CSV, TXT, XLSX or XLS file, up to 10 MB and 25,000 data rows; split a bigger file.
      */
     file: Blob | File;
     /**
@@ -22994,7 +22994,7 @@ export type PreparePdfArtifactRequest = {
  */
 export type PreviewBusinessContactImportV1Request = {
     /**
-     * Maximum file size: 10240 kilobytes.
+     * CSV, TXT, XLSX or XLS file, up to 10 MB and 25,000 data rows; split a bigger file.
      */
     file: Blob | File;
     /**
@@ -44910,11 +44910,11 @@ export type UploadProductGalleryImageRequest = {
 /**
  * UploadProductVideoRequest
  *
- * Upload the product video as `multipart/form-data`: the `video` field — mp4, mov, avi or webm, max 50 MB.
+ * Upload the product video as `multipart/form-data`: the `video` field — mp4, mov, avi or webm, max 10 MB.
  */
 export type UploadProductVideoRequest = {
     /**
-     * Maximum file size: 51200 kilobytes.
+     * Video file: mp4, mov, avi or webm, up to 10 MB.
      */
     video: Blob | File;
 };
@@ -113849,7 +113849,7 @@ export type PublicApiV1ContactsPreviewImportErrors = {
      */
     404: Error;
     /**
-     * Validation failed. The `error.param` field identifies which input is invalid. `idempotency_key_reused`: the `Idempotency-Key` was already used with a different body; send a new key or the same body. `invalid_param_format` on `Idempotency-Key`: the key must be 1 to 255 printable ASCII characters. `idempotency_key_required`: this operation requires the `Idempotency-Key` header; the message names the rejected operation.
+     * Validation failed. The `error.param` field identifies which input is invalid.
      */
     422: Error;
     /**
