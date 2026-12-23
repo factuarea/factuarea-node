@@ -34,7 +34,9 @@ What it does:
    [`test/spec-sync.test.ts`](../test/spec-sync.test.ts).
 3. If (and only if) it changed: re-pins the spec, runs `npm run generate`,
    typechecks, builds and tests, writes a changeset, and **opens a PR**
-   (`peter-evans/create-pull-request`). It **never pushes to `main` directly** —
+   (`peter-evans/create-pull-request`) from a separate job: the one that runs the
+   generator, the build and the tests has read-only permissions, and the one that
+   opens the PR only applies the resulting patch. It **never pushes to `main` directly** —
    a human reviews the diff and merges, which feeds the
    [Release](./RELEASING.md) flow.
 

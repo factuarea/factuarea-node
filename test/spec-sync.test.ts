@@ -236,3 +236,18 @@ describe("spec-sync trigger coverage", () => {
     ).toEqual([]);
   });
 });
+
+describe("spec-sync workflow permissions", () => {
+  it("runs the generated code in a job that cannot write to the repository", () => {
+    const source = readFileSync(workflow, "utf8");
+    const openPr = source.indexOf("\n  open-pr:\n");
+    expect(openPr).toBeGreaterThan(0);
+    const generation = source.slice(0, openPr);
+    const publication = source.slice(openPr);
+
+    expect(generation).toMatch(/^permissions:\n {2}contents: read\n(?! {2})/m);
+    expect(generation).not.toMatch(/^\s*[a-z-]+:\s*write\b/m);
+    expect(generation).toContain("npm run generate");
+    expect(publication).not.toMatch(/npm (ci|run|test)|node scripts/);
+  });
+});
