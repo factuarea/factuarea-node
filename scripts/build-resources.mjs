@@ -80,9 +80,11 @@ const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
  * CSV entry is what makes the whole response a file. The ERP imports
  * (warehouses, warehouse stock, sales orders and purchase orders) enter because
  * their error report and template downloads are files, and they are new
- * operations, so no published type changes.
+ * operations, so no published type changes. The bank movement export enters
+ * because it answers with a workbook or a CSV; it is a new operation too.
  */
 const BINARY_CSV_OPERATIONS = new Set([
+  "public-api.v1.bank_transactions.export",
   "public-api.v1.contacts.imports.errors",
   "public-api.v1.vat_registers.export",
   ...["warehouses", "warehouse_stock", "sales_orders", "purchase_orders"].flatMap((family) => [
@@ -243,6 +245,21 @@ function hasQuery(op) {
   return (op.parameters ?? []).some((p) => p.in === "query");
 }
 
+/** Root fields of the listing envelope; anything else is published next to the items. */
+const ENVELOPE_FIELDS = new Set(["object", "data", "has_more", "next_cursor"]);
+
+/** True when the success body of an operation declares something next to the items. */
+function publishesBesideItems(spec, op) {
+  const names = new Set();
+  const visit = (schema) => {
+    const node = resolveParam(spec, schema);
+    for (const name of Object.keys(node?.properties ?? {})) names.add(name);
+    for (const part of [...(node?.allOf ?? []), ...(node?.oneOf ?? []), ...(node?.anyOf ?? [])]) visit(part);
+  };
+  visit(resolveParam(spec, op.responses?.["200"])?.content?.["application/json"]?.schema);
+  return [...names].some((name) => !ENVELOPE_FIELDS.has(name));
+}
+
 function pathParams(op) {
   return (op.parameters ?? [])
     .filter((p) => p.in === "path")
@@ -262,6 +279,14 @@ function noRetryReason(op) {
   if (reason) return reason;
   return op["x-no-retry"] === true ? "marked x-no-retry in the spec" : null;
 }
+
+/**
+ * File downloads that offer `image/*` and no JSON success: they always answer
+ * with the stored file, so the note "Answers with JSON metadata by default" does
+ * not describe them. Only operations listed here lose the note; the downloads
+ * released before this set keep their generated documentation unchanged.
+ */
+const NO_JSON_NOTE_OPERATIONS = new Set(["public-api.v1.bank_transaction_attachments.download"]);
 
 /** True when a success response of the operation offers an `image/*` representation. */
 function hasImageResponse(op) {
@@ -404,12 +429,13 @@ for (const [path, methods] of Object.entries(spec.paths)) {
       bodyType: op.requestBody && !isMultipart(op) ? bodyTypeName(op.operationId) : null,
       acceptedType: jsonResponseType(op),
       successType: successType(op.operationId),
-      hasImage: hasImageResponse(op),
+      hasImage: hasImageResponse(op) && !NO_JSON_NOTE_OPERATIONS.has(op.operationId),
       isMultipart: isMultipart(op),
       idempotent: idempotencyRequiredOffPost(method, op, spec),
       operationId: op.operationId,
       legacyConfigSecond: LEGACY_CONFIG_SECOND.has(op.operationId),
       listFields: BRACKETED_LIST_FIELDS.get(op.operationId) ?? [],
+      besideItems: publishesBesideItems(spec, op),
       summary: op.summary ?? "",
     };
     node.ops.push(entry);
@@ -458,6 +484,7 @@ function methodSource(entry) {
     operationId,
     legacyConfigSecond,
     listFields,
+    besideItems,
     summary,
   } = entry;
   const lines = [];
@@ -508,17 +535,19 @@ function methodSource(entry) {
   // ---- Listing with cursor pagination -> Page<unknown>
   if (cursor) {
     sig.push("params?: Record<string, unknown>", "config?: RequestConfig");
+    // A listing that publishes something next to its items types `page.body`.
+    const typeArgs = besideItems && okType ? `unknown, ${okType}` : "unknown";
     lines.push(
-      `  async ${action}(${sig.join(", ")}): Promise<Page<unknown>> {`
+      `  async ${action}(${sig.join(", ")}): Promise<Page<${typeArgs}>> {`
     );
     if (callPathParams) {
       lines.push(`    const path = ${pathExpr};`);
       lines.push(
-        `    return this._paginate<unknown>(path, params, "${cursor}", config);`
+        `    return this._paginate<${typeArgs}>(path, params, "${cursor}", config);`
       );
     } else {
       lines.push(
-        `    return this._paginate<unknown>(${pathExpr}, params, "${cursor}", config);`
+        `    return this._paginate<${typeArgs}>(${pathExpr}, params, "${cursor}", config);`
       );
     }
     lines.push(`  }`);

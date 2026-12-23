@@ -670,3 +670,523 @@ describe("cableado de los espacios de nombres en el cliente público", () => {
     ).toHaveLength(13);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Banca y tesorería
+// ---------------------------------------------------------------------------
+
+// Las listas van escritas a mano a propósito: el diff en las dos direcciones
+// sigue en verde si el contrato pinado PIERDE una operación de banca y se
+// regenera (por ejemplo, al sincronizar con un documento que no la trae). Estas
+// no: nombran lo que falta.
+
+const BANKING_GROUPS = [
+  "bankAccounts",
+  "bankConnectionAccounts",
+  "bankConnectionAuthorizations",
+  "bankConnections",
+  "bankDetectionFindings",
+  "bankInstitutions",
+  "bankInternalTransfers",
+  "bankLoans",
+  "bankPayments",
+  "bankPosition",
+  "bankReconciliationBatches",
+  "bankReconciliations",
+  "bankRuleProposals",
+  "bankRules",
+  "bankSettlementGroups",
+  "bankStatements",
+  "bankTransactionAttachments",
+  "bankTransactions",
+  "collectionAccountAssignments",
+  "sepaBatches",
+  "sepaCreditorIdentifiers",
+  "sepaMandates",
+  "taxReportPayments",
+  "treasuryAlertRules",
+  "treasuryBudgets",
+  "treasuryDetectedRecurrences",
+  "treasuryForecast",
+  "treasuryOverview",
+  "treasuryReports",
+  "treasuryScenarios",
+  "treasuryScheduledItems",
+];
+
+const BANKING_METHODS = [
+  "bankAccounts.archive",
+  "bankAccounts.create",
+  "bankAccounts.list",
+  "bankAccounts.setDefault",
+  "bankAccounts.show",
+  "bankAccounts.update",
+  "bankConnectionAccounts.link",
+  "bankConnectionAccounts.list",
+  "bankConnectionAccounts.unlink",
+  "bankConnectionAuthorizations.create",
+  "bankConnectionAuthorizations.show",
+  "bankConnections.list",
+  "bankConnections.reauthorize",
+  "bankConnections.revoke",
+  "bankConnections.show",
+  "bankConnections.sync",
+  "bankDetectionFindings.confirm",
+  "bankDetectionFindings.dismiss",
+  "bankDetectionFindings.list",
+  "bankDetectionFindings.show",
+  "bankInstitutions.list",
+  "bankInternalTransfers.list",
+  "bankInternalTransfers.show",
+  "bankLoans.archive",
+  "bankLoans.create",
+  "bankLoans.earlyRepayment",
+  "bankLoans.installments.list",
+  "bankLoans.installments.update",
+  "bankLoans.list",
+  "bankLoans.schedulePreview",
+  "bankLoans.show",
+  "bankLoans.update",
+  "bankPayments.approve",
+  "bankPayments.cancel",
+  "bankPayments.create",
+  "bankPayments.list",
+  "bankPayments.show",
+  "bankPayments.verifyPayees",
+  "bankPosition.show",
+  "bankReconciliationBatches.create",
+  "bankReconciliationBatches.show",
+  "bankReconciliations.preview",
+  "bankRuleProposals.accept",
+  "bankRuleProposals.dismiss",
+  "bankRuleProposals.list",
+  "bankRules.create",
+  "bankRules.delete",
+  "bankRules.list",
+  "bankRules.reorder",
+  "bankRules.show",
+  "bankRules.update",
+  "bankSettlementGroups.list",
+  "bankSettlementGroups.show",
+  "bankStatements.delete",
+  "bankStatements.importConfirm",
+  "bankStatements.importPreview",
+  "bankStatements.list",
+  "bankStatements.show",
+  "bankTransactionAttachments.delete",
+  "bankTransactionAttachments.download",
+  "bankTransactionAttachments.list",
+  "bankTransactionAttachments.upload",
+  "bankTransactions.allocations",
+  "bankTransactions.categorize",
+  "bankTransactions.createExpense",
+  "bankTransactions.createManual",
+  "bankTransactions.deleteManual",
+  "bankTransactions.export",
+  "bankTransactions.ignore",
+  "bankTransactions.list",
+  "bankTransactions.reconcile",
+  "bankTransactions.reconciliationSuggestions",
+  "bankTransactions.reconciliationSuggestionsDismiss",
+  "bankTransactions.restore",
+  "bankTransactions.show",
+  "bankTransactions.split",
+  "bankTransactions.suggestCategories",
+  "bankTransactions.suggestions",
+  "bankTransactions.unreconcile",
+  "bankTransactions.update",
+  "collectionAccountAssignments.invoiceAssign",
+  "collectionAccountAssignments.invoiceRemove",
+  "collectionAccountAssignments.list",
+  "collectionAccountAssignments.seriesAssign",
+  "collectionAccountAssignments.seriesRemove",
+  "sepaBatches.addItems",
+  "sepaBatches.cancel",
+  "sepaBatches.close",
+  "sepaBatches.create",
+  "sepaBatches.delete",
+  "sepaBatches.downloadFile",
+  "sepaBatches.issue",
+  "sepaBatches.list",
+  "sepaBatches.markSent",
+  "sepaBatches.removeItem",
+  "sepaBatches.show",
+  "sepaBatches.statusReport",
+  "sepaBatches.updateItem",
+  "sepaCreditorIdentifiers.archive",
+  "sepaCreditorIdentifiers.create",
+  "sepaCreditorIdentifiers.list",
+  "sepaMandates.confirmB2b",
+  "sepaMandates.create",
+  "sepaMandates.delete",
+  "sepaMandates.evidence",
+  "sepaMandates.list",
+  "sepaMandates.pdf",
+  "sepaMandates.recordEvidence",
+  "sepaMandates.revoke",
+  "sepaMandates.show",
+  "sepaMandates.signatureLink",
+  "sepaMandates.signatureLinkGenerate",
+  "sepaMandates.signatureLinkRegenerate",
+  "sepaMandates.signatureLinkRevoke",
+  "sepaMandates.signatureLinkSend",
+  "taxReportPayments.list",
+  "taxReportPayments.show",
+  "treasuryAlertRules.create",
+  "treasuryAlertRules.delete",
+  "treasuryAlertRules.list",
+  "treasuryAlertRules.show",
+  "treasuryAlertRules.update",
+  "treasuryBudgets.create",
+  "treasuryBudgets.delete",
+  "treasuryBudgets.list",
+  "treasuryBudgets.show",
+  "treasuryBudgets.update",
+  "treasuryDetectedRecurrences.dismiss",
+  "treasuryDetectedRecurrences.list",
+  "treasuryDetectedRecurrences.restore",
+  "treasuryForecast.show",
+  "treasuryOverview.show",
+  "treasuryReports.budgetVsActual",
+  "treasuryReports.position",
+  "treasuryReports.realVsForecast",
+  "treasuryReports.unreconciledAging",
+  "treasuryScenarios.create",
+  "treasuryScenarios.delete",
+  "treasuryScenarios.list",
+  "treasuryScenarios.show",
+  "treasuryScenarios.update",
+  "treasuryScheduledItems.create",
+  "treasuryScheduledItems.delete",
+  "treasuryScheduledItems.list",
+  "treasuryScheduledItems.show",
+  "treasuryScheduledItems.update",
+];
+
+/** Escrituras con `Idempotency-Key` obligatoria en el contrato (ningún PATCH de banca la exige). */
+const BANKING_KEYED = [
+  "bank_accounts.archive",
+  "bank_connections.revoke",
+  "bank_detection_findings.confirm",
+  "bank_loans.archive",
+  "bank_loans.early_repayment",
+  "bank_loans.schedule_preview",
+  "bank_payments.approve",
+  "bank_payments.create",
+  "bank_reconciliation_batches.create",
+  "bank_rules.delete",
+  "bank_statements.delete",
+  "bank_statements.import_confirm",
+  "bank_statements.import_preview",
+  "bank_transaction_attachments.delete",
+  "bank_transaction_attachments.upload",
+  "bank_transactions.create_expense",
+  "bank_transactions.delete_manual",
+  "bank_transactions.export",
+  "bank_transactions.reconcile",
+  "bank_transactions.suggest_categories",
+  "bank_transactions.unreconcile",
+  "sepa_batches.cancel",
+  "sepa_batches.close",
+  "sepa_batches.issue",
+  "sepa_batches.mark_sent",
+  "sepa_batches.status_report",
+  "sepa_mandates.revoke",
+  "sepa_mandates.signature_link_regenerate",
+  "sepa_mandates.signature_link_revoke",
+  "sepa_mandates.signature_link_send",
+  "treasury_alert_rules.delete",
+  "treasury_budgets.delete",
+  "treasury_scenarios.delete",
+  "treasury_scheduled_items.delete",
+];
+
+/** Listados con cursor. */
+const BANKING_PAGINATED = [
+  "bankAccounts.list",
+  "bankConnections.list",
+  "bankDetectionFindings.list",
+  "bankInternalTransfers.list",
+  "bankLoans.installments.list",
+  "bankLoans.list",
+  "bankPayments.list",
+  "bankRuleProposals.list",
+  "bankRules.list",
+  "bankSettlementGroups.list",
+  "bankStatements.list",
+  "bankTransactions.list",
+  "collectionAccountAssignments.list",
+  "sepaBatches.list",
+  "sepaMandates.list",
+  "taxReportPayments.list",
+  "treasuryAlertRules.list",
+  "treasuryBudgets.list",
+  "treasuryDetectedRecurrences.list",
+  "treasuryScenarios.list",
+  "treasuryScheduledItems.list",
+];
+
+/** Listados que el contrato no pagina: se devuelven enteros. */
+const BANKING_UNPAGINATED_LISTS = [
+  "bankConnectionAccounts.list",
+  "bankInstitutions.list",
+  "bankTransactionAttachments.list",
+  "sepaCreditorIdentifiers.list",
+];
+
+const BANKING_DOWNLOADS = [
+  "bank_transaction_attachments.download",
+  "bank_transactions.export",
+  "sepa_batches.download_file",
+  "sepa_mandates.pdf",
+];
+
+/** Subidas; ninguna ofrece además un cuerpo JSON. */
+const BANKING_UPLOADS = [
+  "bank_loans.create",
+  "bank_loans.schedule_preview",
+  "bank_statements.import_confirm",
+  "bank_statements.import_preview",
+  "bank_transaction_attachments.upload",
+  "sepa_batches.status_report",
+];
+
+const BANKING_OPERATIONS = OPERATIONS.filter((op) => BANKING_GROUPS.includes(op.namespace[0]!));
+
+/** Lo que `contractOperations` no lee y estas pruebas necesitan. */
+const BANKING_DETAILS = new Map(
+  Object.values(SPEC.paths).flatMap((item) =>
+    Object.values(item).map((operation) => {
+      const parameters = (operation.parameters ?? []) as Array<{ name: string; in: string; required?: boolean }>;
+      const successes = Object.entries(operation.responses ?? {}).filter(([status]) => status.startsWith("2"));
+      return [
+        operation.operationId,
+        {
+          hasBody: operation.requestBody !== undefined,
+          hasQuery: parameters.some((p) => p.in === "query"),
+          requestTypes: Object.keys(operation.requestBody?.content ?? {}),
+          responseTypes: successes.flatMap(([, response]) => Object.keys(response.content ?? {})),
+          requiresKey: parameters.some(
+            (p) => p.in === "header" && p.name.toLowerCase() === "idempotency-key" && p.required === true,
+          ),
+        },
+      ] as const;
+    }),
+  ),
+);
+
+const details = (op: ContractOperation) => BANKING_DETAILS.get(op.operationId)!;
+const shortId = (op: ContractOperation) => op.operationId.replace("public-api.v1.", "");
+const isMultipartUpload = (op: ContractOperation) =>
+  details(op).requestTypes.some((type) => type.includes("multipart"));
+
+/** Respuestas que llegan como fichero. Local a banca: no cambia el `isBinary` que comparte el ERP. */
+const answersWithBytes = (type: string) => /pdf|xml|zip|csv|spreadsheetml|octet-stream|^image\//.test(type);
+
+/** Argumentos tras los parámetros de ruta: cuerpo, `FormData` o consulta, y las opciones si se pasan. */
+function bankingArgs(op: ContractOperation, options?: Record<string, unknown>): unknown[] {
+  const { hasBody, hasQuery } = details(op);
+  const slot: unknown[] = isMultipartUpload(op) ? [new FormData()] : hasBody ? [{}] : hasQuery ? [undefined] : [];
+  return options === undefined ? slot : [...slot, options];
+}
+
+/** Registra todo lo que sale del SDK y responde con `respond`. */
+function captureRequests(respond: () => Response): Array<{ method: string; pathname: string; contentType: string | null; key: string | null }> {
+  const seen: Array<{ method: string; pathname: string; contentType: string | null; key: string | null }> = [];
+  server.use(
+    http.all(`${BASE_URL}/*`, ({ request }) => {
+      seen.push({
+        method: request.method,
+        pathname: new URL(request.url).pathname,
+        contentType: request.headers.get("content-type"),
+        key: request.headers.get("idempotency-key"),
+      });
+      return respond();
+    }),
+  );
+  return seen;
+}
+
+const bytesResponse = (contentType: string) =>
+  HttpResponse.arrayBuffer(new Uint8Array([1, 2, 3]).buffer as ArrayBuffer, {
+    headers: { "Content-Type": contentType },
+  });
+
+function answerFor(op: ContractOperation): Response {
+  const fileType = details(op).responseTypes.find(answersWithBytes);
+  if (fileType !== undefined) return bytesResponse(fileType);
+  return HttpResponse.json(op.cursorParam ? { data: [], has_more: false, next_cursor: null } : { data: {} });
+}
+
+describe("superficie de banca y tesorería", () => {
+  it("publica exactamente estos métodos", () => {
+    expect(BANKING_OPERATIONS.map((op) => op.methodPath).sort()).toEqual(BANKING_METHODS);
+    const published = publicMethodPaths();
+    expect(BANKING_METHODS.filter((method) => !published.has(method))).toEqual([]);
+  });
+
+  it("cada familia es un recurso y ninguna pisa un miembro propio del cliente", () => {
+    const own = Object.entries(testClient())
+      .filter(([, value]) => !(value instanceof BaseResource))
+      .map(([name]) => name);
+    expect(own.length).toBeGreaterThan(0);
+    for (const group of BANKING_GROUPS) {
+      expect(resolveNamespace([group]), group).toBeInstanceOf(BaseResource);
+      expect(own, group).not.toContain(group);
+    }
+    expect(resolveNamespace(["bankLoans", "installments"]), "bankLoans.installments").toBeInstanceOf(BaseResource);
+  });
+
+  it("cada operación envía el verbo y la ruta del contrato, con su cuerpo y su tipo de respuesta", async () => {
+    const wrong: string[] = [];
+    for (const op of BANKING_OPERATIONS) {
+      const seen = captureRequests(() => answerFor(op));
+      const result = (await invoke(op, bankingArgs(op))) as { body?: unknown; contentType?: unknown } | undefined;
+      const sent = seen[0];
+      const expectedPath = new URL(`${BASE_URL}${concretePath(op)}`).pathname;
+      if (seen.length !== 1 || sent?.method !== op.method || sent.pathname !== expectedPath) {
+        wrong.push(`${op.operationId}: ${sent?.method} ${sent?.pathname}`);
+      }
+      if (isMultipartUpload(op) !== (sent?.contentType?.startsWith("multipart/form-data") ?? false)) {
+        wrong.push(`${op.operationId}: Content-Type ${String(sent?.contentType)}`);
+      }
+      const fileType = details(op).responseTypes.find(answersWithBytes);
+      const gotBytes = result?.body instanceof ArrayBuffer;
+      if (gotBytes !== (fileType !== undefined) || (gotBytes && result?.contentType !== fileType)) {
+        wrong.push(`${op.operationId}: respuesta ${String(result?.contentType)}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("las que exigen Idempotency-Key son exactamente estas", () => {
+    expect(BANKING_OPERATIONS.filter((op) => details(op).requiresKey).map(shortId).sort()).toEqual(BANKING_KEYED);
+    expect(BANKING_KEYED).toEqual(
+      expect.arrayContaining([
+        "bank_payments.approve",
+        "bank_payments.create",
+        "bank_transactions.reconcile",
+        "bank_transactions.unreconcile",
+        "sepa_batches.issue",
+      ]),
+    );
+  });
+
+  it("cada una la envía sola, y una clave manual la sustituye", async () => {
+    const wrong: string[] = [];
+    for (const op of BANKING_OPERATIONS.filter((candidate) => details(candidate).requiresKey)) {
+      const seen = captureRequests(() => answerFor(op));
+      await invoke(op, bankingArgs(op));
+      await invoke(op, bankingArgs(op, { idempotencyKey: "idem_manual" }));
+      const [automatic, manual] = seen.map((request) => request.key);
+      if (typeof automatic !== "string" || automatic === "idem_manual" || manual !== "idem_manual") {
+        wrong.push(`${shortId(op)}: ${JSON.stringify([automatic, manual])}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("ninguna lectura envía Idempotency-Key", async () => {
+    const reads = BANKING_OPERATIONS.filter((op) => op.method === "GET");
+    expect(reads.length).toBeGreaterThan(0);
+    const withKey: string[] = [];
+    for (const op of reads) {
+      const seen = captureRequests(() => answerFor(op));
+      await invoke(op, bankingArgs(op));
+      if (seen.length !== 1 || seen[0]!.key !== null) withKey.push(shortId(op));
+      server.resetHandlers();
+    }
+    expect(withKey).toEqual([]);
+  });
+
+  it("las descargas del contrato son estas cuatro", () => {
+    const downloads = BANKING_OPERATIONS.filter((op) => details(op).responseTypes.some(answersWithBytes));
+    expect(downloads.map(shortId).sort()).toEqual(BANKING_DOWNLOADS);
+  });
+
+  it("devuelven los bytes con el tipo de contenido del servidor", async () => {
+    const wrong: string[] = [];
+    for (const op of BANKING_OPERATIONS.filter((candidate) => BANKING_DOWNLOADS.includes(shortId(candidate)))) {
+      for (const type of details(op).responseTypes) {
+        captureRequests(() => bytesResponse(type));
+        const result = (await invoke(op, bankingArgs(op))) as { body?: ArrayBuffer; contentType?: string };
+        const bytes = result.body instanceof ArrayBuffer ? [...new Uint8Array(result.body)] : [];
+        if (result.contentType !== type || bytes.join() !== "1,2,3") wrong.push(`${shortId(op)}: ${type}`);
+        server.resetHandlers();
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("las subidas del contrato son estas seis y solo admiten multipart", () => {
+    const uploads = BANKING_OPERATIONS.filter(isMultipartUpload);
+    expect(uploads.map(shortId).sort()).toEqual(BANKING_UPLOADS);
+    for (const op of uploads) expect(details(op).requestTypes, shortId(op)).toEqual(["multipart/form-data"]);
+  });
+
+  it("entregan el FormData entero, con su frontera y sin JSON", async () => {
+    for (const op of BANKING_OPERATIONS.filter(isMultipartUpload)) {
+      let contentType: string | null = null;
+      let received = new FormData();
+      server.use(
+        http.all(`${BASE_URL}/*`, async ({ request }) => {
+          contentType = request.headers.get("content-type");
+          received = await request.formData();
+          return HttpResponse.json({ data: {} });
+        }),
+      );
+      const form = new FormData();
+      form.append("file", new Blob(["a;b\n1;2\n"], { type: "text/csv" }), "upload.csv");
+      form.append("note", "valor");
+      await invoke(op, [form]);
+      expect(contentType, shortId(op)).toMatch(/^multipart\/form-data; boundary=/);
+      expect(received.get("note"), shortId(op)).toBe("valor");
+      expect((received.get("file") as File).name, shortId(op)).toBe("upload.csv");
+      server.resetHandlers();
+    }
+  });
+
+  it("los listados con cursor son estos", () => {
+    const paginated = BANKING_OPERATIONS.filter((op) => op.cursorParam !== null);
+    expect(paginated.map((op) => op.methodPath).sort()).toEqual(BANKING_PAGINATED);
+    expect([...new Set(paginated.map((op) => op.cursorParam))]).toEqual(["starting_after"]);
+  });
+
+  it("avanzan por starting_after hasta agotar las dos páginas", async () => {
+    const wrong: string[] = [];
+    for (const op of BANKING_OPERATIONS.filter((candidate) => candidate.cursorParam !== null)) {
+      const cursors: Array<string | null> = [];
+      server.use(
+        http.all(`${BASE_URL}/*`, ({ request }) => {
+          const cursor = new URL(request.url).searchParams.get(op.cursorParam!);
+          cursors.push(cursor);
+          return HttpResponse.json(
+            cursor === null
+              ? { data: [{ id: "a" }], has_more: true, next_cursor: "cur_2" }
+              : { data: [{ id: "b" }], has_more: false, next_cursor: null },
+          );
+        }),
+      );
+      const page = (await invoke(op)) as Page<{ id: string }>;
+      const all = page instanceof Page ? await page.toArray() : [];
+      if (all.length !== 2 || cursors.length !== 2 || cursors[1] !== "cur_2") {
+        wrong.push(`${op.methodPath}: ${JSON.stringify(cursors)}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("los demás listados se devuelven enteros", async () => {
+    const plain = BANKING_OPERATIONS.filter((op) => op.action === "list" && op.cursorParam === null);
+    expect(plain.map((op) => op.methodPath).sort()).toEqual(BANKING_UNPAGINATED_LISTS);
+    for (const op of plain) {
+      const seen = captureRequests(() => answerFor(op));
+      expect(await invoke(op), op.methodPath).not.toBeInstanceOf(Page);
+      expect(seen, op.methodPath).toHaveLength(1);
+      server.resetHandlers();
+    }
+  });
+});

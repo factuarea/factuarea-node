@@ -10,7 +10,26 @@ import { AccountResource } from "./account.js";
 import { AdditionalNifSeatsResource } from "./additionalNifSeats.js";
 import { AgendaResource } from "./agenda.js";
 import { AutomationsResource } from "./automations.js";
+import { BankAccountsResource } from "./bankAccounts.js";
+import { BankConnectionAccountsResource } from "./bankConnectionAccounts.js";
+import { BankConnectionAuthorizationsResource } from "./bankConnectionAuthorizations.js";
+import { BankConnectionsResource } from "./bankConnections.js";
+import { BankDetectionFindingsResource } from "./bankDetectionFindings.js";
+import { BankInstitutionsResource } from "./bankInstitutions.js";
+import { BankInternalTransfersResource } from "./bankInternalTransfers.js";
+import { BankLoansResource } from "./bankLoans.js";
+import { BankPaymentsResource } from "./bankPayments.js";
+import { BankPositionResource } from "./bankPosition.js";
+import { BankReconciliationBatchesResource } from "./bankReconciliationBatches.js";
+import { BankReconciliationsResource } from "./bankReconciliations.js";
+import { BankRuleProposalsResource } from "./bankRuleProposals.js";
+import { BankRulesResource } from "./bankRules.js";
+import { BankSettlementGroupsResource } from "./bankSettlementGroups.js";
+import { BankStatementsResource } from "./bankStatements.js";
+import { BankTransactionAttachmentsResource } from "./bankTransactionAttachments.js";
+import { BankTransactionsResource } from "./bankTransactions.js";
 import { CarriersResource } from "./carriers.js";
+import { CollectionAccountAssignmentsResource } from "./collectionAccountAssignments.js";
 import { CompaniesResource } from "./companies.js";
 import { ContactsResource } from "./contacts.js";
 import { DeliveryNotesResource } from "./deliveryNotes.js";
@@ -62,6 +81,9 @@ import { SelfBilledInvoicesResource } from "./selfBilledInvoices.js";
 import { SelfBillingResource } from "./selfBilling.js";
 import { SelfBillingAgreementsResource } from "./selfBillingAgreements.js";
 import { SelfBillingSettingsResource } from "./selfBillingSettings.js";
+import { SepaBatchesResource } from "./sepaBatches.js";
+import { SepaCreditorIdentifiersResource } from "./sepaCreditorIdentifiers.js";
+import { SepaMandatesResource } from "./sepaMandates.js";
 import { SeriesResource } from "./series.js";
 import { ShopifyResource } from "./shopify.js";
 import { StockAvailabilityResource } from "./stockAvailability.js";
@@ -76,6 +98,7 @@ import { TaskLabelsResource } from "./taskLabels.js";
 import { TaskTimersResource } from "./taskTimers.js";
 import { TasksResource } from "./tasks.js";
 import { TaxCatalogResource } from "./taxCatalog.js";
+import { TaxReportPaymentsResource } from "./taxReportPayments.js";
 import { TaxReportsResource } from "./taxReports.js";
 import { TaxesResource } from "./taxes.js";
 import { TimeBalancesResource } from "./timeBalances.js";
@@ -83,6 +106,14 @@ import { TimeCorrectionsResource } from "./timeCorrections.js";
 import { TimeEntriesResource } from "./timeEntries.js";
 import { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 import { TransportDocumentsResource } from "./transportDocuments.js";
+import { TreasuryAlertRulesResource } from "./treasuryAlertRules.js";
+import { TreasuryBudgetsResource } from "./treasuryBudgets.js";
+import { TreasuryDetectedRecurrencesResource } from "./treasuryDetectedRecurrences.js";
+import { TreasuryForecastResource } from "./treasuryForecast.js";
+import { TreasuryOverviewResource } from "./treasuryOverview.js";
+import { TreasuryReportsResource } from "./treasuryReports.js";
+import { TreasuryScenariosResource } from "./treasuryScenarios.js";
+import { TreasuryScheduledItemsResource } from "./treasuryScheduledItems.js";
 import { UsersResource } from "./users.js";
 import { VatRegistersResource } from "./vatRegisters.js";
 import { VerifactuResource } from "./verifactu.js";
@@ -101,7 +132,26 @@ export { AccountResource } from "./account.js";
 export { AdditionalNifSeatsResource } from "./additionalNifSeats.js";
 export { AgendaResource } from "./agenda.js";
 export { AutomationsResource } from "./automations.js";
+export { BankAccountsResource } from "./bankAccounts.js";
+export { BankConnectionAccountsResource } from "./bankConnectionAccounts.js";
+export { BankConnectionAuthorizationsResource } from "./bankConnectionAuthorizations.js";
+export { BankConnectionsResource } from "./bankConnections.js";
+export { BankDetectionFindingsResource } from "./bankDetectionFindings.js";
+export { BankInstitutionsResource } from "./bankInstitutions.js";
+export { BankInternalTransfersResource } from "./bankInternalTransfers.js";
+export { BankLoansResource } from "./bankLoans.js";
+export { BankPaymentsResource } from "./bankPayments.js";
+export { BankPositionResource } from "./bankPosition.js";
+export { BankReconciliationBatchesResource } from "./bankReconciliationBatches.js";
+export { BankReconciliationsResource } from "./bankReconciliations.js";
+export { BankRuleProposalsResource } from "./bankRuleProposals.js";
+export { BankRulesResource } from "./bankRules.js";
+export { BankSettlementGroupsResource } from "./bankSettlementGroups.js";
+export { BankStatementsResource } from "./bankStatements.js";
+export { BankTransactionAttachmentsResource } from "./bankTransactionAttachments.js";
+export { BankTransactionsResource } from "./bankTransactions.js";
 export { CarriersResource } from "./carriers.js";
+export { CollectionAccountAssignmentsResource } from "./collectionAccountAssignments.js";
 export { CompaniesResource } from "./companies.js";
 export { ContactsResource } from "./contacts.js";
 export { DeliveryNotesResource } from "./deliveryNotes.js";
@@ -153,6 +203,9 @@ export { SelfBilledInvoicesResource } from "./selfBilledInvoices.js";
 export { SelfBillingResource } from "./selfBilling.js";
 export { SelfBillingAgreementsResource } from "./selfBillingAgreements.js";
 export { SelfBillingSettingsResource } from "./selfBillingSettings.js";
+export { SepaBatchesResource } from "./sepaBatches.js";
+export { SepaCreditorIdentifiersResource } from "./sepaCreditorIdentifiers.js";
+export { SepaMandatesResource } from "./sepaMandates.js";
 export { SeriesResource } from "./series.js";
 export { ShopifyResource } from "./shopify.js";
 export { StockAvailabilityResource } from "./stockAvailability.js";
@@ -167,6 +220,7 @@ export { TaskLabelsResource } from "./taskLabels.js";
 export { TaskTimersResource } from "./taskTimers.js";
 export { TasksResource } from "./tasks.js";
 export { TaxCatalogResource } from "./taxCatalog.js";
+export { TaxReportPaymentsResource } from "./taxReportPayments.js";
 export { TaxReportsResource } from "./taxReports.js";
 export { TaxesResource } from "./taxes.js";
 export { TimeBalancesResource } from "./timeBalances.js";
@@ -174,6 +228,14 @@ export { TimeCorrectionsResource } from "./timeCorrections.js";
 export { TimeEntriesResource } from "./timeEntries.js";
 export { TimeTrackingSettingsResource } from "./timeTrackingSettings.js";
 export { TransportDocumentsResource } from "./transportDocuments.js";
+export { TreasuryAlertRulesResource } from "./treasuryAlertRules.js";
+export { TreasuryBudgetsResource } from "./treasuryBudgets.js";
+export { TreasuryDetectedRecurrencesResource } from "./treasuryDetectedRecurrences.js";
+export { TreasuryForecastResource } from "./treasuryForecast.js";
+export { TreasuryOverviewResource } from "./treasuryOverview.js";
+export { TreasuryReportsResource } from "./treasuryReports.js";
+export { TreasuryScenariosResource } from "./treasuryScenarios.js";
+export { TreasuryScheduledItemsResource } from "./treasuryScheduledItems.js";
 export { UsersResource } from "./users.js";
 export { VatRegistersResource } from "./vatRegisters.js";
 export { VerifactuResource } from "./verifactu.js";
@@ -193,7 +255,26 @@ export interface ResourceNamespaces {
   additionalNifSeats: AdditionalNifSeatsResource;
   agenda: AgendaResource;
   automations: AutomationsResource;
+  bankAccounts: BankAccountsResource;
+  bankConnectionAccounts: BankConnectionAccountsResource;
+  bankConnectionAuthorizations: BankConnectionAuthorizationsResource;
+  bankConnections: BankConnectionsResource;
+  bankDetectionFindings: BankDetectionFindingsResource;
+  bankInstitutions: BankInstitutionsResource;
+  bankInternalTransfers: BankInternalTransfersResource;
+  bankLoans: BankLoansResource;
+  bankPayments: BankPaymentsResource;
+  bankPosition: BankPositionResource;
+  bankReconciliationBatches: BankReconciliationBatchesResource;
+  bankReconciliations: BankReconciliationsResource;
+  bankRuleProposals: BankRuleProposalsResource;
+  bankRules: BankRulesResource;
+  bankSettlementGroups: BankSettlementGroupsResource;
+  bankStatements: BankStatementsResource;
+  bankTransactionAttachments: BankTransactionAttachmentsResource;
+  bankTransactions: BankTransactionsResource;
   carriers: CarriersResource;
+  collectionAccountAssignments: CollectionAccountAssignmentsResource;
   companies: CompaniesResource;
   contacts: ContactsResource;
   deliveryNotes: DeliveryNotesResource;
@@ -245,6 +326,9 @@ export interface ResourceNamespaces {
   selfBilling: SelfBillingResource;
   selfBillingAgreements: SelfBillingAgreementsResource;
   selfBillingSettings: SelfBillingSettingsResource;
+  sepaBatches: SepaBatchesResource;
+  sepaCreditorIdentifiers: SepaCreditorIdentifiersResource;
+  sepaMandates: SepaMandatesResource;
   series: SeriesResource;
   shopify: ShopifyResource;
   stockAvailability: StockAvailabilityResource;
@@ -259,6 +343,7 @@ export interface ResourceNamespaces {
   taskTimers: TaskTimersResource;
   tasks: TasksResource;
   taxCatalog: TaxCatalogResource;
+  taxReportPayments: TaxReportPaymentsResource;
   taxReports: TaxReportsResource;
   taxes: TaxesResource;
   timeBalances: TimeBalancesResource;
@@ -266,6 +351,14 @@ export interface ResourceNamespaces {
   timeEntries: TimeEntriesResource;
   timeTrackingSettings: TimeTrackingSettingsResource;
   transportDocuments: TransportDocumentsResource;
+  treasuryAlertRules: TreasuryAlertRulesResource;
+  treasuryBudgets: TreasuryBudgetsResource;
+  treasuryDetectedRecurrences: TreasuryDetectedRecurrencesResource;
+  treasuryForecast: TreasuryForecastResource;
+  treasuryOverview: TreasuryOverviewResource;
+  treasuryReports: TreasuryReportsResource;
+  treasuryScenarios: TreasuryScenariosResource;
+  treasuryScheduledItems: TreasuryScheduledItemsResource;
   users: UsersResource;
   vatRegisters: VatRegistersResource;
   verifactu: VerifactuResource;
@@ -287,7 +380,26 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     additionalNifSeats: new AdditionalNifSeatsResource(client),
     agenda: new AgendaResource(client),
     automations: new AutomationsResource(client),
+    bankAccounts: new BankAccountsResource(client),
+    bankConnectionAccounts: new BankConnectionAccountsResource(client),
+    bankConnectionAuthorizations: new BankConnectionAuthorizationsResource(client),
+    bankConnections: new BankConnectionsResource(client),
+    bankDetectionFindings: new BankDetectionFindingsResource(client),
+    bankInstitutions: new BankInstitutionsResource(client),
+    bankInternalTransfers: new BankInternalTransfersResource(client),
+    bankLoans: new BankLoansResource(client),
+    bankPayments: new BankPaymentsResource(client),
+    bankPosition: new BankPositionResource(client),
+    bankReconciliationBatches: new BankReconciliationBatchesResource(client),
+    bankReconciliations: new BankReconciliationsResource(client),
+    bankRuleProposals: new BankRuleProposalsResource(client),
+    bankRules: new BankRulesResource(client),
+    bankSettlementGroups: new BankSettlementGroupsResource(client),
+    bankStatements: new BankStatementsResource(client),
+    bankTransactionAttachments: new BankTransactionAttachmentsResource(client),
+    bankTransactions: new BankTransactionsResource(client),
     carriers: new CarriersResource(client),
+    collectionAccountAssignments: new CollectionAccountAssignmentsResource(client),
     companies: new CompaniesResource(client),
     contacts: new ContactsResource(client),
     deliveryNotes: new DeliveryNotesResource(client),
@@ -339,6 +451,9 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     selfBilling: new SelfBillingResource(client),
     selfBillingAgreements: new SelfBillingAgreementsResource(client),
     selfBillingSettings: new SelfBillingSettingsResource(client),
+    sepaBatches: new SepaBatchesResource(client),
+    sepaCreditorIdentifiers: new SepaCreditorIdentifiersResource(client),
+    sepaMandates: new SepaMandatesResource(client),
     series: new SeriesResource(client),
     shopify: new ShopifyResource(client),
     stockAvailability: new StockAvailabilityResource(client),
@@ -353,6 +468,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     taskTimers: new TaskTimersResource(client),
     tasks: new TasksResource(client),
     taxCatalog: new TaxCatalogResource(client),
+    taxReportPayments: new TaxReportPaymentsResource(client),
     taxReports: new TaxReportsResource(client),
     taxes: new TaxesResource(client),
     timeBalances: new TimeBalancesResource(client),
@@ -360,6 +476,14 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     timeEntries: new TimeEntriesResource(client),
     timeTrackingSettings: new TimeTrackingSettingsResource(client),
     transportDocuments: new TransportDocumentsResource(client),
+    treasuryAlertRules: new TreasuryAlertRulesResource(client),
+    treasuryBudgets: new TreasuryBudgetsResource(client),
+    treasuryDetectedRecurrences: new TreasuryDetectedRecurrencesResource(client),
+    treasuryForecast: new TreasuryForecastResource(client),
+    treasuryOverview: new TreasuryOverviewResource(client),
+    treasuryReports: new TreasuryReportsResource(client),
+    treasuryScenarios: new TreasuryScenariosResource(client),
+    treasuryScheduledItems: new TreasuryScheduledItemsResource(client),
     users: new UsersResource(client),
     vatRegisters: new VatRegistersResource(client),
     verifactu: new VerifactuResource(client),

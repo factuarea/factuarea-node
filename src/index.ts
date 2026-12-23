@@ -249,3 +249,177 @@ export type {
   TransportDocumentVersion,
   UpdateTransportDocumentRequest,
 } from "./generated/types.gen.js";
+
+// Bank accounts, the collection account of a document or series, and the balance position.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  AssignCollectionAccountRequest,
+  BankAccount,
+  BankPosition,
+  CollectionAccountAssignment,
+  CreateBankAccountRequest,
+  UpdateBankAccountRequest,
+} from "./generated/types.gen.js";
+
+// Bank statements: the resource, the import preview and the import result.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankStatement,
+  BankStatementImportPreview,
+  BankStatementImportResult,
+  ConfirmBankStatementImportRequest,
+  PreviewBankStatementImportRequest,
+} from "./generated/types.gen.js";
+
+// Bank movements, their splits, allocations and attachments. The counterparty of a movement is
+// `BankTransaction["counterparty"]`, with its IBAN masked.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankAllocation,
+  BankAllocationList,
+  BankTransaction,
+  BankTransactionAttachment,
+  BankTransactionSplit,
+  CreateManualBankTransactionRequest,
+  ExportBankTransactionsRequest,
+  SplitBankTransactionRequest,
+  UpdateBankTransactionRequest,
+  UploadBankTransactionAttachmentRequest,
+} from "./generated/types.gen.js";
+
+// Bank connections: institutions, authorizations and the accounts of a connection.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankConnection,
+  BankConnectionAccount,
+  BankConnectionAccountList,
+  BankConnectionAuthorization,
+  BankConnectionAuthorizationStarted,
+  BankConnectionList,
+  BankInstitution,
+  BankInstitutionList,
+  LinkBankConnectionAccountRequest,
+  ReauthorizeBankConnectionRequest,
+  StartBankConnectionAuthorizationRequest,
+} from "./generated/types.gen.js";
+
+// Reconciliation: preview, batch, suggestions and undo.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankReconciliationBatch,
+  BankReconciliationPreview,
+  BankReconciliationSuggestion,
+  BankReconciliationSuggestionDismissal,
+  BankReconciliationSuggestionList,
+  BankReconciliationUndo,
+  CreateBankReconciliationBatchRequest,
+  PreviewBankReconciliationRequest,
+  ReconcileBankTransactionRequest,
+  UnreconcileBankTransactionRequest,
+} from "./generated/types.gen.js";
+
+// Bank rules and expense capture: rules, proposals, what a rule or the AI did to a movement and
+// the expense created from it. The action of a rule is `BankRule["action"]`.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankAiSuggestionBatch,
+  BankRule,
+  BankRuleCondition,
+  BankRuleList,
+  BankRuleProposal,
+  BankTransactionExpense,
+  BankTransactionSuggestion,
+  BankTransactionSuggestionList,
+  CategorizeBankTransactionRequest,
+  CreateBankRuleRequest,
+  CreateExpenseFromBankTransactionRequest,
+  ReorderBankRulesRequest,
+  SuggestBankTransactionCategoriesRequest,
+  UpdateBankRuleRequest,
+} from "./generated/types.gen.js";
+
+// Detection and loans: findings, internal transfers, settlement groups, tax payments, loans,
+// installments and schedules.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  ApplyBankLoanEarlyRepaymentRequest,
+  BankDetectionFinding,
+  BankDetectionFindingList,
+  BankInternalTransfer,
+  BankLoan,
+  BankLoanInstallment,
+  BankLoanInstallmentList,
+  BankLoanList,
+  BankLoanSchedulePreview,
+  BankSettlementGroup,
+  BankSettlementGroupMember,
+  ConfirmBankDetectionFindingRequest,
+  CreateBankLoanRequest,
+  PreviewBankLoanScheduleRequest,
+  TaxReportPayment,
+  UpdateBankLoanInstallmentRequest,
+  UpdateBankLoanRequest,
+} from "./generated/types.gen.js";
+
+// Treasury: forecast, overview, reports, scenarios, budgets, alert rules, scheduled items and
+// detected recurrences.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  CreateTreasuryAlertRuleV1Request,
+  CreateTreasuryBudgetV1Request,
+  CreateTreasuryScenarioV1Request,
+  CreateTreasuryScheduledItemV1Request,
+  TreasuryAlertRule,
+  TreasuryAlertRuleList,
+  TreasuryBudget,
+  TreasuryBudgetVsActualReport,
+  TreasuryDetectedRecurrence,
+  TreasuryForecast,
+  TreasuryOverview,
+  TreasuryPositionReport,
+  TreasuryRealVsForecastReport,
+  TreasuryScenario,
+  TreasuryScenarioAdjustment,
+  TreasuryScheduledItem,
+  TreasuryScheduledItemList,
+  TreasuryUnreconciledAgingReport,
+  UpdateTreasuryAlertRuleV1Request,
+  UpdateTreasuryBudgetV1Request,
+  UpdateTreasuryScenarioV1Request,
+  UpdateTreasuryScheduledItemV1Request,
+} from "./generated/types.gen.js";
+
+// SEPA: batches and their items, mandates, signature links and creditor identifiers.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  AddSepaBatchItemsRequest,
+  CancelSepaBatchRequest,
+  ConfirmSepaMandateB2bRequest,
+  CreateSepaBatchRequest,
+  CreateSepaCreditorIdentifierRequest,
+  CreateSepaMandateRequest,
+  ProcessSepaBatchStatusReportRequest,
+  RecordSepaMandateEvidenceRequest,
+  RevokeSepaMandateRequest,
+  SendSepaMandateSignatureLinkRequest,
+  SepaBatch,
+  SepaBatchItem,
+  SepaCreditorIdentifier,
+  SepaMandate,
+  SepaMandateEvidence,
+  SepaSignatureLink,
+  SepaSignatureLinkStatus,
+  UpdateSepaBatchItemRequest,
+} from "./generated/types.gen.js";
+
+// Bank payments: the payment order, its lines and the payee verification.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  BankPayeeVerification,
+  BankPayeeVerificationList,
+  BankPayment,
+  BankPaymentLine,
+  CancelBankPaymentRequest,
+  CreateBankPaymentRequest,
+  VerifyBankPayeesRequest,
+} from "./generated/types.gen.js";

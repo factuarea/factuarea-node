@@ -22,8 +22,11 @@ export type CursorParam = "starting_after" | "cursor";
  * `Page` is itself an async-iterable: `for await (const item of page)` yields
  * every element across all following pages transparently. For page-by-page
  * control, use `.data`, `.hasMore` and `.getNextPage()`.
+ *
+ * `B` is the shape of the response body, typed by the listings that publish
+ * something next to their items.
  */
-export class Page<T> implements AsyncIterable<T> {
+export class Page<T, B = Record<string, unknown>> implements AsyncIterable<T> {
   /** Items on this page. */
   readonly data: T[];
   /** Whether another page exists after this one. */
@@ -32,6 +35,12 @@ export class Page<T> implements AsyncIterable<T> {
   readonly nextCursor: string | null;
   /** Request id of the response that produced this page. */
   readonly requestId: string | null;
+  /**
+   * The whole response body of this page, for what a listing publishes next to
+   * its items (`meta`, `summary`, `highlights`, `counts`…). Every page has its
+   * own.
+   */
+  readonly body: B;
 
   readonly #client: HttpClient;
   readonly #baseOptions: RequestOptions;
@@ -51,10 +60,11 @@ export class Page<T> implements AsyncIterable<T> {
     this.hasMore = payload.has_more ?? false;
     this.nextCursor = payload.next_cursor ?? null;
     this.requestId = requestId;
+    this.body = payload as unknown as B;
   }
 
   /** Fetches the next page, or `null` if there are no more pages. */
-  async getNextPage(): Promise<Page<T> | null> {
+  async getNextPage(): Promise<Page<T, B> | null> {
     if (!this.hasMore || this.nextCursor === null) {
       return null;
     }
@@ -66,12 +76,12 @@ export class Page<T> implements AsyncIterable<T> {
       },
     };
     const response = await this.#client.request<PaginatedList<T>>(options);
-    return new Page<T>(this.#client, options, this.#cursorParam, response.data, response.requestId);
+    return new Page<T, B>(this.#client, options, this.#cursorParam, response.data, response.requestId);
   }
 
   /** Async iterator over every element across all pages. */
   async *[Symbol.asyncIterator](): AsyncIterator<T> {
-    let current: Page<T> | null = this;
+    let current: Page<T, B> | null = this;
     while (current !== null) {
       for (const item of current.data) {
         yield item;
@@ -94,14 +104,14 @@ export class Page<T> implements AsyncIterable<T> {
  * Fetches the first page of a listing and wraps it in an auto-paginating
  * `Page`. Used by resource list methods.
  */
-export async function fetchPage<T>(
+export async function fetchPage<T, B = Record<string, unknown>>(
   client: HttpClient,
   path: string,
   query: Record<string, unknown> | undefined,
   cursorParam: CursorParam = "starting_after",
   config?: RequestConfig,
-): Promise<Page<T>> {
+): Promise<Page<T, B>> {
   const options: RequestOptions = { method: "GET", path, query, ...config };
   const response = await client.request<PaginatedList<T>>(options);
-  return new Page<T>(client, options, cursorParam, response.data, response.requestId);
+  return new Page<T, B>(client, options, cursorParam, response.data, response.requestId);
 }

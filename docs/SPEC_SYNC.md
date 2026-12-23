@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the previous export plus the contact import role list as `target_roles[]` and the shared tax ID confirmation (1022 operations over 815 paths)                  | `2395844c89b0a351f36325f41a52321df528428ffd62f40c25226d53b53ea97b` |
+| banking and treasury, on top of the contact import role list (`target_roles[]`) and the shared tax ID confirmation (1168 operations over 924 paths) | `6fa5b4aea3090ccb89f9e1e05ba84998251f090e90a8712569ba98529ce206f6` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`5f7408a50146510d0a1585d07b3edd6bc1aeff17166d89da9174ed53ef060747`.
+`b2e1882ee6f8a8e4e7ddc9b6c52d8d0872dba167a3f382438e5ec13c0c2b2f16`.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
