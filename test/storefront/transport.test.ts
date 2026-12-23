@@ -263,3 +263,52 @@ describe("el cliente compone el eje de empresa y pagina con cursor", () => {
     expect(calls[1]!.url).toContain("starting_after=cur_1");
   });
 });
+
+describe("la dirección de cada petición", () => {
+  it.each(["", ".", ".."])("%j no vale como identificador y no se envía nada", async (value) => {
+    const { fetch: fetchImpl, calls } = recorder([]);
+    const client = new FactuareaStorefront({
+      publishableKey: PUBLISHABLE,
+      company: COMPANY,
+      baseUrl: BASE_URL,
+      fetch: fetchImpl,
+    });
+
+    await expect(client.orders.tracking(value)).rejects.toThrow(TypeError);
+    expect(calls).toEqual([]);
+  });
+
+  it("un identificador con barras o signos viaja en un solo segmento", async () => {
+    const { transport: t } = transport([]);
+
+    expect(t.buildPath("/orders/{order}", { order: "../a b?c#d" })).toBe("/orders/..%2Fa%20b%3Fc%23d");
+  });
+
+  it.each(["/companies/c/storefront/orders/..", "/companies/c/storefront/orders/%2e%2E", "/companies/c\\..\\x"])(
+    "la ruta escrita a mano %j no se envía",
+    async (path) => {
+      const { transport: t, calls } = transport([]);
+
+      await expect(t.request({ method: "GET", path })).rejects.toThrow(TypeError);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each(["http://api.factuarea.com/v1", "ftp://api.example.test/v1", "/proxy/v1"])(
+    "la dirección base %j se rechaza al construir",
+    (baseUrl) => {
+      expect(() => transport([], { baseUrl })).toThrow(/https:\/\//);
+    },
+  );
+
+  it.each(["https://staging.example.test/v1", "http://localhost:8000/v1", "http://127.0.0.1:8000/v1", "http://[::1]:8000/v1"])(
+    "la dirección base %j se admite",
+    async (baseUrl) => {
+      const { transport: t, calls } = transport([() => json({ data: [] })], { baseUrl });
+
+      await t.request({ method: "GET", path: "/companies/c/storefront/categories" });
+
+      expect(calls[0]!.url).toBe(`${baseUrl}/companies/c/storefront/categories`);
+    },
+  );
+});

@@ -62,9 +62,10 @@ on:
   schedule:
     - cron: "17 6 * * *" # daily at 06:17 UTC
 
+# The job that runs the generator, the build and the tests only reads; the one that
+# opens the PR has write permissions and runs none of that code.
 permissions:
-  contents: write # create the sync branch
-  pull-requests: write # open the sync PR
+  contents: read
 
 env:
   # The published spec URL is FIXED to the official endpoint and is NOT
@@ -78,15 +79,25 @@ jobs:
   sync:
     name: Sync spec & regenerate
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      bump: ${{ steps.diff.outputs.bump }}
+      added_ops: ${{ steps.diff.outputs.added_ops }}
+      removed_ops: ${{ steps.diff.outputs.removed_ops }}
     steps:
+      # The generator, the build and the tests run code derived from the downloaded
+      # spec: the job token is not left in the checkout for them.
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # Dependency install scripts do not run.
+      - run: npm ci --ignore-scripts
 
       - name: Download published spec
         run: |
@@ -135,23 +146,68 @@ jobs:
           EOF
           echo "Wrote .changeset/spec-sync.md (${BUMP})"
 
-      - name: Open sync PR
+      # What the sync changed, as a patch: the job that opens the pull request applies
+      # it and runs none of the generated code.
+      - name: Save the changes
         if: steps.diff.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git add --all
+          git diff --cached --binary --no-renames > "$RUNNER_TEMP/spec-sync.patch"
+          test -s "$RUNNER_TEMP/spec-sync.patch"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: spec-sync-patch
+          path: ${{ runner.temp }}/spec-sync.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  open-pr:
+    name: Open the pull request
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the sync branch
+      pull-requests: write # open the sync PR
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: spec-sync-patch
+          path: ${{ runner.temp }}/spec-sync
+
+      - name: Apply the changes
+        run: |
+          set -euo pipefail
+          git apply "$RUNNER_TEMP/spec-sync/spec-sync.patch"
+          # A spec sync never changes the workflows or their configuration.
+          if [ -n "$(git status --porcelain --untracked-files=all -- .github)" ]; then
+            echo "::error::The sync changed files under .github/; review the run by hand."
+            exit 1
+          fi
+
+      - name: Open sync PR
         uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
         with:
           branch: spec-sync/update
           base: main
           commit-message: "chore(spec): sync OpenAPI spec & regenerate"
-          title: "chore(spec): sync OpenAPI spec & regenerate (+${{ steps.diff.outputs.added_ops }}/-${{ steps.diff.outputs.removed_ops }} ops)"
+          title: "chore(spec): sync OpenAPI spec & regenerate (+${{ needs.sync.outputs.added_ops }}/-${{ needs.sync.outputs.removed_ops }} ops)"
           labels: spec-sync
           body: |
             The published OpenAPI spec changed; this PR re-pins
             `spec/openapi.json` and regenerates `src/generated/` and
             `src/resources/`.
 
-            - Added operations: **${{ steps.diff.outputs.added_ops }}**
-            - Removed operations: **${{ steps.diff.outputs.removed_ops }}**
-            - Proposed bump: **${{ steps.diff.outputs.bump }}** (see the changeset)
+            - Added operations: **${{ needs.sync.outputs.added_ops }}**
+            - Removed operations: **${{ needs.sync.outputs.removed_ops }}**
+            - Proposed bump: **${{ needs.sync.outputs.bump }}** (see the changeset)
 
             Review the diff. In `0.x` a removed or renamed operation is still a
             `minor` — `1.0.0` is reserved for the API's GA — so name each removed

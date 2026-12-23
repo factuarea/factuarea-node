@@ -82,7 +82,7 @@ function secureCompareHex(a: string, b: string): boolean {
  *
  * @param rawBody  the EXACT raw request body string (do not re-serialize JSON).
  * @param signatureHeader  the value of the `Factuarea-Signature` header.
- * @param secret  the endpoint signing secret (`whsec_...`).
+ * @param secret  the endpoint signing secret (`whsec_...`); it cannot be empty.
  */
 export function verifyWebhook(
   rawBody: string,
@@ -96,13 +96,15 @@ export function verifyWebhook(
   if (!signatureHeader) {
     throw new WebhookSignatureError("Factuarea webhook: missing signature header.");
   }
-  if (!secret) {
+  if (typeof secret !== "string" || secret.trim() === "") {
     throw new WebhookSignatureError("Factuarea webhook: missing signing secret.");
   }
 
   const { timestamp, signatures } = parseSignatureHeader(signatureHeader);
 
-  const tolerance = options.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS;
+  const requested = options.toleranceSeconds ?? DEFAULT_TOLERANCE_SECONDS;
+  // Not a number (an unset variable read as one) means the default, never "no check".
+  const tolerance = Number.isNaN(Number(requested)) ? DEFAULT_TOLERANCE_SECONDS : requested;
   if (tolerance > 0) {
     const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
     if (Math.abs(nowSeconds - timestamp) > tolerance) {

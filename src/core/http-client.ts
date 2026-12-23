@@ -24,7 +24,10 @@ import { DEFAULT_FACTUAREA_VERSION, SDK_VERSION } from "./version.js";
 export interface FactuareaConfig {
   /** API key. Its prefix (`fact_test_` / `fact_live_`) selects the environment. */
   apiKey: string;
-  /** Override the base URL (self-hosted / staging). Default production v1. */
+  /**
+   * Override the base URL (self-hosted / staging). Default production v1.
+   * Must be `https://`; `http://` only for `localhost` and loopback addresses.
+   */
   baseUrl?: string;
   /** Per-request timeout in ms. Default 60000. */
   timeout?: number;
@@ -178,6 +181,33 @@ function abortedError(options: RequestOptions, cause?: unknown): ConnectionError
 
 const METHODS_WITH_IDEMPOTENCY = new Set<HttpMethod>(["POST", "PUT", "PATCH", "DELETE"]);
 
+/** The API key only travels over `https:`, or over `http:` to this machine. */
+function assertSecureBaseUrl(baseUrl: string): string {
+  let url: URL | undefined;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    url = undefined;
+  }
+  const loopback = /^(localhost|\[::1\]|127\.\d+\.\d+\.\d+)$/.test(url?.hostname ?? "");
+  if (url?.protocol === "https:" || (url?.protocol === "http:" && loopback)) {
+    return baseUrl;
+  }
+  throw new TypeError(
+    "Factuarea: `baseUrl` must use https:// (http:// is only accepted for localhost and loopback addresses).",
+  );
+}
+
+/**
+ * Whether the URL parser would resolve a `.` or `..` segment of `path`, written
+ * as is or as `%2E`, and so leave the resource the path names. Like the parser,
+ * it drops tabs and line breaks, ignores trailing blanks and reads `\` as `/`.
+ */
+function hasDotSegment(path: string): boolean {
+  const [pathname = ""] = path.replace(/[\t\n\r]/g, "").replace(/[\u0000-\u0020]+$/, "").split(/[?#]/, 1);
+  return pathname.split(/[/\\]/).some((segment) => /^(\.|%2e){1,2}$/i.test(segment));
+}
+
 export class HttpClient {
   readonly #auth: AuthStrategy;
   readonly #baseUrl: string;
@@ -201,7 +231,7 @@ export class HttpClient {
       this.environment = "unknown";
     }
 
-    this.#baseUrl = (config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.#baseUrl = assertSecureBaseUrl(config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.#timeout = config.timeout ?? DEFAULT_TIMEOUT_MS;
     this.#retry = {
       ...DEFAULT_RETRY_OPTIONS,
@@ -428,6 +458,9 @@ export class HttpClient {
 
   #buildUrl(path: string, query?: Record<string, unknown>): string {
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+    if (hasDotSegment(normalizedPath)) {
+      throw new TypeError(`Factuarea: the request path cannot contain "." or ".." segments: ${JSON.stringify(path)}.`);
+    }
     const url = new URL(this.#baseUrl + normalizedPath);
     if (query) {
       for (const [key, value] of Object.entries(query)) {

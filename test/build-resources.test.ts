@@ -973,7 +973,8 @@ describe("committed resources", () => {
       expect(readFileSync(join(outDir, file), "utf8"), file).toBe(read(file));
     }
     expect(readdirSync(outDir).sort()).toEqual(readdirSync(join(repoRoot, "src", "resources")).sort());
-  });
+    // It runs the generator over the whole contract: several seconds on the CI machines.
+  }, 60_000);
 
   it.each([
     ["pdfTemplates.ts", "async publishRevision(company: string, template: string, body?: PublicApiV1PdfTemplatesPublishRevisionData[\"body\"]"],
@@ -1073,5 +1074,92 @@ describe("committed resources", () => {
       /async export\(company: string, book: string, body\?: PublicApiV1VatRegistersExportData\["body"\], config\?: RequestConfig\): Promise<BinaryResponse> \{/
     );
     expect(source).toContain('return this._binary(path, "POST", undefined, body, config);');
+  });
+});
+
+// The spec arrives from outside: nothing in it may become code. The invented
+// text below tries to leave the comment or the string literal it is copied into.
+describe("text of the spec copied into the wrappers", () => {
+  const breakOut = (tag: string) => `*/ globalThis.__INJECTED_${tag}__ = 1; /*`;
+  const closeQuote = (tag: string) => `"); globalThis.__INJECTED_${tag}__ = 1; ("`;
+
+  interface Invented {
+    path?: string;
+    operationId?: string;
+    group?: string;
+    param?: string;
+    summary?: string;
+    header?: string;
+  }
+
+  function generate(invented: Invented): RunResult & { outDir: string; dir: string } {
+    const dir = scratchDir();
+    const outDir = join(dir, "nested", "resources");
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(join(outDir, "sentinel.ts"), "// must survive a refused run\n", "utf8");
+    const param = invented.param ?? "widget";
+    const specPath = writeSpec(dir, {
+      openapi: "3.1.0",
+      paths: {
+        [invented.path ?? `/widgets/{${param}}`]: {
+          get: {
+            operationId: invented.operationId ?? "public-api.v1.widgets.show",
+            "x-speakeasy-group": invented.group ?? "widgets",
+            summary: invented.summary,
+            parameters: [
+              { name: param, in: "path", required: true },
+              ...(invented.header ? [{ name: invented.header, in: "header" }] : []),
+            ],
+            responses: { "200": { content: { "application/json": {} } } },
+          },
+        },
+      },
+    });
+    return { ...run(specPath, outDir), outDir, dir };
+  }
+
+  /** Names that exist as code, not as the text of a comment or of a literal. */
+  function injectedNames(source: string): string[] {
+    const file = ts.createSourceFile("widgets.ts", source, ts.ScriptTarget.Latest, true);
+    const found: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isIdentifier(node) && node.text.startsWith("__INJECTED_")) found.push(node.text);
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return found;
+  }
+
+  it("stays inside its comment and its string literal", () => {
+    const path = `/widgets/{widget}/${closeQuote("PATH")}`;
+    const result = generate({
+      path,
+      summary: `${breakOut("SUMMARY")}\u2028next line`,
+      header: `X-${breakOut("HEADER")}`,
+    });
+
+    expect(result.stderr).toBe("");
+    const source = readFileSync(join(result.outDir, "widgets.ts"), "utf8");
+    expect(injectedNames(source)).toEqual([]);
+    expect(source).toContain(`this.buildPath(${JSON.stringify(path)}, { "widget": widget })`);
+    mkdirSync(join(result.outDir, "..", "core"));
+    for (const file of readdirSync(join(repoDir, "src", "core"))) {
+      symlinkSync(join(repoDir, "src", "core", file), join(result.outDir, "..", "core", file));
+    }
+    expect(typeErrors([join(result.outDir, "widgets.ts")])).toEqual([]);
+  });
+
+  it.each<[string, Invented]>([
+    ["x-speakeasy-group", { group: "../../outside" }],
+    ["x-speakeasy-group", { group: "widgets {}; globalThis.__INJECTED_GROUP__ = 1; class Other" }],
+    ["operationId", { operationId: "public-api.v1.widgets.show(){}; globalThis.__INJECTED_ACTION__ = 1; other" }],
+    ["path parameter name", { param: "widget: string) {} globalThis.__INJECTED_PARAM__ = 1; (rest" }],
+  ])("refuses the run, before writing, for a %s that is not a name (%j)", (field, invented) => {
+    const result = generate(invented);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(field);
+    expect(readdirSync(result.outDir)).toEqual(["sentinel.ts"]);
+    expect(readdirSync(result.dir).sort()).toEqual(["nested", "openapi.json"]);
   });
 });

@@ -61,6 +61,21 @@ const typesSource = typesPath && existsSync(typesPath) ? readFileSync(typesPath,
 const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 
 /**
+ * The spec is data, never code. What the wrappers copy from it is validated when
+ * it becomes a name (identifier or file), serialized with `JSON.stringify` when
+ * it becomes a string and kept inside its comment when it becomes documentation.
+ */
+const GROUP_PATTERN = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/;
+const OPERATION_ID_PATTERN = /^[A-Za-z0-9_.-]+$/;
+const PARAM_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+/** One line of comment text that cannot close the comment it is written in. */
+function commentText(text) {
+  return String(text).replace(/[\r\n\u2028\u2029]/g, " ").replace(/\*\//g, "*\\/");
+}
+
+/**
  * Operations that shipped as `(…, config?)` and later gained their first query
  * parameter. The generator emits `(…, params?, config?)` for every operation
  * with a query, which would move `config` to the third position under callers
@@ -369,6 +384,7 @@ function childNode(node, name) {
 // Endurecido (D4): they are collected here and fail the run below, before any
 // output is written, instead of vanishing from the generated SDK unnoticed.
 const ungrouped = [];
+const unwritable = [];
 
 for (const [path, methods] of Object.entries(spec.paths)) {
   for (const [method, op] of Object.entries(methods)) {
@@ -376,6 +392,19 @@ for (const [path, methods] of Object.entries(spec.paths)) {
     const group = op["x-speakeasy-group"];
     if (!group) {
       ungrouped.push({ method: method.toUpperCase(), path, operationId: op.operationId ?? "(no operationId)" });
+      continue;
+    }
+    const actionName =
+      typeof op.operationId === "string"
+        ? camel(op.operationId.replace("public-api.v1.", "").split(".").pop())
+        : "";
+    const invalid = [
+      !(typeof group === "string" && GROUP_PATTERN.test(group)) && "x-speakeasy-group",
+      !(OPERATION_ID_PATTERN.test(op.operationId) && IDENTIFIER_PATTERN.test(actionName)) && "operationId",
+      !pathParams(op).every((name) => PARAM_NAME_PATTERN.test(name)) && "path parameter name",
+    ].filter(Boolean);
+    if (invalid.length > 0) {
+      unwritable.push(`${method.toUpperCase()} ${JSON.stringify(path)}: ${invalid.join(", ")}`);
       continue;
     }
     const [top, ...rest] = group.split(".");
@@ -386,11 +415,8 @@ for (const [path, methods] of Object.entries(spec.paths)) {
     for (const segment of rest) {
       node = childNode(node, segment);
     }
-    const action = camel(
-      op.operationId.replace("public-api.v1.", "").split(".").pop()
-    );
     const entry = {
-      action,
+      action: actionName,
       method: method.toUpperCase(),
       path,
       pathParams: pathParams(op),
@@ -426,6 +452,12 @@ if (ungrouped.length > 0) {
   process.exit(1);
 }
 
+if (unwritable.length > 0) {
+  console.error(`build-resources: ${unwritable.length} operation(s) have a name that cannot be written as code:`);
+  for (const line of unwritable) console.error(`  ${line}`);
+  process.exit(1);
+}
+
 // ---- Emit per-method TS source ----------------------------------------------
 
 function pathParamSignature(params) {
@@ -433,7 +465,7 @@ function pathParamSignature(params) {
 }
 
 function pathParamObject(params) {
-  return params.map((p) => `"${p}": ${paramIdentifier(p, params)}`).join(", ");
+  return params.map((p) => `${JSON.stringify(p)}: ${paramIdentifier(p, params)}`).join(", ");
 }
 
 function methodSource(entry) {
@@ -461,7 +493,7 @@ function methodSource(entry) {
     summary,
   } = entry;
   const lines = [];
-  const doc = summary ? summary.replace(/\n/g, " ") : `${method} ${path}`;
+  const doc = commentText(summary || `${method} ${path}`);
   const notes = [];
   if (headers.some((h) => h.toLowerCase() === "if-match")) {
     notes.push("Conditional: pass the `ETag` of the last read as `config.ifMatch`.");
@@ -475,7 +507,7 @@ function methodSource(entry) {
     (h) => !MANAGED_HEADERS.has(h.toLowerCase()) && !["if-match", "if-none-match"].includes(h.toLowerCase())
   );
   if (otherHeaders.length > 0) {
-    notes.push(`Declared headers (${otherHeaders.join(", ")}) go in \`config.headers\`.`);
+    notes.push(`Declared headers (${commentText(otherHeaders.join(", "))}) go in \`config.headers\`.`);
   }
   if (hasImage) {
     notes.push("Answers with JSON metadata by default; send `config.headers: { Accept: \"image/png\" }` (or another image type) to get the stored bytes.");
@@ -502,8 +534,8 @@ function methodSource(entry) {
   sig.push(...pathParamSignature(pp));
 
   const pathExpr = callPathParams
-    ? `this.buildPath("${path}", { ${pathParamObject(pp)} })`
-    : `"${path}"`;
+    ? `this.buildPath(${JSON.stringify(path)}, { ${pathParamObject(pp)} })`
+    : JSON.stringify(path);
 
   // ---- Listing with cursor pagination -> Page<unknown>
   if (cursor) {
