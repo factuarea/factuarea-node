@@ -1,7 +1,7 @@
 import type { HttpClient, RequestOptions } from "./http-client.js";
 import type { RequestConfig } from "./resource.js";
 
-/** The cursor-paginated envelope every v1 listing returns. */
+/** The cursor-paginated envelope of the v1 listings. */
 export interface PaginatedList<T> {
   data: T[];
   has_more: boolean;
@@ -12,7 +12,8 @@ export interface PaginatedList<T> {
  * Which query parameter carries the forward cursor for a listing.
  *
  * Most v1 listings use `starting_after`; a few (overdue/pending purchase
- * invoices) use `cursor`. Both return `{ data, has_more, next_cursor }`.
+ * invoices, CRM) use `cursor`. Both return `{ data, has_more, next_cursor }`,
+ * except the CRM listings that nest the page inside `data`.
  */
 export type CursorParam = "starting_after" | "cursor";
 
@@ -45,20 +46,29 @@ export class Page<T, B = Record<string, unknown>> implements AsyncIterable<T> {
   readonly #client: HttpClient;
   readonly #baseOptions: RequestOptions;
   readonly #cursorParam: CursorParam;
+  readonly #itemsKey: string | undefined;
 
+  /**
+   * `itemsKey` is for the listings that nest the page inside `data`
+   * (`{ data: { items, next_cursor } }`): it names the array of items there.
+   */
   constructor(
     client: HttpClient,
     baseOptions: RequestOptions,
     cursorParam: CursorParam,
     payload: PaginatedList<T>,
     requestId: string | null,
+    itemsKey?: string,
   ) {
     this.#client = client;
     this.#baseOptions = baseOptions;
     this.#cursorParam = cursorParam;
-    this.data = payload.data ?? [];
-    this.hasMore = payload.has_more ?? false;
-    this.nextCursor = payload.next_cursor ?? null;
+    this.#itemsKey = itemsKey;
+    const list = itemsKey === undefined ? payload : nestedList<T>(payload, itemsKey);
+    this.data = list.data ?? [];
+    this.nextCursor = list.next_cursor ?? null;
+    // Some listings publish no `has_more`: they end when `next_cursor` is `null`.
+    this.hasMore = list.has_more ?? this.nextCursor !== null;
     this.requestId = requestId;
     this.body = payload as unknown as B;
   }
@@ -76,7 +86,7 @@ export class Page<T, B = Record<string, unknown>> implements AsyncIterable<T> {
       },
     };
     const response = await this.#client.request<PaginatedList<T>>(options);
-    return new Page<T, B>(this.#client, options, this.#cursorParam, response.data, response.requestId);
+    return new Page<T, B>(this.#client, options, this.#cursorParam, response.data, response.requestId, this.#itemsKey);
   }
 
   /** Async iterator over every element across all pages. */
@@ -100,6 +110,16 @@ export class Page<T, B = Record<string, unknown>> implements AsyncIterable<T> {
   }
 }
 
+/** The page a `{ data: { <itemsKey>, next_cursor, has_more? } }` body carries. */
+function nestedList<T>(payload: unknown, itemsKey: string): Partial<PaginatedList<T>> {
+  const page = (payload as { data?: Record<string, unknown> }).data;
+  return {
+    data: page?.[itemsKey] as T[] | undefined,
+    next_cursor: page?.next_cursor as string | null | undefined,
+    has_more: page?.has_more as boolean | undefined,
+  };
+}
+
 /**
  * Fetches the first page of a listing and wraps it in an auto-paginating
  * `Page`. Used by resource list methods.
@@ -110,8 +130,9 @@ export async function fetchPage<T, B = Record<string, unknown>>(
   query: Record<string, unknown> | undefined,
   cursorParam: CursorParam = "starting_after",
   config?: RequestConfig,
+  itemsKey?: string,
 ): Promise<Page<T, B>> {
   const options: RequestOptions = { method: "GET", path, query, ...config };
   const response = await client.request<PaginatedList<T>>(options);
-  return new Page<T, B>(client, options, cursorParam, response.data, response.requestId);
+  return new Page<T, B>(client, options, cursorParam, response.data, response.requestId, itemsKey);
 }

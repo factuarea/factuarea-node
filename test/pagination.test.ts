@@ -107,6 +107,27 @@ describe("auto-pagination", () => {
   });
 });
 
+describe("listings without has_more", () => {
+  it("follow next_cursor until it is null", async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      http.get(`${COMPANY_URL}/crm/configuration`, ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        seen.push(cursor);
+        return HttpResponse.json(
+          cursor === null ? { data: [{ id: "1" }], next_cursor: "1" } : { data: [{ id: "2" }], next_cursor: null },
+        );
+      }),
+    );
+
+    const page = await testClient().crm.configuration.list(COMPANY);
+
+    expect(page.hasMore).toBe(true);
+    expect((await page.toArray()) as Row[]).toEqual([{ id: "1" }, { id: "2" }]);
+    expect(seen).toEqual([null, "1"]);
+  });
+});
+
 describe("what a listing publishes next to its items", () => {
   const envelope = (page: 1 | 2) => ({
     data: [{ id: String(page) }],

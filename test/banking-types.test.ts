@@ -298,7 +298,8 @@ async function connectionAuthorization(): Promise<void> {
 /** What a listing publishes next to its items is in `page.body`, typed by operation. */
 async function listingBodies(): Promise<void> {
   const loans = await sdk.bankLoans.list(company, { include_summary: true });
-  const outstanding: string | undefined = loans.body.summary?.outstanding_principal;
+  // `null` in a read without `bank_balances:read`.
+  const outstanding: string | null | undefined = loans.body.summary?.outstanding_principal;
   const loanCount: number | undefined = loans.body.meta?.total;
   const installments = await sdk.bankLoans.installments.list(company, id);
   const scheduled: number = installments.body.counts.scheduled;

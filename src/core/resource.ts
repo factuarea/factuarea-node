@@ -61,15 +61,15 @@ export function flattenQuery(
 const REQUEST_CONFIG_KEYS: ReadonlySet<string> = new Set(["idempotencyKey", "timeout", "maxRetries", "noRetry", "headers", "signal", "ifMatch", "ifNoneMatch", "onResponse"]);
 
 /**
- * Splits the second and third arguments of an operation that shipped as
- * `(…, config?)` and later gained its first query parameter, so it is now
- * `(…, params?, config?)`. Without this, a call that already passed its
- * request options second would send them as query parameters and drop the
- * options.
+ * Splits the last two arguments of an operation that shipped as `(…, config?)`
+ * and later gained its first query parameter or request body, so it is now
+ * `(…, params?, config?)` or `(…, body?, config?)`. Without this, a call that
+ * already passed its request options there would send them as data and drop
+ * the options.
  *
- * With a third argument the call is the new shape. With only a second one,
- * a non-empty object whose keys are all `RequestConfig` keys is the legacy
- * `config`; anything else is `params`.
+ * With both arguments the call is the new shape. With only the first one, a
+ * non-empty object whose keys are all `RequestConfig` keys is the legacy
+ * `config`; anything else is the query or the body (returned as `params`).
  */
 export function splitQueryAndConfig(
   paramsOrConfig: Record<string, unknown> | RequestConfig | undefined,
@@ -187,8 +187,9 @@ export abstract class BaseResource {
     query: Record<string, unknown> | undefined,
     cursorParam: CursorParam,
     config?: RequestConfig,
+    itemsKey?: string,
   ): Promise<Page<T, B>> {
-    return fetchPage<T, B>(this.client, path, flattenQuery(query), cursorParam, config);
+    return fetchPage<T, B>(this.client, path, flattenQuery(query), cursorParam, config, itemsKey);
   }
 
   protected async _binary(

@@ -104,7 +104,7 @@ The request version `2026-11-01` adds the value `paused` to the `status` of a st
 
 Use `factuarea.contacts` for customer, supplier and lead identities. A contact can hold multiple roles, so creating a supplier relationship does not require duplicating an existing customer's identity. Sales documents still name their reference `client_id`, and purchases use `supplier_id`; both accept the canonical contact UUID with the corresponding active role.
 
-Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1168 operations over 924 paths, and the client exposes every namespace the resource layer builds (121 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `bankAccounts`, `bankConnectionAccounts`, `bankConnectionAuthorizations`, `bankConnections`, `bankDetectionFindings`, `bankInstitutions`, `bankInternalTransfers`, `bankLoans`, `bankPayments`, `bankPosition`, `bankReconciliationBatches`, `bankReconciliations`, `bankRuleProposals`, `bankRules`, `bankSettlementGroups`, `bankStatements`, `bankTransactionAttachments`, `bankTransactions`, `carriers`, `collectionAccountAssignments`, `companies`, `contacts`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `sepaBatches`, `sepaCreditorIdentifiers`, `sepaMandates`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReportPayments`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `treasuryAlertRules`, `treasuryBudgets`, `treasuryDetectedRecurrences`, `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryScheduledItems`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
+Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1346 operations over 1077 paths, and the client exposes every namespace the resource layer builds (122 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `bankAccounts`, `bankConnectionAccounts`, `bankConnectionAuthorizations`, `bankConnections`, `bankDetectionFindings`, `bankInstitutions`, `bankInternalTransfers`, `bankLoans`, `bankPayments`, `bankPosition`, `bankReconciliationBatches`, `bankReconciliations`, `bankRuleProposals`, `bankRules`, `bankSettlementGroups`, `bankStatements`, `bankTransactionAttachments`, `bankTransactions`, `carriers`, `collectionAccountAssignments`, `companies`, `contacts`, `crm`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `sepaBatches`, `sepaCreditorIdentifiers`, `sepaMandates`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReportPayments`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `treasuryAlertRules`, `treasuryBudgets`, `treasuryDetectedRecurrences`, `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryScheduledItems`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
 
 Nested groups are available too, such as `factuarea.products.gallery.upload(...)`, `factuarea.salesOrders.lines.create(...)` or `factuarea.storefront.products.variants.list(...)`.
 
@@ -120,6 +120,7 @@ Nested groups are available too, such as `factuarea.products.gallery.upload(...)
 | Archive/restore the identity | `delete`, `restore` |
 | Bulk archive/role status | `bulkArchive`, `bulkChangeContactRoleStatus` |
 | Preview/import a CSV | `previewImport`, `import` |
+| Work a contact with the Lead role | `lead.show`, `lead.update`, `lead.qualify`… (see [CRM](#crm)) |
 
 ```ts
 // Reuse the same contact when it also becomes a supplier.
@@ -312,6 +313,75 @@ console.log(payment.data.authorization_url); // secret: where the holder authori
 - `bank_payments:read`, `bank_payments:write` and `bank_connections:connect` are privileged: `*` does not cover them, and only an API key that names them has them.
 - Irreversible operations (reconciling, issuing or closing a remittance, ordering a payment…) send an `Idempotency-Key` automatically; pin an `idempotencyKey` when you retry across processes.
 
+### CRM
+
+Leads, opportunities, pipelines, activities, forms, reporting and their settings. Everything is under `factuarea.crm`, except the Lead operations, which are under `factuarea.contacts.lead` because a Lead is a contact with the `lead` role. All of it lives on the company axis, so each call takes the company id first.
+
+Access depends on the company's plan. Leads, activities and capture forms start at Esencial. Opportunities, pipelines, forecast, insights, sales goals, sales teams, saved views and stage guides start at Profesional. A call the plan does not cover answers `403` with `module_not_in_plan` or `feature_not_available_in_plan`. Each operation also asks for its own scope, such as `crm_opportunities:write` or `crm_contact_leads:read`.
+
+| Area | Resources |
+| --- | --- |
+| Leads and people | `contacts.lead` and `crm.contactPeople` |
+| Sales | `crm.opportunities` (with `lines`, `quotes` and `documents`), `crm.pipelines` (with `stages` and `lossReasons`) and `crm.stagePlaybooks` |
+| Follow-up | `crm.activities` (with `comments` and `attachments`) and `crm.taskLinks` |
+| Capture | `crm.captureForms` and `crm.captureSubmissions` |
+| Reporting | `crm.forecast`, `crm.insights` (with `exports`) and `crm.salesGoals` |
+| Access and settings | `crm.accessContext`, `crm.accessPolicies`, `crm.salesTeams` (with `members`), `crm.configuration` and `crm.credentialContext` |
+| Data in and out | `crm.documents`, `crm.imports`, `crm.exports`, `crm.savedViews` and `crm.makeWebhooks` |
+
+```ts
+// A lead is a contact with the `lead` role. It needs no tax ID yet.
+const { data: contact } = await factuarea.contacts.create(company, {
+  kind: "company",
+  name: "Acme",
+  email: "hello@acme.example",
+  roles: ["lead"],
+});
+const lead = await factuarea.contacts.lead.show(company, contact.id);
+await factuarea.contacts.lead.qualify(company, contact.id, { expected_version: lead.data.version });
+
+// Open an opportunity in the first stage of a pipeline.
+const pipelines = await factuarea.crm.pipelines.list(company);
+const pipeline = pipelines.data[0] as Pipeline;
+const { data: opportunity } = await factuarea.crm.opportunities.create(company, {
+  title: "Annual licence",
+  contact_id: contact.id,
+  pipeline_id: pipeline.id,
+  stage_id: pipeline.stages[0]!.id,
+  amount: "1200.00",
+  currency: "EUR",
+});
+
+// Plan a call, then move the opportunity to the next stage.
+await factuarea.crm.activities.create(company, {
+  type: "call",
+  title: "Walk through the offer",
+  target: { type: "opportunity", id: opportunity.id },
+  due_at: "2027-01-15T10:00:00+01:00",
+  timezone: "Europe/Madrid",
+});
+await factuarea.crm.opportunities.move(company, opportunity.id, {
+  expected_version: opportunity.version,
+  target_pipeline_id: pipeline.id,
+  target_stage_id: pipeline.stages[1]!.id,
+  expected_definition_version: pipeline.version,
+});
+
+// List the open ones; the iterator follows the cursor.
+const filters = JSON.stringify({ status: "open", pipeline_id: pipeline.id } satisfies OpportunityFilters);
+for await (const item of await factuarea.crm.opportunities.list(company, { filters })) {
+  console.log((item as OpportunityListItem).title);
+}
+```
+
+- Amounts are decimal strings, never numbers.
+- Changes send the `expected_version` you last read. If the record has changed since then, the answer is `409`.
+- Most `filters` travel as a JSON string, and the exported types (`OpportunityFilters`, `CrmActivityFilters`, `LeadStatsFilters`…) describe what goes inside. Forecast, insights and capture forms call the parameter `filtersJson` or `filters_json`. `crm.salesGoals.list` and `drillThrough` take bracketed keys instead: `{ "filters[status]": "all" }`.
+- Most listings nest the page inside `data`. `page.data` and iteration work as everywhere, and totals and counts are in `page.body.data`.
+- Lost a response? `crm.opportunities.createResult`, `moveResult` and `crm.activities.createResult` tell you what happened without repeating the write. Pass the same key as `config.idempotencyKey`, and `original_body_sha256`, the SHA-256 of the body you sent (`JSON.stringify(body)`).
+- Preview a spreadsheet import and apply it with the same `idempotencyKey`. With another one the answer is `409`.
+- Exporting a sales report takes two calls to `crm.insights.exports.create`: `{ prepare: true, intentKey }` returns an `effect_uuid`, then you send the report with it as `effectUuid` and the same `intentKey` as `idempotencyKey`.
+
 ## Purchase scans
 
 `purchaseScans` supports `create` (multipart batch), `list`, `show`, `stats`, `review`, `convert`, `duplicateResolution`, `retry`, `archive`, `restore` and `source` (binary). `purchaseScanEmails.list` returns inbound messages and attachment outcomes. Read operations require `purchase_invoices:read`, mutations `purchase_invoices:write`, and archive `purchase_invoices:delete`; the company's scanner/OCR entitlement must also be active.
@@ -442,6 +512,8 @@ const loans = await factuarea.bankLoans.list(company, { include_summary: true })
 console.log(loans.body.summary?.outstanding_principal, loans.body.meta?.total);
 ```
 
+Some CRM listings nest the whole page inside `data`. The `Page` reads the items and the cursor from there, so iteration does not change.
+
 ## Automatic retries
 
 Transient failures — `429` (rate limit), `5xx` and network errors — are retried automatically with exponential backoff and full jitter, honouring the `Retry-After` header. Deterministic client errors (e.g. `422` validation) are **never** retried and surface immediately. Tune with `maxRetries` (globally or per request).
@@ -529,6 +601,8 @@ xml.body;            // raw ArrayBuffer
 The VAT registers file, `vatRegisters.export(company, book, { year, file_format })`, is one of them: an `xlsx` workbook or a CSV, and `contentType` tells which.
 
 Banking adds four: `bankTransactionAttachments.download(company, movement, attachment)` returns the stored PDF, image or XML; `bankTransactions.export(company, body)` an `xlsx` workbook or a CSV; `sepaBatches.downloadFile(company, batch)` the SEPA XML of an issued remittance; and `sepaMandates.pdf(company, mandate)` the mandate document.
+
+The CRM adds `crm.documents.download`, `crm.exports.download` and `crm.insights.exports.download`. `crm.imports.show` returns a `BinaryOrJsonResponse`: the state of the import as JSON, or its report as a CSV when you pass `report_format: "csv"` and `expected_version`.
 
 Endpoints that can answer with bytes, a JSON status document or no body (`invoices.pdf`, `quotes.pdf`, `proformas.pdf`, `deliveryNotes.pdf`, `pdfArtifacts.download`, `pdfTemplates.assetGet`) return a `BinaryOrJsonResponse`. Narrow on `kind` before touching the result:
 
