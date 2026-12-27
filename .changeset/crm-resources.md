@@ -36,7 +36,7 @@ The resource and request-body types of these operations are exported from the pa
 
 **Listings**
 
-Some CRM listings nest the page inside `data`. `page.data`, `hasMore`, `nextCursor` and iteration work as on any other listing, and `page.body` is the whole response, typed. `crm.salesGoals.list` and `crm.salesGoals.drillThrough` take their filters as bracketed keys, such as `"filters[status]"`.
+Some CRM listings nest the page inside `data`. `page.data`, `hasMore`, `nextCursor` and iteration work as on any other listing, and `page.body` is the whole response, typed. `crm.salesGoals.list` and `crm.salesGoals.drillThrough` take `filters` as an object, sent as bracketed keys such as `filters[status]`.
 
 **Existing operations**
 

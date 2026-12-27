@@ -1585,6 +1585,18 @@ describe("superficie del CRM", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("los filtros de objetivos de venta van como claves con corchetes, que es lo que lee la API", async () => {
+    const seen: string[] = [];
+    server.use(
+      http.get(`${BASE_URL}/companies/c1/crm/sales-goals`, ({ request }) => {
+        seen.push(decodeURIComponent(new URL(request.url).search));
+        return HttpResponse.json({ data: { items: [], next_cursor: null } });
+      }),
+    );
+    await testClient().crm.salesGoals.list("c1", { filters: { status: "all" } });
+    expect(seen).toEqual(["?filters[status]=all"]);
+  });
+
   it("crm.imports.show distingue el estado en JSON del informe en CSV", async () => {
     const sdk = testClient();
     captureRequests(() => HttpResponse.json({ data: { state: "completed" } }));

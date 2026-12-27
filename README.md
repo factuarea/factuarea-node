@@ -376,7 +376,7 @@ for await (const item of await factuarea.crm.opportunities.list(company, { filte
 
 - Amounts are decimal strings, never numbers.
 - Changes send the `expected_version` you last read. If the record has changed since then, the answer is `409`.
-- Most `filters` travel as a JSON string, and the exported types (`OpportunityFilters`, `CrmActivityFilters`, `LeadStatsFilters`…) describe what goes inside. Forecast, insights and capture forms call the parameter `filtersJson` or `filters_json`. `crm.salesGoals.list` and `drillThrough` take bracketed keys instead: `{ "filters[status]": "all" }`.
+- Most `filters` travel as a JSON string, and the exported types (`OpportunityFilters`, `CrmActivityFilters`, `LeadStatsFilters`…) describe what goes inside. Forecast, insights and capture forms call the parameter `filtersJson` or `filters_json`. `crm.salesGoals.list` and `drillThrough` take an object instead: `{ filters: { status: "all" } }`.
 - Most listings nest the page inside `data`. `page.data` and iteration work as everywhere, and totals and counts are in `page.body.data`.
 - Lost a response? `crm.opportunities.createResult`, `moveResult` and `crm.activities.createResult` tell you what happened without repeating the write. Pass the same key as `config.idempotencyKey`, and `original_body_sha256`, the SHA-256 of the body you sent (`JSON.stringify(body)`).
 - Preview a spreadsheet import and apply it with the same `idempotencyKey`. With another one the answer is `409`.
