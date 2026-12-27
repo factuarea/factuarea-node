@@ -96,7 +96,6 @@ import type {
   CrmSavedViewUpdate,
   CrmSavedViewView,
   CrmSetOpportunityParticipantsRequest,
-  CrmSpreadsheetImportResource,
   CrmSubmitAuthenticatedCaptureRequest,
   CrmTaskActionAvailability,
   CrmTransitionCrmActivityRequest,
@@ -222,6 +221,11 @@ async function writes(): Promise<void> {
   await sdk.crm.opportunities.close(company, id, { expected_version: 2, outcome: "won" });
   await sdk.contacts.lead.qualify(company, id, { expected_version: 1 });
   await sdk.crm.salesTeams.members.set(company, id, id, { role: "seller", present: true, expected_version: 1 });
+  // A Lead needs no name when there is an email: the API takes it from there.
+  await sdk.contacts.create(company, { kind: "person", email: "ana@acme.example", roles: ["lead"] });
+  // A task is an activity with a project.
+  const target = { type: "opportunity", id } as const;
+  await sdk.crm.activities.create(company, { type: "task", title: "Send the offer", target, project_id: id, timezone: "Europe/Madrid" });
 
   // @ts-expect-error the amount is a decimal string
   await sdk.crm.opportunities.create(company, { ...create, amount: 1250 });
@@ -354,7 +358,6 @@ type OtherExports = [
   CrmSavedViewUpdate,
   CrmSavedViewView,
   CrmSetOpportunityParticipantsRequest,
-  CrmSpreadsheetImportResource,
   CrmSubmitAuthenticatedCaptureRequest,
   CrmTaskActionAvailability,
   CrmTransitionCrmActivityRequest,

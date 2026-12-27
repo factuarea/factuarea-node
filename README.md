@@ -364,7 +364,7 @@ await factuarea.crm.opportunities.move(company, opportunity.id, {
   expected_version: opportunity.version,
   target_pipeline_id: pipeline.id,
   target_stage_id: pipeline.stages[1]!.id,
-  expected_definition_version: pipeline.version,
+  expected_definition_version: pipeline.stages[1]!.definition_version,
 });
 
 // List the open ones; the iterator follows the cursor.
@@ -379,7 +379,7 @@ for await (const item of await factuarea.crm.opportunities.list(company, { filte
 - Most `filters` travel as a JSON string, and the exported types (`OpportunityFilters`, `CrmActivityFilters`, `LeadStatsFilters`…) describe what goes inside. Forecast, insights and capture forms call the parameter `filtersJson` or `filters_json`. `crm.salesGoals.list` and `drillThrough` take an object instead: `{ filters: { status: "all" } }`.
 - Most listings nest the page inside `data`. `page.data` and iteration work as everywhere, and totals and counts are in `page.body.data`.
 - Lost a response? `crm.opportunities.createResult`, `moveResult` and `crm.activities.createResult` tell you what happened without repeating the write. Pass the same key as `config.idempotencyKey`, and `original_body_sha256`, the SHA-256 of the body you sent (`JSON.stringify(body)`).
-- Preview a spreadsheet import and apply it with the same `idempotencyKey`. With another one the answer is `409`.
+- To import a spreadsheet, upload it with `crm.documents.upload`, take `source_blob_id` from the `versions` of `crm.documents.show` and pass it to `crm.imports.preview`. Apply it with the same `idempotencyKey` as the preview. With another one the answer is `409`.
 - Exporting a sales report takes two calls to `crm.insights.exports.create`: `{ prepare: true, intentKey }` returns an `effect_uuid`, then you send the report with it as `effectUuid` and the same `intentKey` as `idempotencyKey`.
 
 ## Purchase scans

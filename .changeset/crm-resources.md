@@ -44,4 +44,5 @@ No published method loses or newly requires a parameter. `contacts.assignContact
 
 - Unions gain values: webhook and event types, automation actions, agenda item types, task link types and contact filters. Exhaustive checks over them may need a new branch.
 - `outstanding_principal` and `over_limit` of a bank loan, and `url` of a task upload link, can now be `null`.
+- `name` of `CreateBusinessContactV1Request` is optional. A contact that only has the Lead role can be created from an email or a phone number, and takes its name from it.
 - The `type` of `SendTestEventRequest` no longer lists `mandate.activated`, `mandate.cancelled` nor `mandate.expired`.

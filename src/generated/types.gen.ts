@@ -14836,7 +14836,10 @@ export type CreateWebhookEndpointRequest = {
      * HTTPS URL that receives the signed events (up to 2048 characters).
      */
     url: string;
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled'>;
+    /**
+     * Event types to subscribe to, at least one. The CRM events need the CRM in the plan of the company.
+     */
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -15973,35 +15976,6 @@ export type CrmForecastGetTarget = {
 };
 
 /**
- * CrmImportRowsResponse
- */
-export type CrmImportRowsResponse = {
-    rows: Array<{
-        source_row: number;
-        entity_type: string;
-        action: string;
-        result: string;
-    }>;
-    counts: {
-        total: number;
-        applied: number;
-        skipped: number;
-        failed: number;
-        pending: number;
-        error_rows: number;
-    };
-    errors: Array<{
-        source_row: number;
-        field: null;
-        codes: Array<string>;
-    }>;
-    runUuid: string;
-    version: number;
-    hasMore: boolean;
-    nextRow: number | null;
-};
-
-/**
  * CrmInsightsExportOriginalReservation
  */
 export type CrmInsightsExportOriginalReservation = {
@@ -16449,97 +16423,6 @@ export type CrmSavedViewView = {
         fieldId: string;
         direction: 'asc' | 'desc';
     }>;
-};
-
-/**
- * CrmSpreadsheetImportResource
- */
-export type CrmSpreadsheetImportResource = {
-    preview_hash: string;
-    version: number | string;
-    counts: {
-        [key: string]: number;
-    } | string;
-    blocking_codes: Array<string> | string;
-    applicable: string | boolean;
-    file_hash: string | null;
-    mapping: string | {
-        [key: string]: {
-            [key: string]: string;
-        };
-    };
-    profiles: string | {
-        [key: string]: {
-            key: string;
-            version: string;
-            definition: string;
-        };
-    };
-    rows: string | Array<{
-        source_row: number;
-        entity_type: string | null;
-        external_id: string | null;
-        requested_id: string | null;
-        action: string;
-        target_id: string | null;
-        expected_version: number | null;
-        mapping: {
-            [key: string]: string;
-        };
-        values: {
-            [key: string]: string | null;
-        };
-        errors: Array<string>;
-        duplicate: boolean;
-        references: Array<{
-            field: string;
-            entity_type: string;
-            external_id: string | null;
-            source_row_key: string | null;
-            origin_run_id: string | null;
-            expected_version: number | null;
-            relation: string | null;
-            resolution: string;
-        }>;
-    }> | Array<{
-        source_row: number;
-        entity_type: string;
-        action: string;
-        reason: string | null;
-        target_id: string | null;
-        before_version: number | null;
-        after_version: number | null;
-        undo_state: string;
-        effect_uuid: string | null;
-        errors: Array<string>;
-        label?: string | null;
-    }> | CrmImportRowsResponse;
-    entity_type: string | null;
-    configuration: string | {
-        mapping_json: string;
-        object_types_json: string;
-        timezone: string | null;
-        currency: string | null;
-        duplicate_mode: string;
-    } | null;
-    recoverable: string | boolean;
-    uuid: string;
-    source_blob_uuid: string | null;
-} | {
-    entity_type: string | unknown;
-    version: string | unknown;
-    state: string | unknown;
-    preview_hash: string | unknown;
-    counts: string | unknown;
-    blocking_codes: string | unknown;
-    progress: string | unknown;
-    rows: string;
-    errors: {
-        items: string;
-        has_more: string;
-        next_cursor: string;
-    };
-    [key: string]: unknown;
 };
 
 /**
@@ -23584,7 +23467,7 @@ export type ExportBankTransactionsRequest = {
 export type ExportCrmInsightsRequest = unknown & {
     prepare?: true;
     /**
-     * Key of the execution, returned by the preparation. It is not the key of this call.
+     * Key you choose for the execution. The execution then sends it as `Idempotency-Key`. It cannot be the key of this preparation.
      */
     intentKey?: string;
     /**
@@ -45118,7 +45001,7 @@ export type SendStockTransferV1Request = {
  * Trigger a test delivery to the webhook endpoint. `type` is optional: when omitted the endpoint first subscribed event is used; when set it must belong to the closed event catalog and be one of the endpoint subscribed events (otherwise 422).
  */
 export type SendTestEventRequest = {
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | null;
 };
 
 /**
@@ -57772,7 +57655,10 @@ export type UpdateWebhookEndpointRequest = {
      * New HTTPS URL that receives the signed events (up to 2048 characters). Omit the field to keep the current one.
      */
     url?: string | null;
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled'>;
+    /**
+     * Complete new list of event types, at least one. It replaces the current list. The CRM events need the CRM in the plan of the company.
+     */
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed'>;
     description?: string | null;
     ip_allowlist?: Array<string> | null;
     /**
@@ -70611,6 +70497,9 @@ export type CrmCreateCrmActivityRequest = {
     owner_id?: string | null;
     due_at?: string | null;
     timezone: 'Africa/Abidjan' | 'Africa/Accra' | 'Africa/Addis_Ababa' | 'Africa/Algiers' | 'Africa/Asmara' | 'Africa/Asmera' | 'Africa/Bamako' | 'Africa/Bangui' | 'Africa/Banjul' | 'Africa/Bissau' | 'Africa/Blantyre' | 'Africa/Brazzaville' | 'Africa/Bujumbura' | 'Africa/Cairo' | 'Africa/Casablanca' | 'Africa/Ceuta' | 'Africa/Conakry' | 'Africa/Dakar' | 'Africa/Dar_es_Salaam' | 'Africa/Djibouti' | 'Africa/Douala' | 'Africa/El_Aaiun' | 'Africa/Freetown' | 'Africa/Gaborone' | 'Africa/Harare' | 'Africa/Johannesburg' | 'Africa/Juba' | 'Africa/Kampala' | 'Africa/Khartoum' | 'Africa/Kigali' | 'Africa/Kinshasa' | 'Africa/Lagos' | 'Africa/Libreville' | 'Africa/Lome' | 'Africa/Luanda' | 'Africa/Lubumbashi' | 'Africa/Lusaka' | 'Africa/Malabo' | 'Africa/Maputo' | 'Africa/Maseru' | 'Africa/Mbabane' | 'Africa/Mogadishu' | 'Africa/Monrovia' | 'Africa/Nairobi' | 'Africa/Ndjamena' | 'Africa/Niamey' | 'Africa/Nouakchott' | 'Africa/Ouagadougou' | 'Africa/Porto-Novo' | 'Africa/Sao_Tome' | 'Africa/Timbuktu' | 'Africa/Tripoli' | 'Africa/Tunis' | 'Africa/Windhoek' | 'America/Adak' | 'America/Anchorage' | 'America/Anguilla' | 'America/Antigua' | 'America/Araguaina' | 'America/Argentina/Buenos_Aires' | 'America/Argentina/Catamarca' | 'America/Argentina/ComodRivadavia' | 'America/Argentina/Cordoba' | 'America/Argentina/Jujuy' | 'America/Argentina/La_Rioja' | 'America/Argentina/Mendoza' | 'America/Argentina/Rio_Gallegos' | 'America/Argentina/Salta' | 'America/Argentina/San_Juan' | 'America/Argentina/San_Luis' | 'America/Argentina/Tucuman' | 'America/Argentina/Ushuaia' | 'America/Aruba' | 'America/Asuncion' | 'America/Atikokan' | 'America/Atka' | 'America/Bahia' | 'America/Bahia_Banderas' | 'America/Barbados' | 'America/Belem' | 'America/Belize' | 'America/Blanc-Sablon' | 'America/Boa_Vista' | 'America/Bogota' | 'America/Boise' | 'America/Buenos_Aires' | 'America/Cambridge_Bay' | 'America/Campo_Grande' | 'America/Cancun' | 'America/Caracas' | 'America/Catamarca' | 'America/Cayenne' | 'America/Cayman' | 'America/Chicago' | 'America/Chihuahua' | 'America/Ciudad_Juarez' | 'America/Coral_Harbour' | 'America/Cordoba' | 'America/Costa_Rica' | 'America/Coyhaique' | 'America/Creston' | 'America/Cuiaba' | 'America/Curacao' | 'America/Danmarkshavn' | 'America/Dawson' | 'America/Dawson_Creek' | 'America/Denver' | 'America/Detroit' | 'America/Dominica' | 'America/Edmonton' | 'America/Eirunepe' | 'America/El_Salvador' | 'America/Ensenada' | 'America/Fort_Nelson' | 'America/Fort_Wayne' | 'America/Fortaleza' | 'America/Glace_Bay' | 'America/Godthab' | 'America/Goose_Bay' | 'America/Grand_Turk' | 'America/Grenada' | 'America/Guadeloupe' | 'America/Guatemala' | 'America/Guayaquil' | 'America/Guyana' | 'America/Halifax' | 'America/Havana' | 'America/Hermosillo' | 'America/Indiana/Indianapolis' | 'America/Indiana/Knox' | 'America/Indiana/Marengo' | 'America/Indiana/Petersburg' | 'America/Indiana/Tell_City' | 'America/Indiana/Vevay' | 'America/Indiana/Vincennes' | 'America/Indiana/Winamac' | 'America/Indianapolis' | 'America/Inuvik' | 'America/Iqaluit' | 'America/Jamaica' | 'America/Jujuy' | 'America/Juneau' | 'America/Kentucky/Louisville' | 'America/Kentucky/Monticello' | 'America/Knox_IN' | 'America/Kralendijk' | 'America/La_Paz' | 'America/Lima' | 'America/Los_Angeles' | 'America/Louisville' | 'America/Lower_Princes' | 'America/Maceio' | 'America/Managua' | 'America/Manaus' | 'America/Marigot' | 'America/Martinique' | 'America/Matamoros' | 'America/Mazatlan' | 'America/Mendoza' | 'America/Menominee' | 'America/Merida' | 'America/Metlakatla' | 'America/Mexico_City' | 'America/Miquelon' | 'America/Moncton' | 'America/Monterrey' | 'America/Montevideo' | 'America/Montreal' | 'America/Montserrat' | 'America/Nassau' | 'America/New_York' | 'America/Nipigon' | 'America/Nome' | 'America/Noronha' | 'America/North_Dakota/Beulah' | 'America/North_Dakota/Center' | 'America/North_Dakota/New_Salem' | 'America/Nuuk' | 'America/Ojinaga' | 'America/Panama' | 'America/Pangnirtung' | 'America/Paramaribo' | 'America/Phoenix' | 'America/Port-au-Prince' | 'America/Port_of_Spain' | 'America/Porto_Acre' | 'America/Porto_Velho' | 'America/Puerto_Rico' | 'America/Punta_Arenas' | 'America/Rainy_River' | 'America/Rankin_Inlet' | 'America/Recife' | 'America/Regina' | 'America/Resolute' | 'America/Rio_Branco' | 'America/Rosario' | 'America/Santa_Isabel' | 'America/Santarem' | 'America/Santiago' | 'America/Santo_Domingo' | 'America/Sao_Paulo' | 'America/Scoresbysund' | 'America/Shiprock' | 'America/Sitka' | 'America/St_Barthelemy' | 'America/St_Johns' | 'America/St_Kitts' | 'America/St_Lucia' | 'America/St_Thomas' | 'America/St_Vincent' | 'America/Swift_Current' | 'America/Tegucigalpa' | 'America/Thule' | 'America/Thunder_Bay' | 'America/Tijuana' | 'America/Toronto' | 'America/Tortola' | 'America/Vancouver' | 'America/Virgin' | 'America/Whitehorse' | 'America/Winnipeg' | 'America/Yakutat' | 'America/Yellowknife' | 'Antarctica/Casey' | 'Antarctica/Davis' | 'Antarctica/DumontDUrville' | 'Antarctica/Macquarie' | 'Antarctica/Mawson' | 'Antarctica/McMurdo' | 'Antarctica/Palmer' | 'Antarctica/Rothera' | 'Antarctica/South_Pole' | 'Antarctica/Syowa' | 'Antarctica/Troll' | 'Antarctica/Vostok' | 'Arctic/Longyearbyen' | 'Asia/Aden' | 'Asia/Almaty' | 'Asia/Amman' | 'Asia/Anadyr' | 'Asia/Aqtau' | 'Asia/Aqtobe' | 'Asia/Ashgabat' | 'Asia/Ashkhabad' | 'Asia/Atyrau' | 'Asia/Baghdad' | 'Asia/Bahrain' | 'Asia/Baku' | 'Asia/Bangkok' | 'Asia/Barnaul' | 'Asia/Beirut' | 'Asia/Bishkek' | 'Asia/Brunei' | 'Asia/Calcutta' | 'Asia/Chita' | 'Asia/Choibalsan' | 'Asia/Chongqing' | 'Asia/Chungking' | 'Asia/Colombo' | 'Asia/Dacca' | 'Asia/Damascus' | 'Asia/Dhaka' | 'Asia/Dili' | 'Asia/Dubai' | 'Asia/Dushanbe' | 'Asia/Famagusta' | 'Asia/Gaza' | 'Asia/Harbin' | 'Asia/Hebron' | 'Asia/Ho_Chi_Minh' | 'Asia/Hong_Kong' | 'Asia/Hovd' | 'Asia/Irkutsk' | 'Asia/Istanbul' | 'Asia/Jakarta' | 'Asia/Jayapura' | 'Asia/Jerusalem' | 'Asia/Kabul' | 'Asia/Kamchatka' | 'Asia/Karachi' | 'Asia/Kashgar' | 'Asia/Kathmandu' | 'Asia/Katmandu' | 'Asia/Khandyga' | 'Asia/Kolkata' | 'Asia/Krasnoyarsk' | 'Asia/Kuala_Lumpur' | 'Asia/Kuching' | 'Asia/Kuwait' | 'Asia/Macao' | 'Asia/Macau' | 'Asia/Magadan' | 'Asia/Makassar' | 'Asia/Manila' | 'Asia/Muscat' | 'Asia/Nicosia' | 'Asia/Novokuznetsk' | 'Asia/Novosibirsk' | 'Asia/Omsk' | 'Asia/Oral' | 'Asia/Phnom_Penh' | 'Asia/Pontianak' | 'Asia/Pyongyang' | 'Asia/Qatar' | 'Asia/Qostanay' | 'Asia/Qyzylorda' | 'Asia/Rangoon' | 'Asia/Riyadh' | 'Asia/Saigon' | 'Asia/Sakhalin' | 'Asia/Samarkand' | 'Asia/Seoul' | 'Asia/Shanghai' | 'Asia/Singapore' | 'Asia/Srednekolymsk' | 'Asia/Taipei' | 'Asia/Tashkent' | 'Asia/Tbilisi' | 'Asia/Tehran' | 'Asia/Tel_Aviv' | 'Asia/Thimbu' | 'Asia/Thimphu' | 'Asia/Tokyo' | 'Asia/Tomsk' | 'Asia/Ujung_Pandang' | 'Asia/Ulaanbaatar' | 'Asia/Ulan_Bator' | 'Asia/Urumqi' | 'Asia/Ust-Nera' | 'Asia/Vientiane' | 'Asia/Vladivostok' | 'Asia/Yakutsk' | 'Asia/Yangon' | 'Asia/Yekaterinburg' | 'Asia/Yerevan' | 'Atlantic/Azores' | 'Atlantic/Bermuda' | 'Atlantic/Canary' | 'Atlantic/Cape_Verde' | 'Atlantic/Faeroe' | 'Atlantic/Faroe' | 'Atlantic/Jan_Mayen' | 'Atlantic/Madeira' | 'Atlantic/Reykjavik' | 'Atlantic/South_Georgia' | 'Atlantic/St_Helena' | 'Atlantic/Stanley' | 'Australia/ACT' | 'Australia/Adelaide' | 'Australia/Brisbane' | 'Australia/Broken_Hill' | 'Australia/Canberra' | 'Australia/Currie' | 'Australia/Darwin' | 'Australia/Eucla' | 'Australia/Hobart' | 'Australia/LHI' | 'Australia/Lindeman' | 'Australia/Lord_Howe' | 'Australia/Melbourne' | 'Australia/North' | 'Australia/NSW' | 'Australia/Perth' | 'Australia/Queensland' | 'Australia/South' | 'Australia/Sydney' | 'Australia/Tasmania' | 'Australia/Victoria' | 'Australia/West' | 'Australia/Yancowinna' | 'Brazil/Acre' | 'Brazil/DeNoronha' | 'Brazil/East' | 'Brazil/West' | 'Canada/Atlantic' | 'Canada/Central' | 'Canada/Eastern' | 'Canada/Mountain' | 'Canada/Newfoundland' | 'Canada/Pacific' | 'Canada/Saskatchewan' | 'Canada/Yukon' | 'CET' | 'Chile/Continental' | 'Chile/EasterIsland' | 'CST6CDT' | 'Cuba' | 'EET' | 'Egypt' | 'Eire' | 'EST' | 'EST5EDT' | 'Etc/GMT' | 'Etc/GMT+0' | 'Etc/GMT+1' | 'Etc/GMT+10' | 'Etc/GMT+11' | 'Etc/GMT+12' | 'Etc/GMT+2' | 'Etc/GMT+3' | 'Etc/GMT+4' | 'Etc/GMT+5' | 'Etc/GMT+6' | 'Etc/GMT+7' | 'Etc/GMT+8' | 'Etc/GMT+9' | 'Etc/GMT-0' | 'Etc/GMT-1' | 'Etc/GMT-10' | 'Etc/GMT-11' | 'Etc/GMT-12' | 'Etc/GMT-13' | 'Etc/GMT-14' | 'Etc/GMT-2' | 'Etc/GMT-3' | 'Etc/GMT-4' | 'Etc/GMT-5' | 'Etc/GMT-6' | 'Etc/GMT-7' | 'Etc/GMT-8' | 'Etc/GMT-9' | 'Etc/GMT0' | 'Etc/Greenwich' | 'Etc/UCT' | 'Etc/Universal' | 'Etc/UTC' | 'Etc/Zulu' | 'Europe/Amsterdam' | 'Europe/Andorra' | 'Europe/Astrakhan' | 'Europe/Athens' | 'Europe/Belfast' | 'Europe/Belgrade' | 'Europe/Berlin' | 'Europe/Bratislava' | 'Europe/Brussels' | 'Europe/Bucharest' | 'Europe/Budapest' | 'Europe/Busingen' | 'Europe/Chisinau' | 'Europe/Copenhagen' | 'Europe/Dublin' | 'Europe/Gibraltar' | 'Europe/Guernsey' | 'Europe/Helsinki' | 'Europe/Isle_of_Man' | 'Europe/Istanbul' | 'Europe/Jersey' | 'Europe/Kaliningrad' | 'Europe/Kiev' | 'Europe/Kirov' | 'Europe/Kyiv' | 'Europe/Lisbon' | 'Europe/Ljubljana' | 'Europe/London' | 'Europe/Luxembourg' | 'Europe/Madrid' | 'Europe/Malta' | 'Europe/Mariehamn' | 'Europe/Minsk' | 'Europe/Monaco' | 'Europe/Moscow' | 'Europe/Nicosia' | 'Europe/Oslo' | 'Europe/Paris' | 'Europe/Podgorica' | 'Europe/Prague' | 'Europe/Riga' | 'Europe/Rome' | 'Europe/Samara' | 'Europe/San_Marino' | 'Europe/Sarajevo' | 'Europe/Saratov' | 'Europe/Simferopol' | 'Europe/Skopje' | 'Europe/Sofia' | 'Europe/Stockholm' | 'Europe/Tallinn' | 'Europe/Tirane' | 'Europe/Tiraspol' | 'Europe/Ulyanovsk' | 'Europe/Uzhgorod' | 'Europe/Vaduz' | 'Europe/Vatican' | 'Europe/Vienna' | 'Europe/Vilnius' | 'Europe/Volgograd' | 'Europe/Warsaw' | 'Europe/Zagreb' | 'Europe/Zaporozhye' | 'Europe/Zurich' | 'Factory' | 'GB' | 'GB-Eire' | 'GMT' | 'GMT+0' | 'GMT-0' | 'GMT0' | 'Greenwich' | 'Hongkong' | 'HST' | 'Iceland' | 'Indian/Antananarivo' | 'Indian/Chagos' | 'Indian/Christmas' | 'Indian/Cocos' | 'Indian/Comoro' | 'Indian/Kerguelen' | 'Indian/Mahe' | 'Indian/Maldives' | 'Indian/Mauritius' | 'Indian/Mayotte' | 'Indian/Reunion' | 'Iran' | 'Israel' | 'Jamaica' | 'Japan' | 'Kwajalein' | 'Libya' | 'MET' | 'Mexico/BajaNorte' | 'Mexico/BajaSur' | 'Mexico/General' | 'MST' | 'MST7MDT' | 'Navajo' | 'NZ' | 'NZ-CHAT' | 'Pacific/Apia' | 'Pacific/Auckland' | 'Pacific/Bougainville' | 'Pacific/Chatham' | 'Pacific/Chuuk' | 'Pacific/Easter' | 'Pacific/Efate' | 'Pacific/Enderbury' | 'Pacific/Fakaofo' | 'Pacific/Fiji' | 'Pacific/Funafuti' | 'Pacific/Galapagos' | 'Pacific/Gambier' | 'Pacific/Guadalcanal' | 'Pacific/Guam' | 'Pacific/Honolulu' | 'Pacific/Johnston' | 'Pacific/Kanton' | 'Pacific/Kiritimati' | 'Pacific/Kosrae' | 'Pacific/Kwajalein' | 'Pacific/Majuro' | 'Pacific/Marquesas' | 'Pacific/Midway' | 'Pacific/Nauru' | 'Pacific/Niue' | 'Pacific/Norfolk' | 'Pacific/Noumea' | 'Pacific/Pago_Pago' | 'Pacific/Palau' | 'Pacific/Pitcairn' | 'Pacific/Pohnpei' | 'Pacific/Ponape' | 'Pacific/Port_Moresby' | 'Pacific/Rarotonga' | 'Pacific/Saipan' | 'Pacific/Samoa' | 'Pacific/Tahiti' | 'Pacific/Tarawa' | 'Pacific/Tongatapu' | 'Pacific/Truk' | 'Pacific/Wake' | 'Pacific/Wallis' | 'Pacific/Yap' | 'Poland' | 'Portugal' | 'PRC' | 'PST8PDT' | 'ROC' | 'ROK' | 'Singapore' | 'Turkey' | 'UCT' | 'Universal' | 'US/Alaska' | 'US/Aleutian' | 'US/Arizona' | 'US/Central' | 'US/East-Indiana' | 'US/Eastern' | 'US/Hawaii' | 'US/Indiana-Starke' | 'US/Michigan' | 'US/Mountain' | 'US/Pacific' | 'US/Samoa' | 'UTC' | 'W-SU' | 'WET' | 'Zulu';
+    /**
+     * Project of the task. Required with `type: task` and not accepted with the other types.
+     */
     project_id?: string;
 };
 
@@ -77794,7 +77683,7 @@ export type PublicApiV1CrmSpreadsheetImportsApplyData = {
          */
         company: string;
         /**
-         * Public identifier (UUID v7) of the automation run.
+         * Public identifier (UUID v7) of the spreadsheet import.
          */
         run: string;
     };
@@ -92557,7 +92446,7 @@ export type CrmListCrmActivitiesError = CrmListCrmActivitiesErrors[keyof CrmList
 
 export type CrmListCrmActivitiesResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmActivityPage;
@@ -92625,14 +92514,9 @@ export type CrmCreateCrmActivityErrors = {
      */
     500: Error;
     /**
-     * Service unavailable
+     * The saved result of this activity is not available right now. Send the same request again with the same key.
      */
-    503: {
-        /**
-         * Error overview.
-         */
-        message: string;
-    };
+    503: Error;
 };
 
 export type CrmCreateCrmActivityError = CrmCreateCrmActivityErrors[keyof CrmCreateCrmActivityErrors];
@@ -94242,7 +94126,7 @@ export type CrmListLinkedCrmTasksError = CrmListLinkedCrmTasksErrors[keyof CrmLi
 
 export type CrmListLinkedCrmTasksResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmLinkedTaskPage;
@@ -94797,7 +94681,7 @@ export type CrmListOpportunitiesError = CrmListOpportunitiesErrors[keyof CrmList
 
 export type CrmListOpportunitiesResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: OpportunityPage;
@@ -98395,7 +98279,7 @@ export type CrmListSalesGoalsData = {
     };
     query?: {
         /**
-         * Filters as a JSON object, URL-encoded.
+         * Filters as `filters[field]=value`.
          */
         filters?: {
             search?: string;
@@ -105098,7 +104982,7 @@ export type CrmDownloadCrmActivityAttachmentError = CrmDownloadCrmActivityAttach
 
 export type CrmDownloadCrmActivityAttachmentResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmActivityAttachmentTicket;
@@ -105111,13 +104995,13 @@ export type CrmSavedViewsDeleteData = {
     body: CrmSavedViewDelete;
     headers: {
         /**
-         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
-         */
-        'Idempotency-Key': string;
-        /**
          * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
          */
         'Factuarea-Version'?: string;
+        /**
+         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
+         */
+        'Idempotency-Key': string;
     };
     path: {
         /**
@@ -105255,13 +105139,13 @@ export type CrmSavedViewsUpdateData = {
     body: CrmSavedViewUpdate;
     headers: {
         /**
-         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
-         */
-        'Idempotency-Key': string;
-        /**
          * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
          */
         'Factuarea-Version'?: string;
+        /**
+         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
+         */
+        'Idempotency-Key': string;
     };
     path: {
         /**
@@ -114309,6 +114193,12 @@ export type PublicApiV1CrmEntityExportsDownloadResponse = PublicApiV1CrmEntityEx
 
 export type PublicApiV1CrmInsightsExportDownloadData = {
     body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
     path: {
         /**
          * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
@@ -118023,7 +117913,7 @@ export type CrmConfigurationExportCrmFieldValuesData = {
          */
         id: string;
         /**
-         * Owner type of the configuration values: `contact` or `service_ticket` (the export only accepts `contact`).
+         * Owner type of the configuration values: `contact` or `opportunity` (the export only accepts `contact`).
          */
         scope: 'contact';
     };
@@ -118160,13 +118050,13 @@ export type CrmSavedViewsExportData = {
     body: CrmSavedViewExportRequest;
     headers: {
         /**
-         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
-         */
-        'Idempotency-Key': string;
-        /**
          * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
          */
         'Factuarea-Version'?: string;
+        /**
+         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
+         */
+        'Idempotency-Key': string;
     };
     path: {
         /**
@@ -118441,7 +118331,7 @@ export type CrmExportOpportunitiesError = CrmExportOpportunitiesErrors[keyof Crm
 
 export type CrmExportOpportunitiesResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: OpportunityExport;
@@ -119224,7 +119114,7 @@ export type PublicApiV1CrmSpreadsheetImportsShowData = {
          */
         company: string;
         /**
-         * Public identifier (UUID v7) of the automation run.
+         * Public identifier (UUID v7) of the spreadsheet import.
          */
         run: string;
     };
@@ -122353,6 +122243,10 @@ export type PublicApiV1CrmSpreadsheetImportsApplyOriginalData = {
          * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
          */
         'Idempotency-Key': string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
     };
     path: {
         /**
@@ -122360,7 +122254,7 @@ export type PublicApiV1CrmSpreadsheetImportsApplyOriginalData = {
          */
         company: string;
         /**
-         * Public identifier (UUID v7) of the automation run.
+         * Public identifier (UUID v7) of the spreadsheet import.
          */
         run: string;
     };
@@ -123057,94 +122951,31 @@ export type CrmGetCaptureFormErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmGetCaptureFormError = CrmGetCaptureFormErrors[keyof CrmGetCaptureFormErrors];
@@ -123197,94 +123028,31 @@ export type CrmGetCaptureMetricsSummaryErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmGetCaptureMetricsSummaryError = CrmGetCaptureMetricsSummaryErrors[keyof CrmGetCaptureMetricsSummaryErrors];
@@ -123341,94 +123109,31 @@ export type CrmGetCaptureMetricsErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmGetCaptureMetricsError = CrmGetCaptureMetricsErrors[keyof CrmGetCaptureMetricsErrors];
@@ -124518,11 +124223,11 @@ export type PublicApiV1CrmActivitiesStatsData = {
          */
         filters?: string;
         /**
-         * Start of the period (ISO 8601 date-time).
+         * First day of the period (`YYYY-MM-DD`).
          */
         from: string;
         /**
-         * End of the period (ISO 8601 date-time).
+         * Last day of the period (`YYYY-MM-DD`).
          */
         to: string;
         /**
@@ -124576,7 +124281,7 @@ export type PublicApiV1CrmActivitiesStatsError = PublicApiV1CrmActivitiesStatsEr
 
 export type PublicApiV1CrmActivitiesStatsResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmActivityStats;
@@ -124646,7 +124351,7 @@ export type CrmGetCrmActivityError = CrmGetCrmActivityErrors[keyof CrmGetCrmActi
 
 export type CrmGetCrmActivityResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmActivityDetail;
@@ -124830,7 +124535,7 @@ export type CrmConfigurationGetCrmFieldValuesData = {
          */
         id: string;
         /**
-         * Owner type of the configuration values: `contact` or `service_ticket` (the export only accepts `contact`).
+         * Owner type of the configuration values: `contact` or `opportunity` (the export only accepts `contact`).
          */
         scope: 'contact' | 'opportunity';
     };
@@ -124908,7 +124613,7 @@ export type CrmConfigurationReplaceCrmFieldValuesData = {
          */
         id: string;
         /**
-         * Owner type of the configuration values: `contact` or `service_ticket` (the export only accepts `contact`).
+         * Owner type of the configuration values: `contact` or `opportunity` (the export only accepts `contact`).
          */
         scope: 'contact' | 'opportunity';
     };
@@ -125125,6 +124830,12 @@ export type GetCrmForecastResponse = GetCrmForecastResponses[keyof GetCrmForecas
 
 export type PublicApiV1CrmInsightsExportStatusData = {
     body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
     path: {
         /**
          * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
@@ -125799,7 +125510,7 @@ export type CrmGetCrmTaskActionAvailabilityError = CrmGetCrmTaskActionAvailabili
 
 export type CrmGetCrmTaskActionAvailabilityResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: CrmTaskActionAvailability;
@@ -128931,7 +128642,7 @@ export type PublicApiV1CrmOpportunitiesTimelineError = PublicApiV1CrmOpportuniti
 
 export type PublicApiV1CrmOpportunitiesTimelineResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: OpportunityTimeline;
@@ -129022,7 +128733,7 @@ export type PublicApiV1CrmOpportunitiesTrendError = PublicApiV1CrmOpportunitiesT
 
 export type PublicApiV1CrmOpportunitiesTrendResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: OpportunityTrend;
@@ -129092,7 +128803,7 @@ export type CrmGetOpportunityError = CrmGetOpportunityErrors[keyof CrmGetOpportu
 
 export type CrmGetOpportunityResponses = {
     /**
-     * The result. Sending the same request again returns the first result without repeating the change.
+     * The result.
      */
     200: {
         data: OpportunityDetail;
@@ -129213,94 +128924,31 @@ export type CrmGetOriginalCaptureFormSaveErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the form was saved. Keep the same key and the same body, and check the result before sending it again.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmGetOriginalCaptureFormSaveError = CrmGetOriginalCaptureFormSaveErrors[keyof CrmGetOriginalCaptureFormSaveErrors];
@@ -131408,7 +131056,7 @@ export type CrmGetSalesGoalDrillThroughData = {
     };
     query?: {
         /**
-         * Filters as a JSON object, URL-encoded.
+         * Filters as `filters[field]=value`.
          */
         filters?: {
             opportunity_id?: string | null;
@@ -137872,94 +137520,31 @@ export type CrmListCaptureFormsErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmListCaptureFormsError = CrmListCaptureFormsErrors[keyof CrmListCaptureFormsErrors];
@@ -138010,94 +137595,31 @@ export type CrmSaveCaptureFormErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the form was saved. Keep the same key and the same body, and check the result before sending it again.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmSaveCaptureFormError = CrmSaveCaptureFormErrors[keyof CrmSaveCaptureFormErrors];
@@ -138158,94 +137680,31 @@ export type CrmListCaptureSubmissionsErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmListCaptureSubmissionsError = CrmListCaptureSubmissionsErrors[keyof CrmListCaptureSubmissionsErrors];
@@ -139241,13 +138700,13 @@ export type CrmSavedViewsSaveData = {
     body: CrmSavedViewCreate;
     headers: {
         /**
-         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
-         */
-        'Idempotency-Key': string;
-        /**
          * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
          */
         'Factuarea-Version'?: string;
+        /**
+         * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
+         */
+        'Idempotency-Key': string;
     };
     path: {
         /**
@@ -149092,94 +148551,31 @@ export type CrmPrepareCaptureFormSaveErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the form was saved. Keep the same key and the same body, and check the result before sending it again.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmPrepareCaptureFormSaveError = CrmPrepareCaptureFormSaveErrors[keyof CrmPrepareCaptureFormSaveErrors];
@@ -149810,7 +149206,7 @@ export type PublicApiV1CrmSpreadsheetImportsRecoveryPreviewData = {
          */
         company: string;
         /**
-         * Public identifier (UUID v7) of the automation run.
+         * Public identifier (UUID v7) of the spreadsheet import.
          */
         run: string;
     };
@@ -149877,16 +149273,43 @@ export type PublicApiV1CrmSpreadsheetImportsRecoveryPreviewResponse = PublicApiV
 
 export type PublicApiV1CrmSpreadsheetImportsPreviewData = {
     body: unknown & {
+        /**
+         * The file: `source_blob_id` in the `versions` of a document you uploaded to the library.
+         */
         source_blob_id: string;
+        /**
+         * Record type of every row.
+         */
         entity_type?: 'organization' | 'person' | 'contact' | 'lead' | 'opportunity' | 'activity' | 'note' | 'service_ticket' | 'task' | 'configuration' | 'pipeline' | 'stage' | 'knowledge_article' | 'document';
+        /**
+         * Column title of the file and the field it fills.
+         */
         mapping?: {
             [key: string]: string;
         };
+        /**
+         * UUID v7 you generate to identify this preview.
+         */
         effect_uuid: string;
+        /**
+         * JSON object as text: for each record type, its column titles and the field each one fills.
+         */
         mapping_json?: string;
+        /**
+         * JSON object as text. `values` gives the record type of each label. With several types, `column` is the title of the column with the label. `phone_prefix` completes the phones without a country code.
+         */
         object_types_json?: string;
+        /**
+         * Time zone (IANA) of the dates. Only when the file has activities or notes.
+         */
         timezone?: string | null;
+        /**
+         * Currency (ISO 4217) of the amounts. Only when the file has opportunities or estimated values.
+         */
         currency?: string | null;
+        /**
+         * What to do with a row that already exists: reject it or update the record.
+         */
         duplicate_mode?: 'reject' | 'update';
     };
     headers?: {
@@ -149948,10 +149371,90 @@ export type PublicApiV1CrmSpreadsheetImportsPreviewError = PublicApiV1CrmSpreads
 
 export type PublicApiV1CrmSpreadsheetImportsPreviewResponses = {
     /**
-     * `CrmSpreadsheetImportResource`
+     * What the import would do. Nothing has been saved yet.
      */
     201: {
-        data: CrmSpreadsheetImportResource;
+        data: {
+            id: string;
+            preview_hash: string;
+            version: number;
+            counts: {
+                total: number;
+                create: number;
+                update: number;
+                associate: number;
+                reject: number;
+                duplicates: number;
+                applied: number;
+                skipped: number;
+                failed: number;
+                retained: number;
+                reverted: number;
+            };
+            blocking_codes: Array<string>;
+            /**
+             * Whether the import can be applied. If not, `blocking_codes` says why.
+             */
+            applicable: boolean;
+            source_blob_id: string;
+            file_hash: string;
+            /**
+             * Column of the file and its field, by record type.
+             */
+            mapping: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /**
+             * Rules the file was checked with, by record type.
+             */
+            profiles: {
+                [key: string]: {
+                    key: string;
+                    version: string;
+                    definition: string;
+                };
+            };
+            rows: Array<{
+                source_row: number;
+                entity_type: 'organization' | 'person' | 'contact' | 'lead' | 'opportunity' | 'activity' | 'note' | 'service_ticket' | 'task' | 'configuration' | 'pipeline' | 'stage' | 'knowledge_article' | 'document';
+                external_id: string | null;
+                requested_id: string | null;
+                action: 'create' | 'update' | 'associate' | 'reject';
+                /**
+                 * Record that would be updated.
+                 */
+                target_id: string | null;
+                expected_version: number | null;
+                mapping: {
+                    [key: string]: string;
+                };
+                values: {
+                    [key: string]: string | number | boolean | null;
+                };
+                errors: Array<string>;
+                duplicate: boolean;
+                references: Array<{
+                    field: string;
+                    entity_type: string;
+                    external_id: string | null;
+                    source_row_key: string | null;
+                    origin_run_id: string | null;
+                    expected_version: number | null;
+                    relation: string | null;
+                    resolution: string;
+                }>;
+            }>;
+            entity_type: 'organization' | 'person' | 'contact' | 'lead' | 'opportunity' | 'activity' | 'note' | 'service_ticket' | 'task' | 'configuration' | 'pipeline' | 'stage' | 'knowledge_article' | 'document';
+            configuration: {
+                mapping_json: string;
+                object_types_json: string;
+                timezone: string | null;
+                currency: string | null;
+                duplicate_mode: 'reject' | 'update';
+            } | null;
+        };
     };
 };
 
@@ -151289,94 +150792,31 @@ export type CrmPublishCaptureFormErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmPublishCaptureFormError = CrmPublishCaptureFormErrors[keyof CrmPublishCaptureFormErrors];
@@ -152227,94 +151667,31 @@ export type CrmReauthorizeCaptureFormErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmReauthorizeCaptureFormError = CrmReauthorizeCaptureFormErrors[keyof CrmReauthorizeCaptureFormErrors];
@@ -156648,94 +156025,31 @@ export type CrmReplayCaptureSubmissionErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmReplayCaptureSubmissionError = CrmReplayCaptureSubmissionErrors[keyof CrmReplayCaptureSubmissionErrors];
@@ -160569,94 +159883,31 @@ export type CrmRotateCaptureAccessErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmRotateCaptureAccessError = CrmRotateCaptureAccessErrors[keyof CrmRotateCaptureAccessErrors];
@@ -161203,6 +160454,10 @@ export type SaveStageHealthConfigurationData = {
          * Unique key of this write, up to 255 printable ASCII characters. Sending the same key and body again returns the first result without repeating the change.
          */
         'Idempotency-Key'?: string;
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
     };
     path: {
         /**
@@ -168803,94 +168058,31 @@ export type CrmSubmitAuthenticatedCaptureErrors = {
     /**
      * Authentication is missing, invalid or expired.
      */
-    401: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    401: Error;
     /**
      * The key, the plan or the permissions of its user do not allow this operation. Module or plan not available for the CRM operation: feature_not_available_in_plan (subcode plan), module_not_available_in_sandbox (subcode sandbox), module_not_in_plan (subcode module).
      */
-    403: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    403: Error;
     /**
      * The record does not exist or you cannot see it. Module or plan not available for the CRM operation: resource_not_found (subcode unreleased), resource_not_found (subcode unratified).
      */
-    404: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    404: Error;
     /**
      * The form changed since you read it, its checksum does not match, or the key was already used with other data.
      */
-    409: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    409: Error;
     /**
      * The data is not valid or breaks a business rule.
      */
-    422: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    422: Error;
     /**
      * Too many requests. Retry after the time in `Retry-After`.
      */
-    429: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    429: Error;
     /**
      * It could not be confirmed whether the change was saved. Send it again with the same key.
      */
-    500: {
-        message?: string;
-        code?: string;
-        subcode?: string;
-        correlation_id?: string | null;
-        errors?: {
-            [key: string]: unknown;
-        };
-        [key: string]: unknown;
-    };
+    500: Error;
 };
 
 export type CrmSubmitAuthenticatedCaptureError = CrmSubmitAuthenticatedCaptureErrors[keyof CrmSubmitAuthenticatedCaptureErrors];

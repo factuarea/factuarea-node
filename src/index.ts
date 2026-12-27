@@ -620,7 +620,6 @@ export type {
   CrmRotateCaptureAccessRequest,
   CrmSaveCaptureFormRequest,
   CrmSubmitAuthenticatedCaptureRequest,
-  CrmSpreadsheetImportResource,
   PrepareMakeWebhookRequest,
   AttachMakeWebhookRequest,
 } from "./generated/types.gen.js";
