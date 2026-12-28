@@ -34,6 +34,10 @@ The SDK sends an `Idempotency-Key` on every write, and `idempotencyKey` replaces
 
 The resource and request-body types of these operations are exported from the package entry point. Paginated listings yield `unknown` items, which those types describe.
 
+**Activity duration**
+
+`crm.activities.create` and `crm.activities.update` accept `duration_minutes` for calls, meetings and notes, and every activity returns it. It is `null` on tasks and emails.
+
 **Listings**
 
 Some CRM listings nest the page inside `data`. `page.data`, `hasMore`, `nextCursor` and iteration work as on any other listing, and `page.body` is the whole response, typed. `crm.salesGoals.list` and `crm.salesGoals.drillThrough` take `filters` as an object, sent as bracketed keys such as `filters[status]`.
@@ -45,4 +49,5 @@ No published method loses or newly requires a parameter. `contacts.assignContact
 - Unions gain values: webhook and event types, automation actions, agenda item types, task link types and contact filters. Exhaustive checks over them may need a new branch.
 - `outstanding_principal` and `over_limit` of a bank loan, and `url` of a task upload link, can now be `null`.
 - `name` of `CreateBusinessContactV1Request` is optional. A contact that only has the Lead role can be created from an email or a phone number, and takes its name from it.
+- The body of `taxReports.generate130` accepts `cifra_negocios_referencia_centimos`, the net turnover that sets the rate of the instalment from 2027 on.
 - The `type` of `SendTestEventRequest` no longer lists `mandate.activated`, `mandate.cancelled` nor `mandate.expired`.

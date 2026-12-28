@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the CRM, its Lead operations and the automation statistics, on top of banking and treasury (1346 operations over 1077 paths)                        | `f346cbd299fb7f233bc486c0f5f175dcae57ca64ba620ba94e1997cb6a13ba8e` |
+| the CRM, its Lead operations and the automation statistics, on top of banking and treasury (1346 operations over 1077 paths)                        | `b5d42f66c9c49c4bcaccc12d3da405dbd2fee09f82b4b361cf20923f913cf27d` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`8f106fe96fbf02dcb4fd827ef3d6256d99ae5ec323f3f3662251d4cb17fc28f1`.
+`850803e9871590d0eea8ba03baa2d8af4c53e5c236c2ce4c3a5660593e8d6e58`.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
