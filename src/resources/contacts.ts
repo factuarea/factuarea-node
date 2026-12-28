@@ -4,10 +4,10 @@
 //
 // Method names follow backend/docs/api/sdk-method-naming.md @ 1.1.0.
 
-import { BaseResource, type RequestConfig } from "../core/resource.js";
+import { BaseResource, splitQueryAndConfig, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1ContactsActivitiesResponses, PublicApiV1ContactsArchiveResponses, PublicApiV1ContactsAssignContactRoleResponses, PublicApiV1ContactsBulkArchiveData, PublicApiV1ContactsBulkArchiveResponses, PublicApiV1ContactsBulkChangeContactRoleStatusData, PublicApiV1ContactsBulkChangeContactRoleStatusResponses, PublicApiV1ContactsBulkCreateData, PublicApiV1ContactsBulkCreateResponses, PublicApiV1ContactsBulkDeleteData, PublicApiV1ContactsBulkDeleteResponses, PublicApiV1ContactsChangeContactRoleStatusData, PublicApiV1ContactsChangeContactRoleStatusResponses, PublicApiV1ContactsCreateData, PublicApiV1ContactsCreateResponses, PublicApiV1ContactsDeleteResponses, PublicApiV1ContactsFindByExternalIdData, PublicApiV1ContactsFindByExternalIdResponses, PublicApiV1ContactsFindByTaxIdData, PublicApiV1ContactsFindByTaxIdResponses, PublicApiV1ContactsImportResponses, PublicApiV1ContactsImportTemplateResponses, PublicApiV1ContactsImportsShowResponses, PublicApiV1ContactsLogoAcceptResponses, PublicApiV1ContactsLogoRemoveResponses, PublicApiV1ContactsLogoSearchResponses, PublicApiV1ContactsLogoUploadResponses, PublicApiV1ContactsOptionsResponses, PublicApiV1ContactsPreviewImportResponses, PublicApiV1ContactsRemoveContactRoleResponses, PublicApiV1ContactsRestoreResponses, PublicApiV1ContactsShowResponses, PublicApiV1ContactsStatsResponses, PublicApiV1ContactsUpdateBankAccountsData, PublicApiV1ContactsUpdateBankAccountsResponses, PublicApiV1ContactsUpdateCustomerProfileData, PublicApiV1ContactsUpdateCustomerProfileResponses, PublicApiV1ContactsUpdateData, PublicApiV1ContactsUpdateResponses, PublicApiV1ContactsUpdateSupplierProfileData, PublicApiV1ContactsUpdateSupplierProfileResponses, PublicApiV1ContactsVerifyCensusData, PublicApiV1ContactsVerifyCensusResponses } from "../generated/types.gen.js";
+import type { CrmAssignLeadData, CrmAssignLeadResponses, CrmBulkUpdateLeadsData, CrmBulkUpdateLeadsResponses, CrmChangeLeadStageData, CrmChangeLeadStageResponses, CrmDisqualifyLeadData, CrmDisqualifyLeadResponses, CrmExportLeadDataResponses, CrmFindLeadResponses, CrmGetLeadHistoryResponses, CrmGetLeadStatsResponses, CrmPreviewLeadErasureData, CrmPreviewLeadErasureResponses, CrmQualifyLeadData, CrmQualifyLeadResponses, CrmRecordLeadConsentData, CrmRecordLeadConsentResponses, CrmReopenLeadData, CrmReopenLeadResponses, CrmUpdateLeadData, CrmUpdateLeadResponses, PublicApiV1ContactsActivitiesResponses, PublicApiV1ContactsArchiveResponses, PublicApiV1ContactsAssignContactRoleData, PublicApiV1ContactsAssignContactRoleResponses, PublicApiV1ContactsBulkArchiveData, PublicApiV1ContactsBulkArchiveResponses, PublicApiV1ContactsBulkChangeContactRoleStatusData, PublicApiV1ContactsBulkChangeContactRoleStatusResponses, PublicApiV1ContactsBulkCreateData, PublicApiV1ContactsBulkCreateResponses, PublicApiV1ContactsBulkDeleteData, PublicApiV1ContactsBulkDeleteResponses, PublicApiV1ContactsChangeContactRoleStatusData, PublicApiV1ContactsChangeContactRoleStatusResponses, PublicApiV1ContactsCreateData, PublicApiV1ContactsCreateResponses, PublicApiV1ContactsDeleteResponses, PublicApiV1ContactsFindByExternalIdData, PublicApiV1ContactsFindByExternalIdResponses, PublicApiV1ContactsFindByTaxIdData, PublicApiV1ContactsFindByTaxIdResponses, PublicApiV1ContactsImportResponses, PublicApiV1ContactsImportTemplateResponses, PublicApiV1ContactsImportsShowResponses, PublicApiV1ContactsLogoAcceptResponses, PublicApiV1ContactsLogoRemoveResponses, PublicApiV1ContactsLogoSearchResponses, PublicApiV1ContactsLogoUploadResponses, PublicApiV1ContactsOptionsResponses, PublicApiV1ContactsPreviewImportResponses, PublicApiV1ContactsRemoveContactRoleResponses, PublicApiV1ContactsRestoreResponses, PublicApiV1ContactsShowResponses, PublicApiV1ContactsStatsResponses, PublicApiV1ContactsUpdateBankAccountsData, PublicApiV1ContactsUpdateBankAccountsResponses, PublicApiV1ContactsUpdateCustomerProfileData, PublicApiV1ContactsUpdateCustomerProfileResponses, PublicApiV1ContactsUpdateData, PublicApiV1ContactsUpdateResponses, PublicApiV1ContactsUpdateSupplierProfileData, PublicApiV1ContactsUpdateSupplierProfileResponses, PublicApiV1ContactsVerifyCensusData, PublicApiV1ContactsVerifyCensusResponses } from "../generated/types.gen.js";
 
 
 /**
@@ -60,6 +60,86 @@ export class ContactsLogoResource extends BaseResource {
   }
 }
 
+export class ContactsLeadResource extends BaseResource {
+  /** Assign a lead */
+  async assign(company: string, contact: string, body?: CrmAssignLeadData["body"], config?: RequestConfig): Promise<CrmAssignLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/assign", { "company": company, "contact": contact });
+    return this._send<CrmAssignLeadResponses[200]>("PATCH", path, body, config);
+  }
+
+  /** Update leads in bulk */
+  async bulkUpdate(company: string, body?: CrmBulkUpdateLeadsData["body"], config?: RequestConfig): Promise<CrmBulkUpdateLeadsResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/lead/bulk", { "company": company });
+    return this._send<CrmBulkUpdateLeadsResponses[200]>("POST", path, body, config);
+  }
+
+  /** Change the stage of a lead */
+  async changeStage(company: string, contact: string, body?: CrmChangeLeadStageData["body"], config?: RequestConfig): Promise<CrmChangeLeadStageResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/stage", { "company": company, "contact": contact });
+    return this._send<CrmChangeLeadStageResponses[200]>("PATCH", path, body, config);
+  }
+
+  /** Discard a lead */
+  async disqualify(company: string, contact: string, body?: CrmDisqualifyLeadData["body"], config?: RequestConfig): Promise<CrmDisqualifyLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/disqualify", { "company": company, "contact": contact });
+    return this._send<CrmDisqualifyLeadResponses[200]>("POST", path, body, config);
+  }
+
+  /** Export the data of a lead */
+  async export(company: string, contact: string, config?: RequestConfig): Promise<CrmExportLeadDataResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/export", { "company": company, "contact": contact });
+    return this._get<CrmExportLeadDataResponses[200]>(path, undefined, config);
+  }
+
+  /** List the history of a lead */
+  async history(company: string, contact: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<Page<unknown, CrmGetLeadHistoryResponses[200]>> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/history", { "company": company, "contact": contact });
+    return this._paginate<unknown, CrmGetLeadHistoryResponses[200]>(path, params, "cursor", config, "data");
+  }
+
+  /** Retrieve lead statistics */
+  async stats(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<CrmGetLeadStatsResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/lead-stats", { "company": company });
+    return this._get<CrmGetLeadStatsResponses[200]>(path, params, config);
+  }
+
+  /** Retrieve the lead of a contact */
+  async show(company: string, contact: string, config?: RequestConfig): Promise<CrmFindLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead", { "company": company, "contact": contact });
+    return this._get<CrmFindLeadResponses[200]>(path, undefined, config);
+  }
+
+  /** Update a lead */
+  async update(company: string, contact: string, body?: CrmUpdateLeadData["body"], config?: RequestConfig): Promise<CrmUpdateLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead", { "company": company, "contact": contact });
+    return this._send<CrmUpdateLeadResponses[200]>("PATCH", path, body, config);
+  }
+
+  /** Preview the erasure of a lead */
+  async previewErasure(company: string, contact: string, body?: CrmPreviewLeadErasureData["body"], config?: RequestConfig): Promise<CrmPreviewLeadErasureResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/erasure-preview", { "company": company, "contact": contact });
+    return this._send<CrmPreviewLeadErasureResponses[200]>("POST", path, body, config);
+  }
+
+  /** Qualify a lead */
+  async qualify(company: string, contact: string, body?: CrmQualifyLeadData["body"], config?: RequestConfig): Promise<CrmQualifyLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/qualify", { "company": company, "contact": contact });
+    return this._send<CrmQualifyLeadResponses[200]>("POST", path, body, config);
+  }
+
+  /** Record a consent of a lead */
+  async recordConsent(company: string, contact: string, body?: CrmRecordLeadConsentData["body"], config?: RequestConfig): Promise<CrmRecordLeadConsentResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/consents", { "company": company, "contact": contact });
+    return this._send<CrmRecordLeadConsentResponses[200]>("POST", path, body, config);
+  }
+
+  /** Reopen a lead */
+  async reopen(company: string, contact: string, body?: CrmReopenLeadData["body"], config?: RequestConfig): Promise<CrmReopenLeadResponses[200]> {
+    const path = this.buildPath("/companies/{company}/contacts/{contact}/lead/reopen", { "company": company, "contact": contact });
+    return this._send<CrmReopenLeadResponses[200]>("POST", path, body, config);
+  }
+}
+
 export class ContactsImportsResource extends BaseResource {
   /** Download contact import errors */
   async errors(company: string, id: string, config?: RequestConfig): Promise<BinaryResponse> {
@@ -76,11 +156,13 @@ export class ContactsImportsResource extends BaseResource {
 
 export class ContactsResource extends BaseResource {
   readonly logo: ContactsLogoResource;
+  readonly lead: ContactsLeadResource;
   readonly imports: ContactsImportsResource;
 
   constructor(client: HttpClient) {
     super(client);
     this.logo = new ContactsLogoResource(client);
+    this.lead = new ContactsLeadResource(client);
     this.imports = new ContactsImportsResource(client);
   }
 
@@ -91,9 +173,12 @@ export class ContactsResource extends BaseResource {
   }
 
   /** Assign a contact role */
-  async assignContactRole(company: string, contact: string, role: string, config?: RequestConfig): Promise<PublicApiV1ContactsAssignContactRoleResponses[200]> {
+  assignContactRole(company: string, contact: string, role: string, config?: RequestConfig): Promise<PublicApiV1ContactsAssignContactRoleResponses[200]>;
+  assignContactRole(company: string, contact: string, role: string, body?: PublicApiV1ContactsAssignContactRoleData["body"], config?: RequestConfig): Promise<PublicApiV1ContactsAssignContactRoleResponses[200]>;
+  async assignContactRole(company: string, contact: string, role: string, bodyOrConfig?: PublicApiV1ContactsAssignContactRoleData["body"] | RequestConfig, config?: RequestConfig): Promise<PublicApiV1ContactsAssignContactRoleResponses[200]> {
     const path = this.buildPath("/companies/{company}/contacts/{contact}/roles/{role}", { "company": company, "contact": contact, "role": role });
-    return this._send<PublicApiV1ContactsAssignContactRoleResponses[200]>("POST", path, undefined, config);
+    const args = splitQueryAndConfig(bodyOrConfig, config);
+    return this._send<PublicApiV1ContactsAssignContactRoleResponses[200]>("POST", path, args.params, args.config);
   }
 
   /** Remove a contact role */
@@ -193,9 +278,12 @@ export class ContactsResource extends BaseResource {
   }
 
   /** Get contact statistics */
-  async stats(company: string, config?: RequestConfig): Promise<PublicApiV1ContactsStatsResponses[200]> {
+  stats(company: string, config?: RequestConfig): Promise<PublicApiV1ContactsStatsResponses[200]>;
+  stats(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1ContactsStatsResponses[200]>;
+  async stats(company: string, paramsOrConfig?: Record<string, unknown> | RequestConfig, config?: RequestConfig): Promise<PublicApiV1ContactsStatsResponses[200]> {
     const path = this.buildPath("/companies/{company}/contacts/stats", { "company": company });
-    return this._get<PublicApiV1ContactsStatsResponses[200]>(path, undefined, config);
+    const args = splitQueryAndConfig(paramsOrConfig, config);
+    return this._get<PublicApiV1ContactsStatsResponses[200]>(path, args.params, args.config);
   }
 
   /** Import contacts */

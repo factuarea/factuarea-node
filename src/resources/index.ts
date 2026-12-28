@@ -32,6 +32,7 @@ import { CarriersResource } from "./carriers.js";
 import { CollectionAccountAssignmentsResource } from "./collectionAccountAssignments.js";
 import { CompaniesResource } from "./companies.js";
 import { ContactsResource } from "./contacts.js";
+import { CrmResource } from "./crm.js";
 import { DeliveryNotesResource } from "./deliveryNotes.js";
 import { DevelopersResource } from "./developers.js";
 import { EmailsResource } from "./emails.js";
@@ -154,6 +155,7 @@ export { CarriersResource } from "./carriers.js";
 export { CollectionAccountAssignmentsResource } from "./collectionAccountAssignments.js";
 export { CompaniesResource } from "./companies.js";
 export { ContactsResource } from "./contacts.js";
+export { CrmResource } from "./crm.js";
 export { DeliveryNotesResource } from "./deliveryNotes.js";
 export { DevelopersResource } from "./developers.js";
 export { EmailsResource } from "./emails.js";
@@ -277,6 +279,7 @@ export interface ResourceNamespaces {
   collectionAccountAssignments: CollectionAccountAssignmentsResource;
   companies: CompaniesResource;
   contacts: ContactsResource;
+  crm: CrmResource;
   deliveryNotes: DeliveryNotesResource;
   developers: DevelopersResource;
   emails: EmailsResource;
@@ -402,6 +405,7 @@ export function createResources(client: HttpClient): ResourceNamespaces {
     collectionAccountAssignments: new CollectionAccountAssignmentsResource(client),
     companies: new CompaniesResource(client),
     contacts: new ContactsResource(client),
+    crm: new CrmResource(client),
     deliveryNotes: new DeliveryNotesResource(client),
     developers: new DevelopersResource(client),
     emails: new EmailsResource(client),

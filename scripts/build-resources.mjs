@@ -10,7 +10,8 @@
  * Method names follow the SDK naming contract
  * (`backend/docs/api/sdk-method-naming.md @ 1.1.0`): the last dotted segment of
  * the operationId is the action, the preceding segments are the namespace, all
- * camelCased.
+ * camelCased. The CRM operationIds do not have that shape, so their public names
+ * are written one by one in `public-names.json` (operationId → dotted path).
  *
  * Run via `npm run generate:resources` (and as part of `npm run generate`).
  * Output is committed; it is regenerated only when the spec changes.
@@ -61,16 +62,25 @@ const typesSource = typesPath && existsSync(typesPath) ? readFileSync(typesPath,
 const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 
 /**
+ * Public method path of the operations whose name does not come from the naming
+ * rule. Every operation of a `crm…` group must be listed, so a new one cannot
+ * publish a name by accident: a public name cannot be changed later.
+ */
+const PUBLIC_NAMES = JSON.parse(readFileSync(join(__dirname, "public-names.json"), "utf8"));
+
+/**
  * Operations that shipped as `(…, config?)` and later gained their first query
- * parameter. The generator emits `(…, params?, config?)` for every operation
- * with a query, which would move `config` to the third position under callers
- * already on the previous release. These operations keep both call shapes
- * through an overload: a second argument whose keys are all `RequestConfig`
- * keys is the request config (`splitQueryAndConfig` in `src/core/resource.ts`).
+ * parameter or their first request body. The generator would emit
+ * `(…, params?, config?)` or `(…, body?, config?)`, which moves `config` one
+ * position under callers already on the previous release. These operations keep
+ * both call shapes through an overload: a trailing argument whose keys are all
+ * `RequestConfig` keys is the request config (`splitQueryAndConfig` in
+ * `src/core/resource.ts`).
  *
  * Add an operation here when a spec sync gives an existing parameterless
- * operation a query parameter, and remove it at the next major version. Only
- * plain GET operations are supported; the generator fails on any other shape.
+ * operation a query parameter or a body, and remove it at the next major
+ * version. Only a plain GET with a query and a plain write with a JSON body are
+ * supported; the generator fails on any other shape.
  */
 /**
  * Operations whose `text/csv` response is returned as a `BinaryResponse`. Other
@@ -81,11 +91,16 @@ const HTTP_METHODS = new Set(["get", "post", "put", "patch", "delete"]);
  * (warehouses, warehouse stock, sales orders and purchase orders) enter because
  * their error report and template downloads are files, and they are new
  * operations, so no published type changes. The bank movement export enters
- * because it answers with a workbook or a CSV; it is a new operation too.
+ * because it answers with a workbook or a CSV; it is a new operation too. So do
+ * the CRM export downloads and the CRM import, which answers with its state
+ * (JSON) or with its error report (CSV).
  */
 const BINARY_CSV_OPERATIONS = new Set([
   "public-api.v1.bank_transactions.export",
   "public-api.v1.contacts.imports.errors",
+  "public-api.v1.crm-entity-exports.download",
+  "public-api.v1.crm-insights.export-download",
+  "public-api.v1.crm-spreadsheet-imports.show",
   "public-api.v1.vat_registers.export",
   ...["warehouses", "warehouse_stock", "sales_orders", "purchase_orders"].flatMap((family) => [
     `public-api.v1.${family}.imports.errors`,
@@ -127,6 +142,10 @@ const BRACKETED_LIST_FIELDS = new Map([
 const MANAGED_HEADERS = new Set(["idempotency-key", "factuarea-version", "x-active-profile"]);
 
 const LEGACY_CONFIG_SECOND = new Set([
+  // Gained a body with the tax identity a role may need.
+  "public-api.v1.contacts.assign_contact_role",
+  // Gained its first query parameters, the lead filters.
+  "public-api.v1.contacts.stats",
   "public-api.v1.invoices.pdf_link",
   "public-api.v1.series.active",
   // The listing of expense categories gained its first query parameter, `status`.
@@ -200,6 +219,8 @@ function isBinary(op) {
         ct.includes("zip") ||
         ct.startsWith("image/") ||
         ct === "application/xml" || ct === "text/xml" ||
+        // A stored file of any type (the CRM document download).
+        ct === "*/*" ||
         (ct.includes("csv") && BINARY_CSV_OPERATIONS.has(op.operationId))
       ) {
         return true;
@@ -245,6 +266,22 @@ function hasQuery(op) {
   return (op.parameters ?? []).some((p) => p.in === "query");
 }
 
+/**
+ * Where the items of an operation with a cursor are. `{}` for the usual envelope
+ * (`{ data: [...] }`), `{ itemsKey }` for the listings that nest the page inside
+ * `data` (`{ data: { items, next_cursor } }`), and `null` when the response is not
+ * a page of items, so the method returns the body as it is.
+ */
+function listingShape(spec, op) {
+  const schema = resolveParam(spec, resolveParam(spec, op.responses?.["200"])?.content?.["application/json"]?.schema);
+  const fields = resolveParam(spec, schema?.properties?.data)?.properties;
+  if (!fields) return {};
+  if (!fields.next_cursor) return null;
+  const arrays = Object.keys(fields).filter((name) => resolveParam(spec, fields[name])?.type === "array");
+  const itemsKey = ["items", "data"].find((name) => arrays.includes(name)) ?? (arrays.length === 1 ? arrays[0] : null);
+  return itemsKey ? { itemsKey } : null;
+}
+
 /** Root fields of the listing envelope; anything else is published next to the items. */
 const ENVELOPE_FIELDS = new Set(["object", "data", "has_more", "next_cursor"]);
 
@@ -260,10 +297,12 @@ function publishesBesideItems(spec, op) {
   return [...names].some((name) => !ENVELOPE_FIELDS.has(name));
 }
 
-function pathParams(op) {
+/** In the order they appear in the URL, which is the order of the method arguments. */
+function pathParams(op, path) {
   return (op.parameters ?? [])
     .filter((p) => p.in === "path")
-    .map((p) => p.name);
+    .map((p) => p.name)
+    .sort((a, b) => path.indexOf(`{${a}}`) - path.indexOf(`{${b}}`));
 }
 
 /** Names of the header parameters the operation declares, `$ref`s resolved. */
@@ -394,6 +433,8 @@ function childNode(node, name) {
 // Endurecido (D4): they are collected here and fail the run below, before any
 // output is written, instead of vanishing from the generated SDK unnoticed.
 const ungrouped = [];
+// CRM operations without an entry in `public-names.json` fail the run too.
+const unnamed = [];
 
 for (const [path, methods] of Object.entries(spec.paths)) {
   for (const [method, op] of Object.entries(methods)) {
@@ -403,7 +444,16 @@ for (const [path, methods] of Object.entries(spec.paths)) {
       ungrouped.push({ method: method.toUpperCase(), path, operationId: op.operationId ?? "(no operationId)" });
       continue;
     }
-    const [top, ...rest] = group.split(".");
+    const publicName = PUBLIC_NAMES[op.operationId];
+    if (!publicName && group.startsWith("crm")) {
+      unnamed.push({ method: method.toUpperCase(), path, operationId: op.operationId });
+      continue;
+    }
+    const segments = publicName
+      ? publicName.split(".")
+      : [...group.split("."), camel(op.operationId.replace("public-api.v1.", "").split(".").pop())];
+    const action = segments.pop();
+    const [top, ...rest] = segments;
     if (!tree.has(top)) {
       tree.set(top, { ops: [], children: new Map() });
     }
@@ -411,15 +461,13 @@ for (const [path, methods] of Object.entries(spec.paths)) {
     for (const segment of rest) {
       node = childNode(node, segment);
     }
-    const action = camel(
-      op.operationId.replace("public-api.v1.", "").split(".").pop()
-    );
     const entry = {
       action,
       method: method.toUpperCase(),
       path,
-      pathParams: pathParams(op),
+      pathParams: pathParams(op, path),
       cursor: cursorParam(op),
+      listing: cursorParam(op) ? listingShape(spec, op) : null,
       hasQuery: hasQuery(op),
       hasBody: hasBody(op),
       isBinary: isBinary(op),
@@ -452,6 +500,16 @@ if (ungrouped.length > 0) {
   process.exit(1);
 }
 
+if (unnamed.length > 0) {
+  console.error(
+    `build-resources: ${unnamed.length} CRM operation(s) have no public name in scripts/public-names.json:`
+  );
+  for (const entry of unnamed) {
+    console.error(`  ${entry.method} ${entry.path} ${entry.operationId}`);
+  }
+  process.exit(1);
+}
+
 // ---- Emit per-method TS source ----------------------------------------------
 
 function pathParamSignature(params) {
@@ -469,6 +527,7 @@ function methodSource(entry) {
     path,
     pathParams: pp,
     cursor,
+    listing,
     hasQuery: hq,
     hasBody: hb,
     isBinary: bin,
@@ -507,6 +566,9 @@ function methodSource(entry) {
   if (hasImage) {
     notes.push("Answers with JSON metadata by default; send `config.headers: { Accept: \"image/png\" }` (or another image type) to get the stored bytes.");
   }
+  if (method === "GET" && headers.some((h) => h.toLowerCase() === "idempotency-key")) {
+    notes.push("Looks up an earlier write: pass its `Idempotency-Key` as `config.idempotencyKey`.");
+  }
   if (noRetry) {
     notes.push(`Never retried automatically: ${noRetry}.`);
   }
@@ -516,10 +578,10 @@ function methodSource(entry) {
     lines.push("  /**", `   * ${doc}`, ...notes.map((note) => `   * ${note}`), "   */");
   }
 
-  if (legacyConfigSecond && (method !== "GET" || cursor || bin || mp || !hq)) {
+  if (legacyConfigSecond && (cursor || bin || mp || (method === "GET" ? !hq : !hb || hq))) {
     throw new Error(
-      `build-resources: ${operationId} is in LEGACY_CONFIG_SECOND but is not a plain GET with a query; ` +
-        "the overload is only implemented for that shape."
+      `build-resources: ${operationId} is in LEGACY_CONFIG_SECOND but is not a plain GET with a query ` +
+        "or a plain write with a body; the overload is only implemented for those shapes."
     );
   }
 
@@ -533,21 +595,22 @@ function methodSource(entry) {
     : `"${path}"`;
 
   // ---- Listing with cursor pagination -> Page<unknown>
-  if (cursor) {
+  if (cursor && listing) {
     sig.push("params?: Record<string, unknown>", "config?: RequestConfig");
     // A listing that publishes something next to its items types `page.body`.
-    const typeArgs = besideItems && okType ? `unknown, ${okType}` : "unknown";
+    const typeArgs = (besideItems || listing.itemsKey) && okType ? `unknown, ${okType}` : "unknown";
+    const itemsKey = listing.itemsKey ? `, "${listing.itemsKey}"` : "";
     lines.push(
       `  async ${action}(${sig.join(", ")}): Promise<Page<${typeArgs}>> {`
     );
     if (callPathParams) {
       lines.push(`    const path = ${pathExpr};`);
       lines.push(
-        `    return this._paginate<${typeArgs}>(path, params, "${cursor}", config);`
+        `    return this._paginate<${typeArgs}>(path, params, "${cursor}", config${itemsKey});`
       );
     } else {
       lines.push(
-        `    return this._paginate<${typeArgs}>(${pathExpr}, params, "${cursor}", config);`
+        `    return this._paginate<${typeArgs}>(${pathExpr}, params, "${cursor}", config${itemsKey});`
       );
     }
     lines.push(`  }`);
@@ -608,19 +671,30 @@ function methodSource(entry) {
     return lines.join("\n");
   }
 
-  // ---- GET (non-list) that gained its first query after shipping as `(…, config?)`
+  // Spec-guided idempotency (D6): the spec requires `Idempotency-Key` on this
+  // non-POST mutation, so the call opts in explicitly via the resource layer.
+  const flags = [idempotent ? "idempotent: true" : null, noRetry ? "noRetry: true" : null].filter(Boolean);
+  const opts = flags.length > 0 ? `, { ${flags.join(", ")} }` : "";
+
+  // ---- Gained its first query (GET) or body (write) after shipping as `(…, config?)`
   if (legacyConfigSecond) {
     const head = sig.join(", ");
     const lead = head ? `${head}, ` : "";
-    const q = "Record<string, unknown>";
+    const read = method === "GET";
+    const name = read ? "params" : "body";
+    const type = read ? "Record<string, unknown>" : bodyType ? `${bodyType}["body"]` : "Record<string, unknown>";
     lines.push(`  ${action}(${lead}config?: RequestConfig): Promise<${ret}>;`);
-    lines.push(`  ${action}(${lead}params?: ${q}, config?: RequestConfig): Promise<${ret}>;`);
+    lines.push(`  ${action}(${lead}${name}?: ${type}, config?: RequestConfig): Promise<${ret}>;`);
     lines.push(
-      `  async ${action}(${lead}paramsOrConfig?: ${q} | RequestConfig, config?: RequestConfig): Promise<${ret}> {`
+      `  async ${action}(${lead}${name}OrConfig?: ${type} | RequestConfig, config?: RequestConfig): Promise<${ret}> {`
     );
     lines.push(`    const path = ${pathExpr};`);
-    lines.push(`    const args = splitQueryAndConfig(paramsOrConfig, config);`);
-    lines.push(`    return this._get<${ret}>(path, args.params, args.config);`);
+    lines.push(`    const args = splitQueryAndConfig(${name}OrConfig, config);`);
+    lines.push(
+      read
+        ? `    return this._get<${ret}>(path, args.params, args.config);`
+        : `    return this._send<${ret}>("${method}", path, args.params, args.config${opts});`
+    );
     lines.push(`  }`);
     return lines.join("\n");
   }
@@ -643,10 +717,6 @@ function methodSource(entry) {
   sig.push("config?: RequestConfig");
   lines.push(`  async ${action}(${sig.join(", ")}): Promise<${ret}> {`);
   lines.push(`    const path = ${pathExpr};`);
-  // Spec-guided idempotency (D6): the spec requires `Idempotency-Key` on this
-  // non-POST mutation, so the call opts in explicitly via the resource layer.
-  const flags = [idempotent ? "idempotent: true" : null, noRetry ? "noRetry: true" : null].filter(Boolean);
-  const opts = flags.length > 0 ? `, { ${flags.join(", ")} }` : "";
   if (method === "DELETE" && hq && !hb) {
     // DELETE with query (legacy bulk): pass query, no body.
     lines.push(`    return this._delete<${ret}>(path, params, config${opts});`);
@@ -836,8 +906,9 @@ for (const top of sortedTops) {
   // Imports that only some files need are added on demand, so unrelated
   // generated files stay byte-identical when a feature lands.
   const usesUnion = body.some((source) => source.includes("BinaryOrJsonResponse<"));
+  // The type name comes from the operationId, with or without the `public-api.v1.` prefix.
   const generatedTypes = [
-    ...new Set(body.join("\n").match(/\bPublicApiV1\w+(?:Data|Responses)(?=\[)/g) ?? []),
+    ...new Set(body.join("\n").match(/\b[A-Z]\w*(?:Data|Responses)(?=\[)/g) ?? []),
   ].sort();
   let fileHeader = header;
   if (usesSplitter) {

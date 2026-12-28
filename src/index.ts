@@ -423,3 +423,205 @@ export type {
   CreateBankPaymentRequest,
   VerifyBankPayeesRequest,
 } from "./generated/types.gen.js";
+
+// CRM leads (`contacts.lead`): the lead role of a contact, its lifecycle and its data rights.
+export type {
+  AssignContactRoleV1Request,
+  ContactLead,
+  ContactLeadSummary,
+  CrmAssignLeadRequest,
+  CrmBulkUpdateLeadsRequest,
+  CrmChangeLeadStageRequest,
+  CrmDisqualifyLeadRequest,
+  CrmPreviewLeadErasureRequest,
+  CrmQualifyLeadRequest,
+  CrmRecordLeadConsentRequest,
+  CrmReopenLeadRequest,
+  CrmUpdateLeadRequest,
+  LeadBulkResult,
+  LeadErasurePreview,
+  LeadExport,
+  LeadHistoryItem,
+  LeadHistoryPage,
+  LeadStats,
+  LeadStatsFilters,
+} from "./generated/types.gen.js";
+
+// CRM contact people.
+export type {
+  ArchiveContactPersonV1Request,
+  CreateContactPersonV1Request,
+  CrmContactNormalizationPreview,
+  CrmContactPeopleMergePreview,
+  CrmContactPerson,
+  CrmContactPersonDuplicate,
+  CrmContactPersonInteractions,
+  CrmContactPersonListItem,
+  CrmContactRelationship,
+  MergeContactPeopleV1Request,
+  PreviewContactNormalizationV1Request,
+  PreviewContactPeopleMergeV1Request,
+  ReplaceContactRelationshipsV1Request,
+  UpdateContactPersonV1Request,
+} from "./generated/types.gen.js";
+
+// CRM opportunities, their lines, documents and quotes.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  CrmAddOpportunityLineRequest,
+  CrmBulkUpdateOpportunitiesRequest,
+  CrmCloseOpportunityRequest,
+  CrmConvertOpportunityQuoteToInvoiceRequest,
+  CrmCreateOpportunityQuoteRequest,
+  CrmCreateOpportunityRequest,
+  CrmLinkOpportunityDocumentRequest,
+  CrmMoveOpportunityStageRequest,
+  CrmRemoveOpportunityLineRequest,
+  CrmReopenOpportunityRequest,
+  CrmReplaceOpportunityLinesRequest,
+  CrmSetOpportunityParticipantsRequest,
+  CrmUnlinkOpportunityDocumentRequest,
+  CrmUpdateOpportunityLineRequest,
+  CrmUpdateOpportunityRequest,
+  Opportunity,
+  OpportunityBulkResult,
+  OpportunityDetail,
+  OpportunityDocumentsList,
+  OpportunityFilters,
+  OpportunityFinancialSummary,
+  OpportunityHealth,
+  OpportunityLineQuotePreview,
+  OpportunityLineTotals,
+  OpportunityLineWriteResult,
+  OpportunityListItem,
+  OpportunityPage,
+  OpportunityTimeline,
+  OpportunityTrend,
+} from "./generated/types.gen.js";
+
+// CRM pipelines, stages, loss reasons and stage guides.
+export type {
+  Pipeline,
+  PipelineArchivePipelineRequest,
+  PipelineArchivePipelineStageRequest,
+  PipelineCreateCrmStagePlaybookRequest,
+  PipelineCreatePipelineRequest,
+  PipelinePage,
+  PipelinePreviewStageRemapRequest,
+  PipelinePublishCrmStagePlaybookRequest,
+  PipelineReorderPipelineStagesRequest,
+  PipelineSaveCrmStagePlaybookRequest,
+  PipelineSaveLossReasonRequest,
+  PipelineSavePipelineStageRequest,
+  PipelineStagePlaybook,
+  PipelineStageUsagePreview,
+  PipelineUpdatePipelineRequest,
+} from "./generated/types.gen.js";
+
+// CRM activities and the tasks of a record.
+// Paginated listings yield `unknown` items: cast them to these types.
+export type {
+  CrmActivity,
+  CrmActivityAttachment,
+  CrmActivityComment,
+  CrmActivityDetail,
+  CrmActivityFilters,
+  CrmActivityListItem,
+  CrmActivityPage,
+  CrmActivityStats,
+  CrmActivityStatsFilters,
+  CrmCommentCrmActivityRequest,
+  CrmCreateCrmActivityRequest,
+  CrmCreateLinkedCrmTaskRequest,
+  CrmDeleteCrmActivityAttachmentRequest,
+  CrmLinkedTask,
+  CrmLinkedTaskPage,
+  CrmLogCrmEmailRequest,
+  CrmTaskActionAvailability,
+  CrmTransitionCrmActivityRequest,
+  CrmUnlinkCrmTaskRequest,
+  CrmUpdateCrmActivityRequest,
+  CrmUpdateLinkedCrmTaskRequest,
+  CrmUploadCrmActivityAttachmentRequest,
+} from "./generated/types.gen.js";
+
+// CRM sales goals, forecast and reports.
+export type {
+  CrmArchiveSalesGoalRequest,
+  CrmCreateSalesGoalRequest,
+  CrmInsightsExportStatus,
+  CrmUpdateSalesGoalRequest,
+  ExportCrmInsightsRequest,
+  ExportCrmInsightsV1Resource,
+  GetCrmForecastSeriesResource,
+  GetCrmForecastV1Resource,
+  GetCrmSalesInsightsV1Resource,
+  GetCrmStageFlowResource,
+  ListStalledOpportunitiesV1Resource,
+  SalesGoal,
+  SalesGoalBreakdown,
+  SalesGoalDrillThrough,
+  SalesGoalList,
+  SalesGoalProgress,
+  SalesGoalSeries,
+} from "./generated/types.gen.js";
+
+// CRM access: your own permissions, those of each person and the sales teams.
+export type {
+  ArchiveSalesTeamV1Request,
+  CreateSalesTeamV1Request,
+  CrmAccessContext,
+  CrmAccessPolicy,
+  CrmAccessPolicyPage,
+  CrmAccessSalesTeam,
+  CrmAccessSalesTeamPage,
+  SetCrmAccessPolicyV1Request,
+  SetSalesTeamMemberV1Request,
+  UpdateSalesTeamV1Request,
+} from "./generated/types.gen.js";
+
+// CRM custom fields. The request names are the contract's, with the verb capitalised.
+export type {
+  CrmConfigurationarchiveFieldDefinitionRequest as CrmConfigurationArchiveFieldDefinitionRequest,
+  CrmConfigurationConfigurationOptions,
+  CrmConfigurationConfigurationRows,
+  CrmConfigurationenableContactLifecycleRequest as CrmConfigurationEnableContactLifecycleRequest,
+  CrmConfigurationExport,
+  CrmConfigurationFieldDefinitionRow,
+  CrmConfigurationFieldOptionRow,
+  CrmConfigurationFieldValues,
+  CrmConfigurationPreview,
+  CrmConfigurationpreviewFieldValuesRequest as CrmConfigurationPreviewFieldValuesRequest,
+  CrmConfigurationreplaceFieldValuesRequest as CrmConfigurationReplaceFieldValuesRequest,
+  CrmConfigurationsaveFieldDefinitionRequest as CrmConfigurationSaveFieldDefinitionRequest,
+  CrmConfigurationsaveFieldOptionRequest as CrmConfigurationSaveFieldOptionRequest,
+} from "./generated/types.gen.js";
+
+// CRM saved views.
+export type {
+  CrmSavedViewCreate,
+  CrmSavedViewDelete,
+  CrmSavedViewExport,
+  CrmSavedViewExportRequest,
+  CrmSavedViewPage,
+  CrmSavedViewSegment,
+  CrmSavedViewUpdate,
+  CrmSavedViewView,
+} from "./generated/types.gen.js";
+
+// CRM documents, imports, Make webhooks and capture forms.
+export type {
+  CrmInvoiceConversionOriginal,
+  CrmPrivateDocument,
+  CrmPrivateDocumentList,
+  CrmPublishCaptureFormRequest,
+  CrmReauthorizeCaptureFormRequest,
+  CrmReplayCaptureSubmissionRequest,
+  CrmRotateCaptureAccessRequest,
+  CrmSaveCaptureFormRequest,
+  CrmSubmitAuthenticatedCaptureRequest,
+  PrepareMakeWebhookRequest,
+  AttachMakeWebhookRequest,
+} from "./generated/types.gen.js";
+
+export type { AutomationStats } from "./generated/types.gen.js";

@@ -30,6 +30,9 @@ import { createResources } from "../src/resources/index.js";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
+/** Public names written by hand for the operations whose operationId does not follow the rule. */
+const PUBLIC_NAMES = JSON.parse(readFileSync(join(root, "scripts", "public-names.json"), "utf8")) as Record<string, string>;
+
 type Operation = {
   operationId: string;
   tags?: string[];
@@ -85,8 +88,9 @@ function contractOperations(spec: Spec): ContractOperation[] {
       // generator (`if (!group) continue`). Keeping it here with an empty
       // namespace makes the two-way diff report it as lost surface instead of
       // hiding it, which is the whole point of this test.
-      const namespace = (group ?? "").split(".").filter(Boolean).map(camel);
-      const action = camel(op.operationId.replace("public-api.v1.", "").split(".").pop()!);
+      const named = PUBLIC_NAMES[op.operationId]?.split(".");
+      const namespace = named ? named.slice(0, -1) : (group ?? "").split(".").filter(Boolean).map(camel);
+      const action = named ? named[named.length - 1]! : camel(op.operationId.replace("public-api.v1.", "").split(".").pop()!);
       const params = op.parameters ?? [];
       const queryNames = new Set(params.filter((p) => p.in === "query").map((p) => p.name));
       const contentTypes: string[] = [];
@@ -1188,5 +1192,505 @@ describe("superficie de banca y tesorería", () => {
       expect(seen, op.methodPath).toHaveLength(1);
       server.resetHandlers();
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CRM
+// ---------------------------------------------------------------------------
+
+// Escritas a mano, como las de banca. Aquí además fijan los nombres públicos:
+// una vez publicados no se pueden cambiar.
+
+const CRM_METHODS = [
+  "automations.stats.show",
+  "contacts.lead.assign",
+  "contacts.lead.bulkUpdate",
+  "contacts.lead.changeStage",
+  "contacts.lead.disqualify",
+  "contacts.lead.export",
+  "contacts.lead.history",
+  "contacts.lead.previewErasure",
+  "contacts.lead.qualify",
+  "contacts.lead.recordConsent",
+  "contacts.lead.reopen",
+  "contacts.lead.show",
+  "contacts.lead.stats",
+  "contacts.lead.update",
+  "crm.accessContext.show",
+  "crm.accessPolicies.list",
+  "crm.accessPolicies.set",
+  "crm.activities.attachments.delete",
+  "crm.activities.attachments.show",
+  "crm.activities.attachments.upload",
+  "crm.activities.comments.create",
+  "crm.activities.create",
+  "crm.activities.createResult",
+  "crm.activities.list",
+  "crm.activities.logEmail",
+  "crm.activities.responseSla",
+  "crm.activities.show",
+  "crm.activities.stats",
+  "crm.activities.transition",
+  "crm.activities.update",
+  "crm.captureForms.list",
+  "crm.captureForms.metrics",
+  "crm.captureForms.metricsSummary",
+  "crm.captureForms.prepareSave",
+  "crm.captureForms.publish",
+  "crm.captureForms.reauthorize",
+  "crm.captureForms.rotateAccess",
+  "crm.captureForms.save",
+  "crm.captureForms.saveResult",
+  "crm.captureForms.show",
+  "crm.captureSubmissions.list",
+  "crm.captureSubmissions.replay",
+  "crm.captureSubmissions.show",
+  "crm.captureSubmissions.submit",
+  "crm.configuration.enableContactLifecycle",
+  "crm.configuration.fieldDefinitions.archive",
+  "crm.configuration.fieldDefinitions.save",
+  "crm.configuration.fieldOptions.save",
+  "crm.configuration.list",
+  "crm.configuration.options",
+  "crm.configuration.values.export",
+  "crm.configuration.values.preview",
+  "crm.configuration.values.show",
+  "crm.configuration.values.update",
+  "crm.contactPeople.archive",
+  "crm.contactPeople.create",
+  "crm.contactPeople.duplicates",
+  "crm.contactPeople.interactions",
+  "crm.contactPeople.list",
+  "crm.contactPeople.merge",
+  "crm.contactPeople.options",
+  "crm.contactPeople.previewMerge",
+  "crm.contactPeople.previewNormalization",
+  "crm.contactPeople.setRelationships",
+  "crm.contactPeople.show",
+  "crm.contactPeople.update",
+  "crm.credentialContext.show",
+  "crm.documents.archive",
+  "crm.documents.download",
+  "crm.documents.invoiceConversion",
+  "crm.documents.link",
+  "crm.documents.list",
+  "crm.documents.rename",
+  "crm.documents.restore",
+  "crm.documents.restoreResult",
+  "crm.documents.revokeShare",
+  "crm.documents.share",
+  "crm.documents.show",
+  "crm.documents.upload",
+  "crm.documents.uploadVersion",
+  "crm.exports.download",
+  "crm.exports.request",
+  "crm.exports.show",
+  "crm.forecast.series",
+  "crm.forecast.show",
+  "crm.imports.apply",
+  "crm.imports.applyResult",
+  "crm.imports.preview",
+  "crm.imports.recoveryPreview",
+  "crm.imports.show",
+  "crm.insights.exports.create",
+  "crm.insights.exports.download",
+  "crm.insights.exports.show",
+  "crm.insights.funnel",
+  "crm.insights.stageFlow",
+  "crm.insights.stalledOpportunities",
+  "crm.makeWebhooks.attach",
+  "crm.makeWebhooks.deliveries.show",
+  "crm.makeWebhooks.detach",
+  "crm.makeWebhooks.prepare",
+  "crm.opportunities.bulkUpdate",
+  "crm.opportunities.close",
+  "crm.opportunities.create",
+  "crm.opportunities.createResult",
+  "crm.opportunities.documents.candidates",
+  "crm.opportunities.documents.link",
+  "crm.opportunities.documents.list",
+  "crm.opportunities.documents.unlink",
+  "crm.opportunities.export",
+  "crm.opportunities.financialSummary",
+  "crm.opportunities.health",
+  "crm.opportunities.lines.create",
+  "crm.opportunities.lines.createResult",
+  "crm.opportunities.lines.delete",
+  "crm.opportunities.lines.deleteResult",
+  "crm.opportunities.lines.replace",
+  "crm.opportunities.lines.replaceResult",
+  "crm.opportunities.lines.totals",
+  "crm.opportunities.lines.update",
+  "crm.opportunities.lines.updateResult",
+  "crm.opportunities.list",
+  "crm.opportunities.move",
+  "crm.opportunities.moveResult",
+  "crm.opportunities.quotes.convertToInvoice",
+  "crm.opportunities.quotes.create",
+  "crm.opportunities.quotes.preview",
+  "crm.opportunities.reopen",
+  "crm.opportunities.setParticipants",
+  "crm.opportunities.show",
+  "crm.opportunities.timeline",
+  "crm.opportunities.trend",
+  "crm.opportunities.update",
+  "crm.pipelines.archive",
+  "crm.pipelines.create",
+  "crm.pipelines.list",
+  "crm.pipelines.lossReasons.save",
+  "crm.pipelines.previewArchive",
+  "crm.pipelines.show",
+  "crm.pipelines.stages.archive",
+  "crm.pipelines.stages.reorder",
+  "crm.pipelines.stages.save",
+  "crm.pipelines.stages.saveHealthConfiguration",
+  "crm.pipelines.update",
+  "crm.salesGoals.archive",
+  "crm.salesGoals.breakdown",
+  "crm.salesGoals.create",
+  "crm.salesGoals.drillThrough",
+  "crm.salesGoals.list",
+  "crm.salesGoals.progress",
+  "crm.salesGoals.series",
+  "crm.salesGoals.update",
+  "crm.salesTeams.archive",
+  "crm.salesTeams.create",
+  "crm.salesTeams.list",
+  "crm.salesTeams.members.set",
+  "crm.salesTeams.show",
+  "crm.salesTeams.update",
+  "crm.savedViews.create",
+  "crm.savedViews.createResult",
+  "crm.savedViews.delete",
+  "crm.savedViews.deleteResult",
+  "crm.savedViews.exports.create",
+  "crm.savedViews.exports.createResult",
+  "crm.savedViews.exports.show",
+  "crm.savedViews.list",
+  "crm.savedViews.records",
+  "crm.savedViews.show",
+  "crm.savedViews.update",
+  "crm.savedViews.updateResult",
+  "crm.stagePlaybooks.create",
+  "crm.stagePlaybooks.publish",
+  "crm.stagePlaybooks.show",
+  "crm.stagePlaybooks.update",
+  "crm.taskLinks.availability",
+  "crm.taskLinks.create",
+  "crm.taskLinks.list",
+  "crm.taskLinks.unlink",
+  "crm.taskLinks.update",
+];
+
+/** Escrituras con `Idempotency-Key` obligatoria en el contrato. */
+const CRM_KEYED_WRITES = [
+  "contacts.lead.bulkUpdate",
+  "crm.activities.attachments.upload",
+  "crm.captureForms.rotateAccess",
+  "crm.exports.request",
+  "crm.insights.exports.create",
+  "crm.opportunities.bulkUpdate",
+  "crm.opportunities.quotes.convertToInvoice",
+  "crm.savedViews.create",
+  "crm.savedViews.delete",
+  "crm.savedViews.exports.create",
+  "crm.savedViews.update",
+];
+
+/** Consultas del resultado de una escritura: el contrato exige la clave de aquella. */
+const CRM_KEYED_READS = [
+  "crm.activities.createResult",
+  "crm.documents.restoreResult",
+  "crm.imports.applyResult",
+  "crm.opportunities.createResult",
+  "crm.opportunities.moveResult",
+];
+
+const CRM_DOWNLOADS = [
+  "crm.documents.download",
+  "crm.exports.download",
+  "crm.imports.show",
+  "crm.insights.exports.download",
+];
+
+const CRM_UPLOADS = [
+  "crm.activities.attachments.upload",
+  "crm.documents.upload",
+  "crm.documents.uploadVersion",
+];
+
+/** Listados con cursor y dónde trae cada uno sus elementos (`null`: en `data`, como el resto del SDK). */
+const CRM_PAGINATED: Record<string, string | null> = {
+  "contacts.lead.history": "data",
+  "crm.accessPolicies.list": "items",
+  "crm.activities.list": "items",
+  "crm.captureForms.list": null,
+  "crm.captureSubmissions.list": null,
+  "crm.configuration.list": null,
+  "crm.configuration.options": null,
+  "crm.insights.stalledOpportunities": "items",
+  "crm.opportunities.documents.candidates": "items",
+  "crm.opportunities.documents.list": "items",
+  "crm.opportunities.list": "items",
+  "crm.opportunities.timeline": "items",
+  "crm.pipelines.list": "items",
+  "crm.salesGoals.drillThrough": "items",
+  "crm.salesGoals.list": "items",
+  "crm.salesTeams.list": "items",
+  "crm.savedViews.list": "items",
+  "crm.savedViews.records": "subject_ids",
+  "crm.taskLinks.list": "items",
+};
+
+const CRM_OPERATIONS = OPERATIONS.filter(
+  (op) =>
+    op.namespace[0] === "crm" ||
+    op.methodPath.startsWith("contacts.lead.") ||
+    op.methodPath.startsWith("automations.stats."),
+);
+
+// El tipo comodín del contrato es un fichero guardado de cualquier tipo.
+const crmAnswersWithBytes = (type: string) => type === "*/*" || answersWithBytes(type);
+const crmFileType = (op: ContractOperation) => details(op).responseTypes.find(crmAnswersWithBytes);
+
+function crmAnswer(op: ContractOperation): Response {
+  const fileType = crmFileType(op);
+  if (fileType !== undefined) return bytesResponse(fileType === "*/*" ? "application/pdf" : fileType);
+  const itemsKey = CRM_PAGINATED[op.methodPath];
+  if (itemsKey === undefined) return HttpResponse.json({ data: {} });
+  return HttpResponse.json(
+    itemsKey === null ? { data: [], next_cursor: null } : { data: { [itemsKey]: [], next_cursor: null } },
+  );
+}
+
+/** Sigue los `$ref` de un nodo del contrato. */
+function resolveRef(node: unknown): { type?: string; properties?: Record<string, unknown> } {
+  let current = node as { $ref?: string } | undefined;
+  while (current?.$ref !== undefined) {
+    current = current.$ref
+      .replace("#/", "")
+      .split("/")
+      .reduce<unknown>((at, key) => (at as Record<string, unknown>)[key], SPEC) as { $ref?: string };
+  }
+  return (current ?? {}) as { type?: string; properties?: Record<string, unknown> };
+}
+
+/** Propiedades del objeto del contrato que lleva la página de un listado. */
+function pageProperties(op: ContractOperation): Record<string, unknown> {
+  const response = SPEC.paths[op.path]![op.method.toLowerCase()]!.responses!["200"]!;
+  const schema = resolveRef((response.content!["application/json"] as { schema: unknown }).schema);
+  const itemsKey = CRM_PAGINATED[op.methodPath];
+  return (itemsKey === null ? schema : resolveRef(schema.properties!.data)).properties!;
+}
+
+describe("superficie del CRM", () => {
+  it("publica exactamente estos métodos", () => {
+    expect(CRM_OPERATIONS.map((op) => op.methodPath).sort()).toEqual(CRM_METHODS);
+    const published = publicMethodPaths();
+    expect(CRM_METHODS.filter((method) => !published.has(method))).toEqual([]);
+  });
+
+  it("cada operación del CRM tiene su nombre escrito en la tabla, y la tabla no guarda sobrantes", () => {
+    const ids = Object.values(SPEC.paths)
+      .flatMap((item) => Object.values(item))
+      .filter((op) => op["x-speakeasy-group"]?.startsWith("crm"))
+      .map((op) => op.operationId)
+      .sort();
+    expect(Object.keys(PUBLIC_NAMES).sort()).toEqual(ids);
+  });
+
+  it("todo cuelga de un solo recurso `crm`, salvo el rol lead y las estadísticas de automatizaciones", () => {
+    expect(Object.keys(resourceTree()).filter((name) => /crm/i.test(name))).toEqual(["crm"]);
+    expect(resolveNamespace(["contacts", "lead"])).toBeInstanceOf(BaseResource);
+    expect(resolveNamespace(["automations", "stats"])).toBeInstanceOf(BaseResource);
+  });
+
+  it("cada operación envía el verbo y la ruta del contrato, con su cuerpo y su tipo de respuesta", async () => {
+    const wrong: string[] = [];
+    for (const op of CRM_OPERATIONS) {
+      const seen = captureRequests(() => crmAnswer(op));
+      const result = (await invoke(op, bankingArgs(op))) as { body?: unknown } | undefined;
+      const sent = seen[0];
+      const expectedPath = new URL(`${BASE_URL}${concretePath(op)}`).pathname;
+      if (seen.length !== 1 || sent?.method !== op.method || sent.pathname !== expectedPath) {
+        wrong.push(`${op.methodPath}: ${sent?.method} ${sent?.pathname}`);
+      }
+      if (isMultipartUpload(op) !== (sent?.contentType?.startsWith("multipart/form-data") ?? false)) {
+        wrong.push(`${op.methodPath}: Content-Type ${String(sent?.contentType)}`);
+      }
+      if ((result?.body instanceof ArrayBuffer) !== (crmFileType(op) !== undefined)) {
+        wrong.push(`${op.methodPath}: tipo de respuesta`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("las que exigen Idempotency-Key son exactamente estas", () => {
+    const keyed = CRM_OPERATIONS.filter((op) => details(op).requiresKey);
+    const paths = (reads: boolean) =>
+      keyed.filter((op) => (op.method === "GET") === reads).map((op) => op.methodPath).sort();
+    expect(paths(false)).toEqual(CRM_KEYED_WRITES);
+    expect(paths(true)).toEqual(CRM_KEYED_READS);
+    const irreversible = CRM_OPERATIONS.filter((op) => op.irreversible).map((op) => op.methodPath);
+    expect(irreversible.length).toBeGreaterThan(0);
+    expect(CRM_KEYED_WRITES).toEqual(expect.arrayContaining(irreversible));
+  });
+
+  it("las escrituras la envían solas, y una clave manual la sustituye", async () => {
+    const wrong: string[] = [];
+    for (const op of CRM_OPERATIONS.filter((candidate) => CRM_KEYED_WRITES.includes(candidate.methodPath))) {
+      const seen = captureRequests(() => crmAnswer(op));
+      await invoke(op, bankingArgs(op));
+      await invoke(op, bankingArgs(op, { idempotencyKey: "idem_manual" }));
+      const [automatic, manual] = seen.map((request) => request.key);
+      if (typeof automatic !== "string" || automatic === "idem_manual" || manual !== "idem_manual") {
+        wrong.push(`${op.methodPath}: ${JSON.stringify([automatic, manual])}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("las lecturas no la inventan, y las consultas de un resultado envían la que se les pasa", async () => {
+    const wrong: string[] = [];
+    for (const op of CRM_OPERATIONS.filter((candidate) => candidate.method === "GET")) {
+      const seen = captureRequests(() => crmAnswer(op));
+      await invoke(op, bankingArgs(op));
+      if (seen[0]?.key !== null) wrong.push(`${op.methodPath}: ${String(seen[0]?.key)}`);
+      if (CRM_KEYED_READS.includes(op.methodPath)) {
+        await invoke(op, bankingArgs(op, { idempotencyKey: "idem_original" }));
+        if (seen[1]?.key !== "idem_original") wrong.push(`${op.methodPath}: ${String(seen[1]?.key)}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("las descargas son estas cuatro y devuelven los bytes con el tipo del servidor", async () => {
+    const downloads = CRM_OPERATIONS.filter((op) => crmFileType(op) !== undefined);
+    expect(downloads.map((op) => op.methodPath).sort()).toEqual(CRM_DOWNLOADS);
+    const wrong: string[] = [];
+    for (const op of downloads) {
+      for (const declared of details(op).responseTypes.filter(crmAnswersWithBytes)) {
+        const type = declared === "*/*" ? "image/png" : declared;
+        captureRequests(() => bytesResponse(type));
+        const result = (await invoke(op, bankingArgs(op))) as { body?: ArrayBuffer; contentType?: string };
+        const bytes = result.body instanceof ArrayBuffer ? [...new Uint8Array(result.body)] : [];
+        if (result.contentType !== type || bytes.join() !== "1,2,3") wrong.push(`${op.methodPath}: ${type}`);
+        server.resetHandlers();
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("los filtros de objetivos de venta van como claves con corchetes, que es lo que lee la API", async () => {
+    const seen: string[] = [];
+    server.use(
+      http.get(`${BASE_URL}/companies/c1/crm/sales-goals`, ({ request }) => {
+        seen.push(decodeURIComponent(new URL(request.url).search));
+        return HttpResponse.json({ data: { items: [], next_cursor: null } });
+      }),
+    );
+    await testClient().crm.salesGoals.list("c1", { filters: { status: "all" } });
+    expect(seen).toEqual(["?filters[status]=all"]);
+  });
+
+  it("crm.imports.show distingue el estado en JSON del informe en CSV", async () => {
+    const sdk = testClient();
+    captureRequests(() => HttpResponse.json({ data: { state: "completed" } }));
+    const state = await sdk.crm.imports.show("c1", "r1");
+    expect(state.kind === "json" && state.data.data.state).toBe("completed");
+    server.resetHandlers();
+    captureRequests(() => bytesResponse("text/csv; charset=UTF-8"));
+    const report = await sdk.crm.imports.show("c1", "r1", { report_format: "csv", expected_version: 3 });
+    expect(report.kind).toBe("binary");
+  });
+
+  it("las subidas son estas tres y entregan el FormData entero", async () => {
+    const uploads = CRM_OPERATIONS.filter(isMultipartUpload);
+    expect(uploads.map((op) => op.methodPath).sort()).toEqual(CRM_UPLOADS);
+    for (const op of uploads) {
+      expect(details(op).requestTypes, op.methodPath).toEqual(["multipart/form-data"]);
+      let received = new FormData();
+      server.use(
+        http.all(`${BASE_URL}/*`, async ({ request }) => {
+          received = await request.formData();
+          return HttpResponse.json({ data: {} });
+        }),
+      );
+      const form = new FormData();
+      form.append("file", new Blob(["hola"], { type: "text/plain" }), "nota.txt");
+      await invoke(op, [form]);
+      expect((received.get("file") as File).name, op.methodPath).toBe("nota.txt");
+      server.resetHandlers();
+    }
+  });
+
+  it("los listados con cursor son estos, con sus elementos donde dice el contrato", () => {
+    // `crm.imports.show` declara `cursor` para sus errores, pero es un solo recurso: no es un listado.
+    const withCursor = CRM_OPERATIONS.filter((op) => op.cursorParam !== null);
+    expect(withCursor.map((op) => op.methodPath).sort()).toEqual(
+      [...Object.keys(CRM_PAGINATED), "crm.imports.show"].sort(),
+    );
+    expect([...new Set(withCursor.map((op) => op.cursorParam))]).toEqual(["cursor"]);
+    for (const op of withCursor.filter((candidate) => candidate.methodPath in CRM_PAGINATED)) {
+      const properties = pageProperties(op);
+      expect(properties, op.methodPath).toHaveProperty("next_cursor");
+      expect(resolveRef(properties[CRM_PAGINATED[op.methodPath] ?? "data"]).type, op.methodPath).toBe("array");
+    }
+  });
+
+  it("cada listado avanza por cursor hasta agotar las dos páginas", async () => {
+    const wrong: string[] = [];
+    for (const op of CRM_OPERATIONS.filter((candidate) => candidate.methodPath in CRM_PAGINATED)) {
+      const itemsKey = CRM_PAGINATED[op.methodPath]!;
+      const declaresHasMore = "has_more" in pageProperties(op);
+      const cursors: Array<string | null> = [];
+      server.use(
+        http.all(`${BASE_URL}/*`, ({ request }) => {
+          const cursor = new URL(request.url).searchParams.get("cursor");
+          cursors.push(cursor);
+          const next = cursor === null ? "cur_2" : null;
+          const page = {
+            [itemsKey ?? "data"]: [{ id: cursor === null ? "a" : "b" }],
+            next_cursor: next,
+            ...(declaresHasMore ? { has_more: next !== null } : {}),
+          };
+          return HttpResponse.json(itemsKey === null ? page : { data: page });
+        }),
+      );
+      const page = (await invoke(op)) as Page<{ id: string }>;
+      const all = page instanceof Page ? await page.toArray() : [];
+      if (all.map((item) => item.id).join() !== "a,b" || cursors.join() !== ",cur_2") {
+        wrong.push(`${op.methodPath}: ${JSON.stringify(cursors)}`);
+      }
+      server.resetHandlers();
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("assignContactRole y contacts.stats siguen aceptando las opciones donde iban", async () => {
+    const sent: Array<{ search: string; body: string; key: string | null }> = [];
+    server.use(
+      http.all(`${BASE_URL}/*`, async ({ request }) => {
+        sent.push({
+          search: new URL(request.url).search,
+          body: await request.text(),
+          key: request.headers.get("idempotency-key"),
+        });
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    const sdk = testClient();
+    await sdk.contacts.assignContactRole("c1", "k1", "customer", { idempotencyKey: "idem_previa" });
+    await sdk.contacts.assignContactRole("c1", "k1", "customer", { tax_id: "B00000000" });
+    await sdk.contacts.stats("c1", { timeout: 5000 });
+    await sdk.contacts.stats("c1", { lead_status: ["open"] });
+    expect(sent[0]).toMatchObject({ body: "", key: "idem_previa" });
+    expect(JSON.parse(sent[1]!.body)).toEqual({ tax_id: "B00000000" });
+    expect(sent[2]!.search).toBe("");
+    expect(sent[3]!.search).toBe("?lead_status%5B%5D=open");
   });
 });

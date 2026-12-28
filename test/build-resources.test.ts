@@ -1135,3 +1135,132 @@ describe("committed resources", () => {
     expect(source).toContain('return this._binary(path, "POST", undefined, body, config);');
   });
 });
+
+// The CRM operationIds do not follow the naming rule, and most of its listings
+// nest the page inside `data`.
+describe("public names written by hand and CRM response shapes", () => {
+  const json = (schema: unknown) => ({ "200": { content: { "application/json": { schema } } } });
+  const path = (name: string) => ({ name, in: "path", required: true, schema: { type: "string" } });
+  const cursor = { name: "cursor", in: "query", schema: { type: "string" } };
+  const nested = (fields: Record<string, unknown>) => ({
+    type: "object",
+    properties: { data: { type: "object", properties: fields } },
+  });
+
+  function generate(paths: Record<string, unknown>): { result: RunResult; outDir: string } {
+    const dir = scratchDir();
+    const outDir = join(dir, "resources");
+    return { result: run(writeSpec(dir, { openapi: "3.1.0", paths }), outDir), outDir };
+  }
+
+  it("publishes a CRM operation under its written name", () => {
+    const { result, outDir } = generate({
+      "/crm/{opportunity}/stage": {
+        post: {
+          operationId: "crmMoveOpportunityStage",
+          "x-speakeasy-group": "crmOpportunities",
+          parameters: [path("opportunity")],
+          responses: json({ type: "object" }),
+        },
+      },
+    });
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(join(outDir, "crm.ts"), "utf8");
+    expect(source).toContain("readonly opportunities: CrmOpportunitiesResource;");
+    expect(source).toContain("async move(opportunity: string, config?: RequestConfig)");
+  });
+
+  it("fails on a CRM operation without a written name, and names it", () => {
+    const { result, outDir } = generate({
+      "/crm/things": {
+        get: { operationId: "crmListThings", "x-speakeasy-group": "crmThings", responses: json({}) },
+      },
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("GET /crm/things crmListThings");
+    expect(existsSync(outDir)).toBe(false);
+  });
+
+  it("names the array of a nested page, and returns the body when the response is not a page", () => {
+    const { result, outDir } = generate({
+      "/things": {
+        get: {
+          operationId: "public-api.v1.things.list",
+          "x-speakeasy-group": "things",
+          parameters: [cursor],
+          responses: json(nested({ items: { type: "array" }, totals: { type: "array" }, next_cursor: {} })),
+        },
+      },
+      "/things/ids": {
+        get: {
+          operationId: "public-api.v1.things.ids",
+          "x-speakeasy-group": "things",
+          parameters: [cursor],
+          responses: json(nested({ subject_ids: { type: "array" }, next_cursor: {} })),
+        },
+      },
+      "/things/one": {
+        get: {
+          operationId: "public-api.v1.things.show",
+          "x-speakeasy-group": "things",
+          parameters: [cursor],
+          responses: json(nested({ rows: { type: "array" }, errors: { type: "object" } })),
+        },
+      },
+    });
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(join(outDir, "things.ts"), "utf8");
+    expect(source).toContain('return this._paginate<unknown>("/things", params, "cursor", config, "items");');
+    expect(source).toContain('return this._paginate<unknown>("/things/ids", params, "cursor", config, "subject_ids");');
+    expect(source).toContain("async show(params?: Record<string, unknown>, config?: RequestConfig): Promise<unknown> {");
+  });
+
+  it("returns a file of any type as bytes, orders the path arguments as the URL does and notes a lookup by key", () => {
+    const { result, outDir } = generate({
+      "/files/{scope}/{id}": {
+        get: {
+          operationId: "public-api.v1.files.download",
+          "x-speakeasy-group": "files",
+          parameters: [path("id"), path("scope")],
+          responses: { "200": { content: { "*/*": {} } } },
+        },
+      },
+      "/files/result": {
+        get: {
+          operationId: "public-api.v1.files.result",
+          "x-speakeasy-group": "files",
+          parameters: [{ name: "Idempotency-Key", in: "header", schema: { type: "string" } }],
+          responses: json({}),
+        },
+      },
+    });
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(join(outDir, "files.ts"), "utf8");
+    expect(source).toContain("async download(scope: string, id: string, config?: RequestConfig): Promise<BinaryResponse>");
+    expect(source).toContain("pass its `Idempotency-Key` as `config.idempotencyKey`");
+  });
+
+  it("keeps the (…, config?) call shape of a listed write that gained a body", () => {
+    const { result, outDir } = generate({
+      "/contacts/{contact}/roles/{role}": {
+        post: {
+          operationId: "public-api.v1.contacts.assign_contact_role",
+          "x-speakeasy-group": "contacts",
+          parameters: [path("contact"), path("role")],
+          requestBody: { content: { "application/json": {} } },
+          responses: json({}),
+        },
+      },
+    });
+
+    expect(result.status).toBe(0);
+    const source = readFileSync(join(outDir, "contacts.ts"), "utf8");
+    expect(source).toContain("assignContactRole(contact: string, role: string, config?: RequestConfig): Promise<unknown>;");
+    expect(source).toContain("const args = splitQueryAndConfig(bodyOrConfig, config);");
+    expect(source).toContain('return this._send<unknown>("POST", path, args.params, args.config);');
+  });
+});

@@ -7,7 +7,7 @@
 import { BaseResource, type RequestConfig } from "../core/resource.js";
 import type { HttpClient, BinaryResponse } from "../core/http-client.js";
 import type { Page } from "../core/pagination.js";
-import type { PublicApiV1AutomationsCatalogShowResponses, PublicApiV1AutomationsCatalogTriggerFieldsResponses, PublicApiV1AutomationsRulesActivateResponses, PublicApiV1AutomationsRulesCreateData, PublicApiV1AutomationsRulesCreateResponses, PublicApiV1AutomationsRulesDryRunData, PublicApiV1AutomationsRulesDryRunResponses, PublicApiV1AutomationsRulesPauseResponses, PublicApiV1AutomationsRulesShowResponses, PublicApiV1AutomationsRulesUpdateData, PublicApiV1AutomationsRulesUpdateResponses, PublicApiV1AutomationsRulesVersionsShowResponses, PublicApiV1AutomationsRunsReplayResponses, PublicApiV1AutomationsRunsShowResponses, PublicApiV1AutomationsRunsStepsReplayResponses, PublicApiV1AutomationsUsageShowResponses } from "../generated/types.gen.js";
+import type { PublicApiV1AutomationsCatalogShowResponses, PublicApiV1AutomationsCatalogTriggerFieldsResponses, PublicApiV1AutomationsRulesActivateResponses, PublicApiV1AutomationsRulesCreateData, PublicApiV1AutomationsRulesCreateResponses, PublicApiV1AutomationsRulesDryRunData, PublicApiV1AutomationsRulesDryRunResponses, PublicApiV1AutomationsRulesPauseResponses, PublicApiV1AutomationsRulesShowResponses, PublicApiV1AutomationsRulesUpdateData, PublicApiV1AutomationsRulesUpdateResponses, PublicApiV1AutomationsRulesVersionsShowResponses, PublicApiV1AutomationsRunsReplayResponses, PublicApiV1AutomationsRunsShowResponses, PublicApiV1AutomationsRunsStepsReplayResponses, PublicApiV1AutomationsStatsShowResponses, PublicApiV1AutomationsUsageShowResponses } from "../generated/types.gen.js";
 
 
 export class AutomationsRulesVersionsResource extends BaseResource {
@@ -95,6 +95,14 @@ export class AutomationsCatalogResource extends BaseResource {
   }
 }
 
+export class AutomationsStatsResource extends BaseResource {
+  /** Retrieve automation run statistics */
+  async show(company: string, params?: Record<string, unknown>, config?: RequestConfig): Promise<PublicApiV1AutomationsStatsShowResponses[200]> {
+    const path = this.buildPath("/companies/{company}/automations/stats", { "company": company });
+    return this._get<PublicApiV1AutomationsStatsShowResponses[200]>(path, params, config);
+  }
+}
+
 export class AutomationsUsageResource extends BaseResource {
   /** Retrieve automation usage */
   async show(company: string, config?: RequestConfig): Promise<PublicApiV1AutomationsUsageShowResponses[200]> {
@@ -147,6 +155,7 @@ export class AutomationsRunsResource extends BaseResource {
 export class AutomationsResource extends BaseResource {
   readonly rules: AutomationsRulesResource;
   readonly catalog: AutomationsCatalogResource;
+  readonly stats: AutomationsStatsResource;
   readonly usage: AutomationsUsageResource;
   readonly runs: AutomationsRunsResource;
 
@@ -154,6 +163,7 @@ export class AutomationsResource extends BaseResource {
     super(client);
     this.rules = new AutomationsRulesResource(client);
     this.catalog = new AutomationsCatalogResource(client);
+    this.stats = new AutomationsStatsResource(client);
     this.usage = new AutomationsUsageResource(client);
     this.runs = new AutomationsRunsResource(client);
   }
