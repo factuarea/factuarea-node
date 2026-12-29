@@ -115,10 +115,15 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the CRM, its Lead operations and the automation statistics, on top of banking and treasury (1346 operations over 1077 paths)                        | `b5d42f66c9c49c4bcaccc12d3da405dbd2fee09f82b4b361cf20923f913cf27d` |
+| the activities of a company and the deducted VAT of an expense, on top of the CRM (1347 operations over 1078 paths)                                 | `cc5e482ad04c196655cbb8715fb2a6d66011816e88de131d11ec95589ee5c8a3` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`850803e9871590d0eea8ba03baa2d8af4c53e5c236c2ce4c3a5660593e8d6e58`.
+`2f0085389f44d834d6cd5f9fd10cb4056ca262646e669621ab9b7b0e897833fd`.
+
+This pin is not a whole export. It is the previous pin plus the changes a later
+export makes to expenses, and one sentence of the tax report preview, in the same
+format; anything else that export changes comes in its own sync. Until then,
+`check` against a newer document reports `changed=true`.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers

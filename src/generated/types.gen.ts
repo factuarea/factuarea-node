@@ -9203,6 +9203,43 @@ export type Company = {
 };
 
 /**
+ * CompanyActivity
+ *
+ * An economic activity of the company. An expense can be assigned to one of them, and the activity proposes how much of its VAT is deducted.
+ */
+export type CompanyActivity = {
+    /**
+     * Identifier (UUID v7) of the activity: the value to send as `activity_id` of an expense.
+     */
+    id: string;
+    object: 'company_activity';
+    /**
+     * Name of the activity, unique within the company (case-insensitive, archived activities included).
+     */
+    name: string;
+    /**
+     * Epigraph of the activity in the Spanish tax on economic activities (IAE), or `null` when the company has not stated it.
+     */
+    iae_epigraph: string | null;
+    /**
+     * Kind of activity for personal income tax (IRPF): `empresarial` (business) or `profesional` (professional services).
+     */
+    activity_type: 'empresarial' | 'profesional';
+    /**
+     * Whether the VAT of the expenses of this activity can be deducted: `full`, all of it; `none`, nothing, as in an activity whose sales are exempt from VAT. It is what Factuarea proposes for the lines of an expense that do not state their own share.
+     */
+    vat_deduction: 'full' | 'none';
+    /**
+     * Whether it is the main activity of the company. Only one is.
+     */
+    is_main: boolean;
+    /**
+     * When the activity was archived (ISO 8601), or `null` while it is active. An archived activity keeps its expenses but cannot be assigned to others (422 `invalid_expense_activity`).
+     */
+    archived_at: string | null;
+};
+
+/**
  * CompanyCertificate
  *
  * Metadata of an FNMT (PKCS#12) certificate used to sign VeriFactu transmissions. The certificate password and binary are never exposed — only X.509 metadata.
@@ -12778,6 +12815,14 @@ export type CreatePurchaseInvoiceRequest = {
     is_simplified?: boolean;
     supplier_id?: string | null;
     expense_category_id?: string | null;
+    /**
+     * Economic activity the expense belongs to: the `id` (UUID v7) of an active activity of the company, from `GET /v1/companies/{company}/activities`. It proposes the deducted VAT of the lines that do not state theirs. Omitted or `null`, the expense has no activity; when you copy another expense with `source_purchase_invoice_id`, omitting it keeps the activity of the source. An archived activity, or one sent together with `is_common_expense: true`, is rejected with 422 `invalid_expense_activity`.
+     */
+    activity_id?: string | null;
+    /**
+     * Whether the expense serves several activities of the company at once, for example accounting fees or the phone line. With `true`, the lines that do not state their deducted VAT take 100 if every active activity of the company gives the right to deduct, 0 if none does, and otherwise the percentage the company has set in the app for the shared expenses of the year of `issued_on`; if that year has none, the request is rejected with 422 `common_vat_percentage_required`. It cannot be combined with `activity_id`.
+     */
+    is_common_expense?: boolean | null;
     external_invoice_number: string;
     /**
      * External business key (integration key from your ERP/CRM), unique per company. Orthogonal to `external_invoice_number` (the supplier fiscal number): `external_id` is the resource ID in the integrator system.
@@ -12805,6 +12850,9 @@ export type CreatePurchaseInvoiceRequest = {
         value: string;
     }> | null;
     is_reverse_charge?: boolean | null;
+    /**
+     * Share of the whole expense, from 0 to 100 with up to two decimals, that is deductible in personal income tax (IRPF): it feeds box [02] of Modelo 130. Omitted or `null`, it is 100. It does NOT affect VAT: for the VAT of Modelo 303 use `lines[].vat_deductible_percentage`.
+     */
     deductible_percentage?: number | null;
     /**
      * Classifies the origin of the expense for the input VAT of Modelo 303 (boxes [28]-[39]). Closed set. When omitted or `null`, Factuarea proposes it from the supplier's country and tax identification (for example `intracomunitaria` for a supplier of another EU member state with a VAT number) and falls back to `corriente` when there is not enough data; the response says where the value came from in `operation_class_source`. When you send it, it is stored as given (`explicit`).
@@ -12837,10 +12885,17 @@ export type CreatePurchaseInvoiceRequest = {
          */
         tax_rate: number;
         /**
-         * Per-line IRPF retention and deductible VAT. `retention_rate` is the percentage withheld from the supplier (0–100); `vat_deductible` flags VAT deductibility — it does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]).
+         * IRPF withheld from the supplier on the line, as a percentage of its subtotal (0–100).
          */
         retention_rate?: number | null;
+        /**
+         * Whether the VAT of the line is deducted at all. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]). To deduct only a part, send `vat_deductible_percentage` instead: if you send both and they contradict each other, the request is rejected with 422 `vat_deductibility_conflict`. Omitted without a percentage, the activity of the expense decides, and without an activity all the VAT is deducted; `null` without a percentage means `false`.
+         */
         vat_deductible?: boolean | null;
+        /**
+         * Share of the VAT of the line that you deduct in the VAT return (Modelo 303), from 0 to 100 with up to two decimals. It does not change the amount paid. Omitted or `null`, no share is stated: `vat_deductible` decides and, if you omit that one too, the activity of the expense proposes the share (without an activity, all the VAT is deducted). This is not the personal income tax (IRPF) share of Modelo 130, which is the `deductible_percentage` of the expense.
+         */
+        vat_deductible_percentage?: number | null;
         /**
          * Per-line equivalence surcharge (the legal VAT↔surcharge pair is validated) and LIVA exemption reason (closed catalog).
          */
@@ -24158,7 +24213,7 @@ export type FixedAssetOrigin = {
      */
     line_vat: string;
     /**
-     * Whether the VAT of the line is deductible in modelo 303. When it is not, it is part of the amortizable value.
+     * Whether any of the VAT of the line is deductible in modelo 303. The part that is not deductible is included in the amortizable value.
      */
     line_vat_deductible: boolean;
 };
@@ -34394,7 +34449,19 @@ export type PurchaseInvoice = {
      */
     expense_category_id: string | null;
     /**
-     * Deductible percentage of the input VAT (0–100), or `null` when not set.
+     * Economic activity of the company this expense belongs to: the `id` (UUID v7) of one of its activities, which may have been archived since. `null` when the expense has no activity or is shared by several (`is_common_expense`).
+     */
+    activity_id: string | null;
+    /**
+     * `true` when the expense serves several activities of the company at once, for example accounting fees or the phone line. `activity_id` is then `null`.
+     */
+    is_common_expense: boolean;
+    /**
+     * Read-only. Share of the VAT, in percent, that the company deducts on the expenses shared by its activities, because some of those activities do not give the right to deduct it. The company sets it in the app for each year, and the expense keeps the one its year had when it was marked as shared: changing the yearly value later does not change it here. `null` when the expense is not shared, or when its year had no value set. Changing it in a create or update request is rejected with 400 `parameter_unknown`; sending back the value you read is accepted.
+     */
+    common_vat_percentage: number | null;
+    /**
+     * Share of the whole expense, from 0 to 100, that is deductible in personal income tax (IRPF): it feeds box [02] of Modelo 130. An expense for which nobody stated a share returns 100. It does NOT affect VAT: the VAT you deduct in Modelo 303 is set on each line, with `lines[].vat_deductible_percentage`.
      */
     deductible_percentage: number | null;
     /**
@@ -34452,11 +34519,11 @@ export type PurchaseInvoice = {
      */
     purchase_scan_id: string | null;
     /**
-     * Read-only. `true` when this expense was generated by a purchase receipt (a purchase from a private individual documented without an invoice): it is left out of the VAT received book and of the quarterly VAT return count, and it stays in the personal income tax return, the reports and the accounting export. `false` for every other expense. Sending it in a create or update request is rejected with 400 `parameter_unknown`.
+     * Read-only. `true` when this expense was generated by a purchase receipt (a purchase from a private individual documented without an invoice): it is left out of the VAT received book and of the quarterly VAT return count, and it stays in the personal income tax return, the reports and the accounting export. `false` for every other expense. Changing it in a create or update request is rejected with 400 `parameter_unknown`; sending back the value you read is accepted.
      */
     documented_without_invoice: boolean;
     /**
-     * Read-only. The self-billing document that generated this expense, or `null` for an expense created by the API, by the app or by the scanner. An expense with a source document is managed by it: its data, lines and status cannot be edited or deleted (422 `purchase_invoice_managed_by_self_billing`); only payments and attachments can. Sending it in a create or update request is rejected with 400 `parameter_unknown`.
+     * Read-only. The self-billing document that generated this expense, or `null` for an expense created by the API, by the app or by the scanner. An expense with a source document is managed by it: its data, lines and status cannot be edited or deleted (422 `purchase_invoice_managed_by_self_billing`); only payments and attachments can. Changing it in a create or update request is rejected with 400 `parameter_unknown`; sending back the value you read is accepted.
      */
     source_document: {
         /**
@@ -34579,9 +34646,13 @@ export type PurchaseInvoiceLine = {
      */
     surcharge_amount: string;
     /**
-     * Whether the line VAT is deductible. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]).
+     * Whether any of the VAT of the line is deducted: `true` when the deducted share is above 0. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]). `vat_deductible_percentage` says how much of it.
      */
     vat_deductible: boolean;
+    /**
+     * Share of the VAT of the line that is deducted in the VAT return (Modelo 303), from 0 to 100 with up to two decimals: with `80`, a line with 21.00 of VAT deducts 16.80. It does not change the amount paid. `null` means that nobody stated a share, and then `vat_deductible` decides: all the VAT when it is `true`, none when it is `false`. `null` is not the same as 100: send it back as `null` to keep it unstated. This is not the personal income tax (IRPF) share of Modelo 130, which is the `deductible_percentage` of the expense.
+     */
+    vat_deductible_percentage: number | null;
     /**
      * Amount of the line that is paid to the supplier, so the line totals add up to the purchase invoice `total`. It is `subtotal + taxes − retention_amount + surcharge_amount`, except when the purchase invoice self-assesses the VAT (`operation_class` `intracomunitaria` or `isp`): then it is `subtotal − retention_amount + surcharge_amount`, because the self-assessed VAT is declared by the buyer and not paid to the supplier. That VAT is still reported in `taxes`.
      */
@@ -50155,7 +50226,7 @@ export type TaxReportPreview = {
         };
     };
     /**
-     * Aggregated totals of the declaration (amounts in cents). For the Modelo 303 they also carry `baseInversion` and `cuotaInversion` (boxes [30] and [31]): the input VAT of the investment goods (bienes de inversión) of domestic purchases, which the Modelo 303 routes per expense line.
+     * Aggregated totals of the declaration (amounts in cents). For the Modelo 303 they also carry `baseInversion` and `cuotaInversion` (boxes [30] and [31]): the input VAT of the investment goods (bienes de inversión) of domestic purchases, which the Modelo 303 routes per expense line. In the fourth quarter, `resultadoLiquidacion` already includes the yearly adjustment of the deducted VAT of shared expenses (box [44]), which is not published as a separate total.
      */
     totals: {
         [key: string]: number;
@@ -55504,6 +55575,14 @@ export type UpdatePurchaseInvoicePaymentRequest = {
 export type UpdatePurchaseInvoiceRequest = {
     supplier_id?: string;
     expense_category_id?: string | null;
+    /**
+     * Economic activity the expense belongs to: the `id` (UUID v7) of an activity of the company, from `GET /v1/companies/{company}/activities`. Partial update: omitted, it does not change; `null` removes it. Assigning one clears `is_common_expense`. If you do not send `lines`, the lines that followed the previous proposal take the one of the new activity, and the ones whose share was set by hand keep it. An archived activity is only accepted if the expense already has it (422 `invalid_expense_activity` otherwise).
+     */
+    activity_id?: string | null;
+    /**
+     * Whether the expense serves several activities of the company at once, for example accounting fees or the phone line. Partial update: omitted, it does not change; `true` removes its `activity_id`; `false` or `null` removes the mark. As on create, it may need the percentage the company sets for the shared expenses of the year (422 `common_vat_percentage_required`).
+     */
+    is_common_expense?: boolean | null;
     external_invoice_number?: string;
     /**
      * External business key (integration key from your ERP/CRM). Partial update: an explicit `external_id: null` clears the key. Orthogonal to `external_invoice_number`.
@@ -55533,6 +55612,9 @@ export type UpdatePurchaseInvoiceRequest = {
         value: string;
     }> | null;
     is_reverse_charge?: boolean | null;
+    /**
+     * Share of the whole expense, from 0 to 100 with up to two decimals, that is deductible in personal income tax (IRPF): it feeds box [02] of Modelo 130. Partial update: omitted, it does not change; `null` sets it back to 100. It does NOT affect VAT: for the VAT of Modelo 303 use `lines[].vat_deductible_percentage`.
+     */
     deductible_percentage?: number | null;
     /**
      * Classifies the origin of the expense for the input VAT of Modelo 303 (boxes [28]-[39]). Closed set. Partial update: when omitted, the stored class and its `operation_class_source` do not change; an explicit class is stored as given (`explicit`); an explicit `operation_class: null` sets `corriente` with source `default`, it does not propose a class from the supplier.
@@ -55562,10 +55644,17 @@ export type UpdatePurchaseInvoiceRequest = {
          */
         tax_rate: number;
         /**
-         * Per-line IRPF retention and deductible VAT. Same shape rules as create.
+         * IRPF withheld from the supplier on the line, as a percentage of its subtotal (0–100).
          */
         retention_rate?: number | null;
+        /**
+         * Whether the VAT of the line is deducted at all. It does not change the amount paid, but a `false` line is excluded from the deductible input VAT of Modelo 303 (boxes [28]-[37]). To deduct only a part, send `vat_deductible_percentage` instead: if you send both and they contradict each other, the request is rejected with 422 `vat_deductibility_conflict`. Omitted without a percentage, the activity of the expense decides, and without an activity all the VAT is deducted; `null` without a percentage means `false`.
+         */
         vat_deductible?: boolean | null;
+        /**
+         * Share of the VAT of the line that you deduct in the VAT return (Modelo 303), from 0 to 100 with up to two decimals. It does not change the amount paid. Omitted or `null`, no share is stated: `vat_deductible` decides and, if you omit that one too, the activity of the expense proposes the share (without an activity, all the VAT is deducted). This is not the personal income tax (IRPF) share of Modelo 130, which is the `deductible_percentage` of the expense.
+         */
+        vat_deductible_percentage?: number | null;
         /**
          * Per-line equivalence surcharge (the legal VAT↔surcharge pair is validated) and LIVA exemption reason (closed catalog).
          */
@@ -96677,6 +96766,14 @@ export type PublicApiV1PurchaseInvoicesListData = {
          * Expense category ID (UUID v7), archived ones included, or `none` for expenses without a category. An unknown or foreign category returns an empty page. Exact match on `expense_category_id`.
          */
         expense_category_id?: string;
+        /**
+         * Activity ID (UUID v7), archived ones included, or `none` for expenses with no activity and not shared. An unknown or foreign activity returns an empty page. Exact match on `activity_id`.
+         */
+        activity_id?: string;
+        /**
+         * `true` returns only expenses shared by several activities, `false` only the others (`1` and `0` also work). Other values give 422. Exact match on `is_common_expense`.
+         */
+        is_common_expense?: boolean;
         /**
          * Creation date (ISO 8601). Greater than or equal to the given value.
          */
@@ -138168,6 +138265,61 @@ export type PublicApiV1CompaniesCreateResponses = {
 };
 
 export type PublicApiV1CompaniesCreateResponse = PublicApiV1CompaniesCreateResponses[keyof PublicApiV1CompaniesCreateResponses];
+
+export type PublicApiV1CompanyActivitiesListData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of the company. Get it from `GET /v1/me` (`data.scope[].id`).
+         */
+        company: string;
+    };
+    query?: never;
+    url: '/companies/{company}/activities';
+};
+
+export type PublicApiV1CompanyActivitiesListErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company. `profile_not_found`: the company in the path does not exist, is not in the API key scope or belongs to the other environment (live or test).
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1CompanyActivitiesListError = PublicApiV1CompanyActivitiesListErrors[keyof PublicApiV1CompanyActivitiesListErrors];
+
+export type PublicApiV1CompanyActivitiesListResponses = {
+    200: {
+        data: Array<CompanyActivity>;
+    };
+};
+
+export type PublicApiV1CompanyActivitiesListResponse = PublicApiV1CompanyActivitiesListResponses[keyof PublicApiV1CompanyActivitiesListResponses];
 
 export type PublicApiV1VerifactuCertificatesListData = {
     body?: never;

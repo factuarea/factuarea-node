@@ -104,7 +104,7 @@ The request version `2026-11-01` adds the value `paused` to the `status` of a st
 
 Use `factuarea.contacts` for customer, supplier and lead identities. A contact can hold multiple roles, so creating a supplier relationship does not require duplicating an existing customer's identity. Sales documents still name their reference `client_id`, and purchases use `supplier_id`; both accept the canonical contact UUID with the corresponding active role.
 
-Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1346 operations over 1077 paths, and the client exposes every namespace the resource layer builds (122 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `bankAccounts`, `bankConnectionAccounts`, `bankConnectionAuthorizations`, `bankConnections`, `bankDetectionFindings`, `bankInstitutions`, `bankInternalTransfers`, `bankLoans`, `bankPayments`, `bankPosition`, `bankReconciliationBatches`, `bankReconciliations`, `bankRuleProposals`, `bankRules`, `bankSettlementGroups`, `bankStatements`, `bankTransactionAttachments`, `bankTransactions`, `carriers`, `collectionAccountAssignments`, `companies`, `contacts`, `crm`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `sepaBatches`, `sepaCreditorIdentifiers`, `sepaMandates`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReportPayments`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `treasuryAlertRules`, `treasuryBudgets`, `treasuryDetectedRecurrences`, `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryScheduledItems`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
+Every operation is reachable as `factuarea.<resource>.<method>()`, following the [SDK method-naming contract](https://docs.factuarea.com). The pinned contract declares 1347 operations over 1078 paths, and the client exposes every namespace the resource layer builds (123 of them): `absenceBalances`, `absenceCalendar`, `absencePolicies`, `absenceRequests`, `absenceTypes`, `account`, `additionalNifSeats`, `agenda`, `automations`, `bankAccounts`, `bankConnectionAccounts`, `bankConnectionAuthorizations`, `bankConnections`, `bankDetectionFindings`, `bankInstitutions`, `bankInternalTransfers`, `bankLoans`, `bankPayments`, `bankPosition`, `bankReconciliationBatches`, `bankReconciliations`, `bankRuleProposals`, `bankRules`, `bankSettlementGroups`, `bankStatements`, `bankTransactionAttachments`, `bankTransactions`, `carriers`, `collectionAccountAssignments`, `companies`, `companyActivities`, `contacts`, `crm`, `deliveryNotes`, `developers`, `emails`, `employeeBatches`, `employeeInvitations`, `employeeSeatOfferRedemptions`, `employeeSeats`, `employees`, `eventCatalog`, `events`, `faceSubmissions`, `fixedAssets`, `gestoria`, `gestoriaSeatOfferRedemptions`, `goodsReceipts`, `holidays`, `integrations`, `invoices`, `managedAccounts`, `monthlyTimeRecordCloses`, `notifications`, `packs`, `paymentMethods`, `payouts`, `payrollExportFormats`, `pdfArtifacts`, `pdfCommercialIdentities`, `pdfTemplatePreviews`, `pdfTemplates`, `presence`, `priceLists`, `products`, `proformas`, `projects`, `promotions`, `purchaseInvoices`, `purchaseOrders`, `purchaseReceipts`, `purchaseReorderSuggestions`, `purchaseScanEmails`, `purchaseScans`, `quotes`, `recurringInvoices`, `returns`, `salesOrders`, `selfBilledInvoices`, `selfBilling`, `selfBillingAgreements`, `selfBillingSettings`, `sepaBatches`, `sepaCreditorIdentifiers`, `sepaMandates`, `series`, `shopify`, `stockAvailability`, `stockMovements`, `stockReservations`, `stockTransfers`, `storefront`, `storefrontKeys`, `stores`, `stripeAutoinvoicing`, `taskLabels`, `taskTimers`, `tasks`, `taxCatalog`, `taxReportPayments`, `taxReports`, `taxes`, `timeBalances`, `timeCorrections`, `timeEntries`, `timeTrackingSettings`, `transportDocuments`, `treasuryAlertRules`, `treasuryBudgets`, `treasuryDetectedRecurrences`, `treasuryForecast`, `treasuryOverview`, `treasuryReports`, `treasuryScenarios`, `treasuryScheduledItems`, `users`, `vatRegisters`, `verifactu`, `warehouseStock`, `warehouses`, `webhookEndpoints`, `woocommerce`, `workSchedules`.
 
 Nested groups are available too, such as `factuarea.products.gallery.upload(...)`, `factuarea.salesOrders.lines.create(...)` or `factuarea.storefront.products.variants.list(...)`.
 
@@ -238,6 +238,45 @@ Writes that cannot be undone (confirming, closing or cancelling an order, dispat
 ### ERP imports
 
 `warehouses`, `warehouseStock` (opening stock per warehouse), `salesOrders` and `purchaseOrders` share the same import flow: `importTemplate(company)` downloads the template, `previewImport(company, formData)` checks a file without writing, `import(company, formData)` loads it, and `imports.show(company, id)` and `imports.errors(company, id)` read the outcome and the per-row outcome file. The template and the outcome file are `BinaryResponse` values. `stockMovements.list(company, params)` lists the stock movements of the company by date range and follows the cursor.
+
+### Expense activities and deducted VAT
+
+A company with several economic activities can say which one an expense belongs to, and which share of the VAT of each line it deducts. `companyActivities.list(company)` reads its activities, the archived ones included, with the scope `purchase_invoices:read`. It returns them all in `data`, not in a `Page`. Activities are managed in the app, and the list is empty until the company registers a second one.
+
+```ts
+const { data: activities } = await factuarea.companyActivities.list(company);
+const studio = activities.find((activity) => activity.name === "Photography studio" && !activity.archived_at);
+
+const { data: expense } = await factuarea.purchaseInvoices.create(company, {
+  supplier_id: supplierId,
+  external_invoice_number: "F-2026-118",
+  issued_on: "2026-12-15",
+  activity_id: studio?.id,
+  lines: [
+    // 80 % of the VAT of this line is deducted.
+    { description: "Phone line", quantity: 1, unit_price: 100, tax_rate: 21, vat_deductible_percentage: 80 },
+    // This line does not say it, so the activity proposes the share.
+    { description: "Tripod", quantity: 1, unit_price: 30, tax_rate: 21 },
+  ],
+});
+console.log(expense.lines.map((line) => line.vat_deductible_percentage));
+
+// The expenses shared by several activities.
+const shared = await factuarea.purchaseInvoices.list(company, { is_common_expense: true });
+```
+
+- Send `is_common_expense: true` instead of `activity_id` for an expense that serves several activities. The lines that do not state their deducted VAT take the percentage the company has set in the app for that year, which the expense returns in `common_vat_percentage` (read-only).
+- `vat_deductible_percentage` is the deducted share of the VAT of a line (Modelo 303). `null` means that nobody stated one, and then `vat_deductible` decides: it is not the same as `100`.
+- `deductible_percentage` is another figure: the share of the whole expense that is deductible in personal income tax (IRPF, Modelo 130). It does not affect VAT.
+- `purchaseInvoices.list` filters by `activity_id` (an id, or `"none"` for the expenses with no activity and not shared) and by `is_common_expense`.
+
+A rejected expense throws a `ValidationError` (`422`):
+
+| `code` | When |
+| --- | --- |
+| `common_vat_percentage_required` | A line of a shared expense does not state its deducted VAT, and the company has no percentage for that year |
+| `vat_deductibility_conflict` | `vat_deductible` and `vat_deductible_percentage` contradict each other; `lineIndex` is the line |
+| `business_rule_violation`, with the subcode `invalid_expense_activity` | The activity is archived, or is sent together with `is_common_expense: true` |
 
 ### Banking and treasury
 
