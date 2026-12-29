@@ -241,7 +241,7 @@ Writes that cannot be undone (confirming, closing or cancelling an order, dispat
 
 ### Expense activities and deducted VAT
 
-A company with several economic activities can say which one an expense belongs to, and which share of the VAT of each line it deducts. `companyActivities.list(company)` reads its activities, the archived ones included, with the scope `purchase_invoices:read`. It returns them all in `data`, not in a `Page`. Activities are managed in the app, and the list is empty until the company registers a second one.
+A company with several economic activities can say which one an expense belongs to, and which share of the VAT of each line it deducts. `companyActivities.list(company)` reads its activities, the archived ones included, with the scope `purchase_invoices:read`. It returns them all in `data`, not in a `Page`. Activities are managed in the app, and the list is empty until the company says there whether it deducts the VAT of its expenses or registers a second one.
 
 ```ts
 const { data: activities } = await factuarea.companyActivities.list(company);
@@ -267,6 +267,7 @@ const shared = await factuarea.purchaseInvoices.list(company, { is_common_expens
 
 - Send `is_common_expense: true` instead of `activity_id` for an expense that serves several activities. The lines that do not state their deducted VAT take the percentage the company has set in the app for that year, which the expense returns in `common_vat_percentage` (read-only).
 - `vat_deductible_percentage` is the deducted share of the VAT of a line (Modelo 303). `null` means that nobody stated one, and then `vat_deductible` decides: it is not the same as `100`.
+- Without an activity, a line that states neither field deducts all its VAT, unless the company has active activities and all of them have `vat_deduction` `none`: then a new expense deducts none.
 - `deductible_percentage` is another figure: the share of the whole expense that is deductible in personal income tax (IRPF, Modelo 130). It does not affect VAT.
 - `purchaseInvoices.list` filters by `activity_id` (an id, or `"none"` for the expenses with no activity and not shared) and by `is_common_expense`.
 

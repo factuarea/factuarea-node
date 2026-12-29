@@ -115,10 +115,10 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the activities of a company and the deducted VAT of an expense, on top of the CRM (1347 operations over 1078 paths)                                 | `cc5e482ad04c196655cbb8715fb2a6d66011816e88de131d11ec95589ee5c8a3` |
+| the activities of a company and the deducted VAT of an expense, on top of the CRM (1347 operations over 1078 paths)                                 | `b436955ab2fb4163777aec66a0728fed3431fc0b9d85571b76dad15069feea55` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`2f0085389f44d834d6cd5f9fd10cb4056ca262646e669621ab9b7b0e897833fd`.
+`0337d083cab8c7e72f536a761385413fd08d8660156ccf01d6b14d11a8be4af7`.
 
 This pin is not a whole export. It is the previous pin plus the changes a later
 export makes to expenses, and one sentence of the tax report preview, in the same

@@ -6,7 +6,7 @@ Read the economic activities of a company and set which share of the VAT of an e
 
 **New method**
 
-- `companyActivities.list(company)` returns the economic activities of the company, the archived ones included, in `data` and without pagination. It needs the scope `purchase_invoices:read`. Activities are managed in the app, and the list is empty until the company registers a second one.
+- `companyActivities.list(company)` returns the economic activities of the company, the archived ones included, in `data` and without pagination. It needs the scope `purchase_invoices:read`. Activities are managed in the app, and the list is empty until the company says there whether it deducts the VAT of its expenses or registers a second one.
 
 **Expenses**
 
