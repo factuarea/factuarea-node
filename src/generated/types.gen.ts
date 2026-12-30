@@ -474,7 +474,7 @@ export type Account = {
 /**
  * AccountBilling
  *
- * Billing snapshot of the authenticated company: current plan (trial, grace period, pending change), additional NIF subscription in `gestoria_seats` (when the account has additional tax IDs) and payment method. A tax ID whose billing is paid by another account returns `managed: true` with plan `gestionada`, no additional NIF subscription and no payment method: what the payer pays is never shown to it.
+ * Billing snapshot of the authenticated company: current plan (trial, grace period, pending change), additional NIF subscription in `gestoria_seats` (when the account has additional tax IDs), payment method and documents above the plan limit in `document_overage`. A tax ID whose billing is paid by another account returns `managed: true` with plan `gestionada`, no additional NIF subscription, no payment method and no document overage: what the payer pays is never shown to it.
  */
 export type AccountBilling = {
     /**
@@ -482,7 +482,7 @@ export type AccountBilling = {
      */
     object: 'account_billing';
     /**
-     * true when the effective tax ID is paid by another account: it has no plan billing of its own, so `gestoria_seats` and `payment_method` are null.
+     * true when the effective tax ID is paid by another account: it has no plan billing of its own, so `gestoria_seats`, `payment_method` and `document_overage` are null.
      */
     managed: boolean;
     /**
@@ -544,7 +544,7 @@ export type AccountBilling = {
          */
         active_companies: number | null;
         /**
-         * Taxable base of one seat per billing cycle, in euros as a 2-decimal string.
+         * Taxable base of one seat per billing cycle, in euros as a 2-decimal string. With tiered pricing it is the average of the billed seats; what each seat costs is in `pricing`.
          */
         unit_amount: string | null;
         /**
@@ -560,7 +560,7 @@ export type AccountBilling = {
          */
         total_per_seat: string | null;
         /**
-         * Projected recurring total of the seat line: `unit_amount` × `quantity` plus the VAT on that amount, as Stripe charges it (not `total_per_seat` × `quantity`, which rounds VAT per seat). In euros as a 2-decimal string. Null when VAT is not resolved.
+         * Projected recurring total of the seat line: its taxable base plus the VAT on that amount, as Stripe charges it (not `total_per_seat` × `quantity`, which rounds per seat). With tiered pricing the base is the sum of the tiers, not `unit_amount` × `quantity`. In euros as a 2-decimal string. Null when VAT is not resolved.
          */
         recurring_total: string | null;
         /**
@@ -579,6 +579,10 @@ export type AccountBilling = {
          * Scheduled end of the additional NIF subscription (ISO 8601) when cancelled at period end, or null.
          */
         ends_at: string | null;
+        /**
+         * Price of the additional tax ID seats by tier, with the same shape as in the seats status, or null when the price could not be read.
+         */
+        pricing: AdditionalNifPricing | null;
     } | null;
     /**
      * Default payment method on file, or null when none is configured.
@@ -593,6 +597,150 @@ export type AccountBilling = {
          */
         last_four: string | null;
     } | null;
+    /**
+     * Documents above the plan limit, added up across every company the account pays for. Null when `managed` is true: read it on the company that pays.
+     */
+    document_overage: {
+        /**
+         * `billable`: documents above the limit are charged. `blocked`: they cannot be charged, see `reason`. `off`: charging is switched off.
+         */
+        mode: 'billable' | 'blocked' | 'off';
+        /**
+         * Why documents above the limit are not charged; `mode_off` when `mode` is `off`. Null when `mode` is `billable`.
+         */
+        reason: 'mode_off' | 'no_fixed_limit' | 'sandbox' | 'no_paid_subscription' | 'trialing' | 'free_grant' | 'no_payment_method' | 'payment_issue' | 'billing_not_live' | 'read_failed' | null;
+        /**
+         * Chargeable documents above the limit in the current annual windows. It can be lower than the documents counted minus the limit.
+         */
+        units: number;
+        /**
+         * Units of the current annual windows already settled.
+         */
+        billed_units: number;
+        /**
+         * Amount still to be settled, before VAT, in euros as a 2-decimal string. It includes what is pending from an annual window already closed, so it can be above zero with `units` at 0.
+         */
+        accrued_amount: string | null;
+        /**
+         * Day of the next settlement, or null when nothing will be charged.
+         */
+        next_settlement_on: string | null;
+        /**
+         * Price of one document above the limit for each plan in use. Empty when charging is switched off.
+         */
+        rates: Array<{
+            /**
+             * Plan the price applies to.
+             */
+            plan: string;
+            /**
+             * Price before VAT, in euros as a string with at least 2 decimals.
+             */
+            unit_amount: string;
+        }>;
+    } | null;
+};
+
+/**
+ * AccountDocumentOverage
+ *
+ * Documents above the plan limit for the tax IDs in the credential scope. The totals add up those tax IDs only.
+ */
+export type AccountDocumentOverage = {
+    /**
+     * Stripe-like discriminator. Always `account_document_overage` for this resource.
+     */
+    object: 'account_document_overage';
+    /**
+     * `billable`: documents above the limit are charged. `blocked`: they cannot be charged, see `reason`. `off`: charging is switched off.
+     */
+    mode: 'billable' | 'blocked' | 'off';
+    /**
+     * Why documents above the limit are not charged; `mode_off` when `mode` is `off`. Null when `mode` is `billable` or when another account pays.
+     */
+    reason: 'mode_off' | 'no_fixed_limit' | 'sandbox' | 'no_paid_subscription' | 'trialing' | 'free_grant' | 'no_payment_method' | 'payment_issue' | 'billing_not_live' | 'read_failed' | null;
+    /**
+     * Chargeable documents above the limit in the current annual windows.
+     */
+    units: number;
+    /**
+     * Units of the current annual windows already settled.
+     */
+    billed_units: number;
+    /**
+     * Amount still to be settled, before VAT, in euros as a 2-decimal string. It includes what is pending from an annual window already closed, so it can be above zero with `units` at 0. Null when another account pays for any of the tax IDs.
+     */
+    accrued_amount: string | null;
+    /**
+     * Day of the next settlement, or null when nothing will be charged or another account pays.
+     */
+    next_settlement_on: string | null;
+    /**
+     * One entry per tax ID in the credential scope, with or without documents above its limit.
+     */
+    companies: Array<{
+        /**
+         * Opaque identifier (UUID v7) of the company.
+         */
+        id: string;
+        /**
+         * Tax ID; empty when the company has none yet.
+         */
+        tax_id: string;
+        /**
+         * Name of the company.
+         */
+        name: string;
+        /**
+         * Plan that sets the limit and the price; `none` when no plan is in force.
+         */
+        plan: string;
+        /**
+         * Current annual window of the count.
+         */
+        window: {
+            /**
+             * First day, inclusive.
+             */
+            start: string;
+            /**
+             * Last day, inclusive.
+             */
+            end: string;
+        };
+        /**
+         * Documents counted in the window.
+         */
+        used: number;
+        /**
+         * Documents included in the plan per window. Null when the plan has no fixed limit or no plan is in force.
+         */
+        limit: number | null;
+        /**
+         * Chargeable documents above the limit. It can be lower than `used` minus `limit`.
+         */
+        units: number;
+        /**
+         * Units of this window already settled.
+         */
+        billed_units: number;
+        /**
+         * Price of one document above the limit, before VAT, in euros as a string with at least 2 decimals. Null when charging is switched off, the plan has no price or another account pays.
+         */
+        unit_amount: string | null;
+        /**
+         * Amount still to be settled for this tax ID, before VAT, in euros as a 2-decimal string. Null when another account pays.
+         */
+        accrued_amount: string | null;
+        /**
+         * `billable`: documents above the limit are charged. `blocked`: they cannot be charged, see `reason`. `off`: charging is switched off.
+         */
+        mode: 'billable' | 'blocked' | 'off';
+        /**
+         * Why documents above the limit are not charged; `mode_off` when `mode` is `off`. Null when `mode` is `billable` or when another account pays.
+         */
+        reason: 'mode_off' | 'no_fixed_limit' | 'sandbox' | 'no_paid_subscription' | 'trialing' | 'free_grant' | 'no_payment_method' | 'payment_issue' | 'billing_not_live' | 'read_failed' | null;
+    }>;
 };
 
 /**
@@ -666,9 +814,9 @@ export type AccountEventEnvelope = {
 /**
  * AccountEventType
  *
- * Type of an account-level event (the `account.*` catalog). Only account webhook endpoints can subscribe to them: they are not part of the company event catalog (`GET /v1/event-catalog`). Members: `account.member_added`, `account.member_removed`, `account.member_role_changed`, `account.owner_transferred` and `account.member_grant_changed`. Relations between accounts: `account.access_granted`, `account.access_revoked` and `account.access_level_changed`. Managed accounts: `account.managed_account_provisioned`, `account.managed_account_claimed` and `account.management_ended`. Tax IDs of the account: `account.nif_added`, `account.nif_transferred` and `account.nif_archived`. Bulk imports: `account.import_completed`.
+ * Type of an account-level event (the `account.*` catalog). Only account webhook endpoints can subscribe to them: they are not part of the company event catalog (`GET /v1/event-catalog`). Members: `account.member_added`, `account.member_removed`, `account.member_role_changed`, `account.owner_transferred` and `account.member_grant_changed`. Relations between accounts: `account.access_granted`, `account.access_revoked` and `account.access_level_changed`. Managed accounts: `account.managed_account_provisioned`, `account.managed_account_claimed` and `account.management_ended`. Tax IDs of the account: `account.nif_added`, `account.nif_transferred` and `account.nif_archived`. Bulk imports: `account.import_completed`. Billing: `account.seats_updated`, `account.offer_package_ended` and `account.document_quota_threshold_crossed`.
  */
-export type AccountEventType = 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended';
+export type AccountEventType = 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | 'account.document_quota_threshold_crossed';
 
 /**
  * AccountInvitation
@@ -1822,9 +1970,54 @@ export type AddTaskExternalLinkV1Request = {
 };
 
 /**
+ * AdditionalNifPricing
+ *
+ * Price of the additional tax ID seats of the account. With `graduated`, each seat costs the price of the tier its position falls in, so the seats already contracted never change price when you add another. With `flat`, every seat costs the same and there is a single tier. Amounts are integer cents per month without VAT.
+ */
+export type AdditionalNifPricing = {
+    /**
+     * `flat` (one price for every seat) or `graduated` (price by tier).
+     */
+    model: 'flat' | 'graduated';
+    /**
+     * The seats are always billed monthly, regardless of the plan interval.
+     */
+    interval: 'month';
+    /**
+     * ISO 4217 currency code (uppercase).
+     */
+    currency: string;
+    /**
+     * Price tiers, in order and without gaps from position 1.
+     */
+    tiers: Array<{
+        /**
+         * Position of the first seat of the tier.
+         */
+        from: number;
+        /**
+         * Position of the last seat of the tier, or null in the last one, which has no upper limit.
+         */
+        to: number | null;
+        /**
+         * Monthly price of each seat of the tier, in cents without VAT.
+         */
+        unit_amount_cents: number;
+    }>;
+    /**
+     * Monthly price of the NEXT seat (the position after the contracted ones), in cents without VAT.
+     */
+    marginal_unit_amount_cents: number;
+    /**
+     * The contracted seats by tier: only the occupied tiers. Empty when the account pays for no seats yet.
+     */
+    tier_breakdown: Array<AdditionalNifTierBreakdownRow>;
+};
+
+/**
  * AdditionalNifSeatChangePreview
  *
- * Preview, without charging or writing, of setting the contracted seats of additional tax IDs to `contracted_seats`: the amount charged today when it is a purchase; for a reduction the amount is 0, the pending reduction it would schedule (without selection), how many tax IDs would have to be chosen and the offer package it would lose. `amount`, `tax_amount` and `total` are euro 2-decimal strings; `recurring_total_cents` stays in cents, as its name states.
+ * Preview, without charging or writing, of setting the contracted seats of additional tax IDs to `contracted_seats`: the amount charged today when it is a purchase; for a reduction the amount is 0, the pending reduction it would schedule (without selection), how many tax IDs would have to be chosen and the offer package it would lose. `amount`, `tax_amount` and `total` are euro 2-decimal strings; every `*_cents` field stays in cents, as its name states.
  */
 export type AdditionalNifSeatChangePreview = {
     /**
@@ -1868,7 +2061,7 @@ export type AdditionalNifSeatChangePreview = {
      */
     recurring_quantity: number;
     /**
-     * Projected recurring total with VAT, in cents; null when VAT is not calculable.
+     * Projected recurring total of `recurring_quantity` seats with VAT, in cents. In a reduction it is what the renewal will charge, and 0 when no seats are left. Null when the payment provider does not answer, the price could not be read or VAT is not calculable; when the reduction loses an offer package (see `offer_package_loss`); and when the quantity does not change or the account is not billed.
      */
     recurring_total_cents: number | null;
     /**
@@ -1915,6 +2108,26 @@ export type AdditionalNifSeatChangePreview = {
      * Contracted-seats block AFTER the change.
      */
     seats: ContractedSeats;
+    /**
+     * Monthly price without VAT, in cents, of the first seat bought or, in a reduction, of the last seat released. Null when the price could not be read. Present only when the change buys or reduces seats of a billed account.
+     */
+    marginal_unit_amount_cents?: number | null;
+    /**
+     * The resulting seats by price tier. Empty when none are left or when the price could not be read. Present only when the change buys or reduces seats of a billed account.
+     */
+    tier_breakdown?: Array<AdditionalNifTierBreakdownRow>;
+    /**
+     * true when the amount charged today is a local estimate because the payment provider could not simulate the invoice. Always false in a reduction. Present only when the change buys or reduces seats of a billed account.
+     */
+    estimated?: boolean;
+    /**
+     * The seats a reduction releases, by price tier. Empty in a purchase. Present only when the change buys or reduces seats of a billed account.
+     */
+    released_tier_breakdown?: Array<AdditionalNifTierBreakdownRow>;
+    /**
+     * How much the monthly fee goes down with the reduction, in cents without VAT. Null in a purchase and when the price could not be read. Present only when the change buys or reduces seats of a billed account.
+     */
+    monthly_saving_cents?: number | null;
 };
 
 /**
@@ -1947,6 +2160,38 @@ export type AdditionalNifSeats = {
      * Contracted-seats block for additional tax IDs.
      */
     seats: ContractedSeats;
+    /**
+     * Price of the additional tax ID seats of the account, or null when the price could not be read or when the account is paid by its provider.
+     */
+    pricing: AdditionalNifPricing | null;
+};
+
+/**
+ * AdditionalNifTierBreakdownRow
+ *
+ * One occupied price tier: the seats that fall in it and what they cost per month. Amounts are integer cents without VAT.
+ */
+export type AdditionalNifTierBreakdownRow = {
+    /**
+     * Position of the first seat of the row. The first additional tax ID of the account is position 1.
+     */
+    from: number;
+    /**
+     * Position of the last seat of the row.
+     */
+    to: number;
+    /**
+     * Seats in the row: `to` - `from` + 1.
+     */
+    units: number;
+    /**
+     * Monthly price of each seat of the row, in cents without VAT.
+     */
+    unit_amount_cents: number;
+    /**
+     * Monthly price of the row: `units` × `unit_amount_cents`, in cents without VAT.
+     */
+    subtotal_cents: number;
 };
 
 /**
@@ -9458,6 +9703,18 @@ export type CompanySeatChargePreview = {
      * What the applied offer package would lose, or null.
      */
     offer_package_loss: SeatOfferPackageLoss | null;
+    /**
+     * Monthly price without VAT, in cents, of the first tax ID that would be bought: the position after the contracted seats. Null when the price could not be read.
+     */
+    marginal_unit_amount_cents: number | null;
+    /**
+     * The resulting seats by price tier; a single row when every seat costs the same. Empty when the price could not be read.
+     */
+    tier_breakdown: Array<AdditionalNifTierBreakdownRow>;
+    /**
+     * true when the amount charged today is a local estimate because the payment provider could not simulate the invoice.
+     */
+    estimated: boolean;
 };
 
 /**
@@ -10783,7 +11040,7 @@ export type CreateAccountWebhookV1Request = {
     /**
      * Event types to subscribe to, at least one: the company events of the public catalog and the `account.*` events (`AccountEventType`). Duplicates are collapsed.
      */
-    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | 'account.document_quota_threshold_crossed'>;
     /**
      * Whose tax IDs the endpoint hears about: `own` (the tax IDs of your account), `managed` (the accounts your account manages) or `all`. Defaults to `all`.
      */
@@ -27249,6 +27506,31 @@ export type ManagedAccount = {
      * End of the current billing period of the plan (ISO 8601): when a pending downgrade takes effect and the next periodic invoice is issued. `null` when the account is not charged to your account.
      */
     plan_renews_at: string | null;
+    /**
+     * Welcome discount in force for this account, or `null` when it has none: it already ended, it was never granted (no welcome campaign was open, or its tax ID had already had one) or the account is not charged to your account.
+     */
+    welcome_offer: {
+        /**
+         * Discount on the price of the plan, as a whole-number percentage. Additional tax IDs and employee seats have no discount.
+         */
+        percent_off: number;
+        /**
+         * Months the discount was granted for.
+         */
+        months: number;
+        /**
+         * Day the discount ends (`YYYY-MM-DD`): every renewal before it keeps the discount. `null` in the preview of a new account: it is granted when the account is provisioned.
+         */
+        ends_on: string | null;
+        /**
+         * What you pay per month for this account while the discount lasts, without VAT, in cents.
+         */
+        monthly_amount_cents: number;
+        /**
+         * First renewal charged at full price (`YYYY-MM-DD`), or `null` when it is not known. A period already paid at a discount is never charged again.
+         */
+        full_price_from: string | null;
+    } | null;
 };
 
 /**
@@ -27552,6 +27834,10 @@ export type ManagedAccountImportPreview = {
              */
             monthly_total_cents?: number | null;
         };
+        /**
+         * How your managed accounts are priced. `plan`: each account pays the price of its plan. `graduated`: the price depends on how many managed accounts and additional tax IDs you already pay for.
+         */
+        pricing_model: 'plan' | 'graduated';
     };
     /**
      * Outcome of the `apply_customers_to_own_company` option: the customers of `customers_file` WITHOUT `account_ref`, imported into your own company in focus (the only tax ID of the credential scope, or the only tax ID of your account). `null` when the option is off. `ERROR` `own_company_focus_required` when your account has several tax IDs and none is in focus; `ERROR` `insufficient_scope` without `contacts:write`; `ERROR` `live_credential_required` with a test key; `BLOCKED` `account_admin_required` or `operate_access_required` when the person who issued the key cannot write in that company; `BLOCKED` `nif_not_in_key_scope` when that company is outside the tax ID scope of the key; `BLOCKED` `customers_import_failed` when the contact importer failed. `unmatched_customers` counts the customers whose `account_ref` matches no row of `accounts_file`: they are imported nowhere.
@@ -27654,6 +27940,31 @@ export type ManagedAccountImportRow = {
      * Reason of `customers_status: blocked`: the row itself was not applied (`nif_not_applied`), your account does not `operate` the managed account, the issuer is not an owner or admin of your own tax ID, your own tax ID is outside the tax ID scope of the key and was not registered by this import (`nif_not_in_key_scope`), the key lacks `contacts:write`, or the contact importer failed.
      */
     customers_code: 'nif_not_applied' | 'operate_access_required' | 'account_admin_required' | 'nif_not_in_key_scope' | 'insufficient_scope' | 'customers_import_failed' | null;
+    /**
+     * Welcome discount of the new `managed_account` row, or `null` when none applies (no welcome campaign is open, its tax ID already had one, the account already exists or the row is not charged). `monthly_amount_cents` of the row never includes it.
+     */
+    welcome_offer: {
+        /**
+         * Discount on the price of the plan, as a whole-number percentage. Additional tax IDs and employee seats have no discount.
+         */
+        percent_off: number;
+        /**
+         * Months the discount was granted for.
+         */
+        months: number;
+        /**
+         * Day the discount ends (`YYYY-MM-DD`): every renewal before it keeps the discount. `null` in the preview of a new account: it is granted when the account is provisioned.
+         */
+        ends_on: string | null;
+        /**
+         * What you pay per month for this account while the discount lasts, without VAT, in cents.
+         */
+        monthly_amount_cents: number;
+        /**
+         * First renewal charged at full price (`YYYY-MM-DD`), or `null` when it is not known. A period already paid at a discount is never charged again.
+         */
+        full_price_from: string | null;
+    } | null;
 };
 
 /**
@@ -27736,11 +28047,11 @@ export type ManagedAccountPlanChangePreview = {
      */
     effective_at: string | null;
     /**
-     * Prorated net amount charged to your account at once, in cents (upgrade only; 0 otherwise).
+     * Prorated net amount charged to your account at once, in cents (upgrade only; 0 otherwise). With `pricing_model: graduated` it can be negative, a credit: the change can move other accounts to a cheaper tier.
      */
     prorated_amount_cents: number;
     /**
-     * Monthly fee of the requested plan on the next periodic invoice, in cents (0 when not charged to your account).
+     * Monthly fee of the requested plan on the next periodic invoice, in cents (0 when not charged to your account). With `pricing_model: graduated` it is what you will pay per month for the whole account: plan, additional tax IDs and employee seats, without the welcome discount.
      */
     next_invoice_amount_cents: number;
     /**
@@ -27768,6 +28079,35 @@ export type ManagedAccountPlanChangePreview = {
          */
         tax_id: string;
     }>;
+    /**
+     * How your managed accounts are priced. `plan`: each account pays the price of its plan. `graduated`: the price depends on how many managed accounts and additional tax IDs you already pay for.
+     */
+    pricing_model: 'plan' | 'graduated';
+    /**
+     * Welcome discount this account would keep with the requested plan, or `null` when it has none or it would have ended by the time that plan starts being paid.
+     */
+    welcome_offer: {
+        /**
+         * Discount on the price of the plan, as a whole-number percentage. Additional tax IDs and employee seats have no discount.
+         */
+        percent_off: number;
+        /**
+         * Months the discount was granted for.
+         */
+        months: number;
+        /**
+         * Day the discount ends (`YYYY-MM-DD`): every renewal before it keeps the discount. `null` in the preview of a new account: it is granted when the account is provisioned.
+         */
+        ends_on: string | null;
+        /**
+         * What you pay per month for this account while the discount lasts, without VAT, in cents.
+         */
+        monthly_amount_cents: number;
+        /**
+         * First renewal charged at full price (`YYYY-MM-DD`), or `null` when it is not known. A period already paid at a discount is never charged again.
+         */
+        full_price_from: string | null;
+    } | null;
 };
 
 /**
@@ -27805,7 +28145,7 @@ export type ManagedAccountProvisioningPreview = {
      */
     next_invoice_date: string | null;
     /**
-     * Monthly price of the requested plan, without VAT, in cents, or `null`.
+     * What the new account adds to your monthly fee, without VAT and without the welcome discount, in cents, or `null`. With `pricing_model: plan` it is the monthly price of the requested plan; with `graduated` it can be lower than `account_monthly_amount_cents`, because one more account can move others to a cheaper tier.
      */
     unit_amount_cents: number | null;
     /**
@@ -27844,6 +28184,43 @@ export type ManagedAccountProvisioningPreview = {
      * Why nothing is charged today: `no_immediate_charge` (test key or no real charge). `null` when something is charged.
      */
     zero_reason: string | null;
+    /**
+     * How your managed accounts are priced. `plan`: each account pays the price of its plan. `graduated`: the price depends on how many managed accounts and additional tax IDs you already pay for.
+     */
+    pricing_model: 'plan' | 'graduated';
+    /**
+     * Welcome discount the new account would get if it were provisioned now, or `null` when none applies: no welcome campaign is open, `pricing_model` is `plan`, nothing is really charged or the tax ID already had one. It is granted once per tax ID: without `tax_id` it is announced assuming that the tax ID never had one.
+     */
+    welcome_offer: {
+        /**
+         * Discount on the price of the plan, as a whole-number percentage. Additional tax IDs and employee seats have no discount.
+         */
+        percent_off: number;
+        /**
+         * Months the discount was granted for.
+         */
+        months: number;
+        /**
+         * Day the discount ends (`YYYY-MM-DD`): every renewal before it keeps the discount. `null` in the preview of a new account: it is granted when the account is provisioned.
+         */
+        ends_on: string | null;
+        /**
+         * What you pay per month for this account while the discount lasts, without VAT, in cents.
+         */
+        monthly_amount_cents: number;
+        /**
+         * First renewal charged at full price (`YYYY-MM-DD`), or `null` when it is not known. A period already paid at a discount is never charged again.
+         */
+        full_price_from: string | null;
+    } | null;
+    /**
+     * What you will pay per month for this account, without VAT and without the welcome discount, in cents. `null` with `pricing_model: plan` and when nothing is really charged.
+     */
+    account_monthly_amount_cents: number | null;
+    /**
+     * Monthly price of the first additional tax ID of this account, without VAT, in cents. `null` with `pricing_model: plan`, when nothing is really charged and when the plan admits no additional tax IDs.
+     */
+    additional_nif_next_cents: number | null;
 };
 
 /**
@@ -27979,6 +28356,31 @@ export type ManagedAccountWithClaim = {
      * End of the current billing period of the plan (ISO 8601): when a pending downgrade takes effect and the next periodic invoice is issued. `null` when the account is not charged to your account.
      */
     plan_renews_at: string | null;
+    /**
+     * Welcome discount in force for this account, or `null` when it has none: it already ended, it was never granted (no welcome campaign was open, or its tax ID had already had one) or the account is not charged to your account.
+     */
+    welcome_offer: {
+        /**
+         * Discount on the price of the plan, as a whole-number percentage. Additional tax IDs and employee seats have no discount.
+         */
+        percent_off: number;
+        /**
+         * Months the discount was granted for.
+         */
+        months: number;
+        /**
+         * Day the discount ends (`YYYY-MM-DD`): every renewal before it keeps the discount. `null` in the preview of a new account: it is granted when the account is provisioned.
+         */
+        ends_on: string | null;
+        /**
+         * What you pay per month for this account while the discount lasts, without VAT, in cents.
+         */
+        monthly_amount_cents: number;
+        /**
+         * First renewal charged at full price (`YYYY-MM-DD`), or `null` when it is not known. A period already paid at a discount is never charged again.
+         */
+        full_price_from: string | null;
+    } | null;
     /**
      * Plaintext claim voucher, returned ONCE. Treat it as a credential: whoever holds it can claim the account. `null` when there is no voucher to deliver (see the schema description).
      */
@@ -44790,7 +45192,7 @@ export type SendAccountWebhookTestV1Request = {
     /**
      * Event type to simulate. It must be one the endpoint subscribes to; when omitted the first subscribed type is used.
      */
-    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | null;
+    type?: 'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | 'account.document_quota_threshold_crossed' | null;
 };
 
 /**
@@ -53719,7 +54121,7 @@ export type UpdateAccountWebhookV1Request = {
     /**
      * Complete new list of event types (at least one): the company events of the public catalog and the `account.*` events (`AccountEventType`). It replaces the current list and cannot be `null`.
      */
-    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended'>;
+    enabled_events?: Array<'invoice.created' | 'invoice.auto_created' | 'invoice.corrective_auto_created' | 'invoice.subscription_auto_created' | 'invoice.updated' | 'invoice.issued' | 'invoice.sent' | 'invoice.marked_sent' | 'invoice.unsent' | 'invoice.paid' | 'invoice.cancelled' | 'invoice.annulled' | 'invoice.overdue' | 'invoice.deleted' | 'invoice.number_assigned' | 'invoice.rectified' | 'invoice.email_sent' | 'invoice.email_failed' | 'invoice.payment_reminder_sent' | 'invoice.simplified_created' | 'invoice.simplified_substituted' | 'invoice.substituted_by_complete' | 'invoice.verifactu_submitted' | 'invoice.verifactu_failed' | 'invoice.metadata_changed' | 'quote.created' | 'quote.updated' | 'quote.deleted' | 'quote.approved' | 'quote.rejected' | 'quote.converted' | 'quote.expired' | 'quote.marked_as_pending' | 'quote.cancelled' | 'quote.number_assigned' | 'quote.metadata_changed' | 'quote.email_sent' | 'quote.email_failed' | 'proforma.created' | 'proforma.updated' | 'proforma.deleted' | 'proforma.accepted' | 'proforma.rejected' | 'proforma.cancelled' | 'proforma.expired' | 'proforma.converted_to_invoice' | 'proforma.number_assigned' | 'proforma.metadata_changed' | 'proforma.email_sent' | 'proforma.email_failed' | 'delivery_note.created' | 'delivery_note.updated' | 'delivery_note.status_changed' | 'delivery_note.signed' | 'delivery_note.converted' | 'delivery_note.email_sent' | 'delivery_note.email_failed' | 'transport_document.created' | 'transport_document.updated' | 'transport_document.issued' | 'transport_document.modified' | 'transport_document.closed' | 'transport_document.reopened' | 'transport_document.cancelled' | 'transport_document.superseded' | 'transport_document.email_sent' | 'transport_document.email_failed' | 'purchase_invoice.created' | 'purchase_invoice.updated' | 'purchase_invoice.paid' | 'purchase_invoice.cancelled' | 'purchase_invoice.metadata_changed' | 'purchase_invoice.payment_registered' | 'purchase_invoice.payment_reverted' | 'recurring_invoice.created' | 'recurring_invoice.activated' | 'recurring_invoice.paused' | 'recurring_invoice.updated' | 'recurring_invoice.deleted' | 'recurring_invoice.completed' | 'recurring_invoice.executed' | 'recurring_invoice.failed' | 'recurring_invoice.metadata_changed' | 'recurring_invoice.cancelled' | 'contact.created' | 'contact.updated' | 'contact.archived' | 'contact.restored' | 'contact.deleted' | 'contact.role.assigned' | 'contact.role.activated' | 'contact.role.deactivated' | 'contact.role.removed' | 'contact.customer_profile.updated' | 'contact.supplier_profile.updated' | 'product.created' | 'product.updated' | 'product.replaced' | 'product.deleted' | 'payment.received' | 'payment.reversed' | 'tax.metadata_changed' | 'tax.validity_changed' | 'tax.external_reference_changed' | 'series.created' | 'series.updated' | 'series.deleted' | 'series.archived' | 'series.unarchived' | 'series.marked_as_default' | 'series.demoted_from_default' | 'series.year_reset' | 'series.month_reset' | 'series.number_consumed' | 'facturae.face_submitted' | 'facturae.face_status_changed' | 'facturae.face_cancellation_requested' | 'payout.reconciled' | 'employee.created' | 'employee.updated' | 'employee.deactivated' | 'employee.invited' | 'time_entry.recorded' | 'time_entry.corrected' | 'absence.requested' | 'absence.approved' | 'absence.rejected' | 'monthly_register.closed' | 'automation_rule.activated' | 'automation_rule.paused' | 'automation_rule.auto_paused' | 'automation_run.started' | 'automation_run.completed' | 'automation_run.failed' | 'automation_run.step_dead_lettered' | 'order.received' | 'order.invoiced' | 'order.refunded' | 'sales_order.created' | 'sales_order.updated' | 'sales_order.confirmed' | 'sales_order.partially_served' | 'sales_order.served' | 'sales_order.partially_invoiced' | 'sales_order.invoiced' | 'sales_order.cancelled' | 'sales_order.closed' | 'sales_order.email_sent' | 'sales_order.email_failed' | 'purchase_order.created' | 'purchase_order.sent' | 'purchase_order.confirmed' | 'purchase_order.partially_received' | 'purchase_order.received' | 'purchase_order.billed' | 'purchase_order.cancelled' | 'purchase_order.overdue' | 'goods_receipt.created' | 'goods_receipt.posted' | 'goods_receipt.cancelled' | 'warehouse.created' | 'warehouse.updated' | 'warehouse.archived' | 'stock_reservation.created' | 'stock_reservation.released' | 'stock_reservation.consumed' | 'stock_transfer.dispatched' | 'stock_transfer.received' | 'stock_transfer.cancelled' | 'fulfilment.prepared' | 'fulfilment.handed_over' | 'fulfilment.in_transit' | 'fulfilment.delivered' | 'fulfilment.failed' | 'return.requested' | 'return.approved' | 'return.received' | 'return.refunded' | 'return.rejected' | 'task.created' | 'task.updated' | 'task.deleted' | 'task.status_changed' | 'task.completed' | 'task.assigned' | 'task.unassigned' | 'task.moved' | 'task.due_soon' | 'task.overdue' | 'task_comment.created' | 'task_comment.updated' | 'task_comment.deleted' | 'task_time_entry.created' | 'task_time_entry.updated' | 'task_time_entry.deleted' | 'task_time_entry.invoiced' | 'project.created' | 'project.updated' | 'project.archived' | 'project.deleted' | 'pack.created' | 'pack.updated' | 'pack.archived' | 'pack.restored' | 'pack.deleted' | 'promotion.created' | 'promotion.updated' | 'promotion.started' | 'promotion.ended' | 'promotion.cancelled' | 'promotion.deleted' | 'price_list.created' | 'price_list.updated' | 'price_list.deleted' | 'price_list.item_updated' | 'price_list.item_deleted' | 'purchase_receipt.issued' | 'purchase_receipt.voided' | 'self_billed_invoice.issued' | 'self_billed_invoice.accepted' | 'self_billed_invoice.rejected' | 'self_billed_invoice.annulled' | 'bank_account.created' | 'bank_account.updated' | 'bank_account.archived' | 'bank_account.default_changed' | 'bank_statement.imported' | 'bank_statement.deleted' | 'bank_transaction.created' | 'bank_transaction.booked' | 'bank_transaction.ignored' | 'bank_transaction.restored' | 'bank_transaction.divided' | 'bank_transaction.reconciled' | 'bank_transaction.unreconciled' | 'bank_connection.created' | 'bank_connection.expiring' | 'bank_connection.reauthorization_required' | 'bank_connection.revoked' | 'bank_connection.sync_failed' | 'bank_rule.created' | 'bank_rule.updated' | 'bank_rule.deleted' | 'bank_rule.reordered' | 'bank_transaction.categorized' | 'treasury.alert_triggered' | 'treasury.alert_resolved' | 'sepa_mandate.created' | 'sepa_mandate.signed' | 'sepa_mandate.revoked' | 'sepa_batch.created' | 'sepa_batch.issued' | 'sepa_batch.settled' | 'sepa_batch.returned' | 'sepa_batch.cancelled' | 'bank_settlement.detected' | 'tax_report.payment_recorded' | 'bank_payment.created' | 'bank_payment.approved' | 'bank_payment.cancelled' | 'bank_payment.executed' | 'bank_payment.rejected' | 'bank_payment.expired' | 'bank_payment.reconciled' | 'configuration.changed' | 'contact_person.archived' | 'contact_person.created' | 'contact_person.merged' | 'contact_person.updated' | 'contact_relationship.changed' | 'crm_access_policy.changed' | 'crm_sales_team.changed' | 'field_values.changed' | 'lead.assigned' | 'lead.consent_changed' | 'lead.converted' | 'lead.created' | 'lead.disqualified' | 'lead.qualified' | 'lead.reopened' | 'lead.score_recalculated' | 'lead.stage_changed' | 'lead.updated' | 'opportunity.changed' | 'pipeline.changed' | 'account.member_added' | 'account.member_removed' | 'account.member_role_changed' | 'account.owner_transferred' | 'account.member_grant_changed' | 'account.access_granted' | 'account.access_revoked' | 'account.access_level_changed' | 'account.managed_account_provisioned' | 'account.managed_account_claimed' | 'account.management_ended' | 'account.nif_added' | 'account.nif_transferred' | 'account.nif_archived' | 'account.import_completed' | 'account.seats_updated' | 'account.offer_package_ended' | 'account.document_quota_threshold_crossed'>;
     /**
      * New relationship filter: `own`, `managed` or `all`. Cannot be `null`.
      */
@@ -77934,6 +78336,10 @@ export type PublicApiV1ManagedAccountsImportsCreateErrors = {
      * Unexpected server error.
      */
     500: Error;
+    /**
+     * The cost of the import could not be calculated: no account was created and nothing was charged. Retry the import.
+     */
+    503: Error;
 };
 
 export type PublicApiV1ManagedAccountsImportsCreateError = PublicApiV1ManagedAccountsImportsCreateErrors[keyof PublicApiV1ManagedAccountsImportsCreateErrors];
@@ -121412,6 +121818,61 @@ export type PublicApiV1AccountBillingResponses = {
 
 export type PublicApiV1AccountBillingResponse = PublicApiV1AccountBillingResponses[keyof PublicApiV1AccountBillingResponses];
 
+export type PublicApiV1AccountDocumentOverageData = {
+    body?: never;
+    headers?: {
+        /**
+         * Pin the API version (`YYYY-MM-DD`, Stripe-style date versioning) for this request; omit to use the key's pinned version, or the latest if none. Unsupported version → `400 unsupported_api_version`; malformed → `400 parameter_invalid_format`. The effective version is echoed in the `Factuarea-Version` response header. See the [Versioning guide](/guides/versioning).
+         */
+        'Factuarea-Version'?: string;
+    };
+    path: {
+        /**
+         * Public identifier (UUID v7) of your account. Get it from `GET /v1/me` (`data.account.id`).
+         */
+        account: string;
+    };
+    query?: never;
+    url: '/accounts/{account}/document-overage';
+};
+
+export type PublicApiV1AccountDocumentOverageErrors = {
+    /**
+     * `parameter_unknown` with `subcode` `retired_active_profile_header`: the retired `X-Active-Profile` header was sent; the company goes in the path. `parameter_invalid_format` on `Factuarea-Version`: the header is not a `YYYY-MM-DD` date. `unsupported_api_version`: the `Factuarea-Version` date is not a supported version.
+     */
+    400: Error;
+    /**
+     * Missing or invalid API key.
+     */
+    401: Error;
+    /**
+     * The request is authenticated but not allowed: the API key lacks the required scope (`insufficient_scope`), the plan does not include the public API or this feature (`addon_not_active`, `feature_not_available_in_plan`), or the module is not available with a test key (`module_not_available_in_sandbox`).
+     */
+    403: Error;
+    /**
+     * The requested resource does not exist or belongs to another company.
+     */
+    404: Error;
+    /**
+     * Rate limit exceeded. Retry after the duration in `Retry-After`.
+     */
+    429: Error;
+    /**
+     * Unexpected server error.
+     */
+    500: Error;
+};
+
+export type PublicApiV1AccountDocumentOverageError = PublicApiV1AccountDocumentOverageErrors[keyof PublicApiV1AccountDocumentOverageErrors];
+
+export type PublicApiV1AccountDocumentOverageResponses = {
+    200: {
+        data: AccountDocumentOverage;
+    };
+};
+
+export type PublicApiV1AccountDocumentOverageResponse = PublicApiV1AccountDocumentOverageResponses[keyof PublicApiV1AccountDocumentOverageResponses];
+
 export type PublicApiV1AccountMembersModuleAccessShowData = {
     body?: never;
     headers?: {
@@ -149895,6 +150356,10 @@ export type PublicApiV1ManagedAccountsImportsPreviewErrors = {
      * Unexpected server error.
      */
     500: Error;
+    /**
+     * The cost of the import could not be calculated. Retry the preview; an unavailable amount is not a free import.
+     */
+    503: Error;
 };
 
 export type PublicApiV1ManagedAccountsImportsPreviewError = PublicApiV1ManagedAccountsImportsPreviewErrors[keyof PublicApiV1ManagedAccountsImportsPreviewErrors];
@@ -149959,6 +150424,10 @@ export type PublicApiV1ManagedAccountsPlanPreviewErrors = {
      * Unexpected server error.
      */
     500: Error;
+    /**
+     * The price of the managed account could not be calculated. Retry the preview; an unavailable amount is not a free change.
+     */
+    503: Error;
 };
 
 export type PublicApiV1ManagedAccountsPlanPreviewError = PublicApiV1ManagedAccountsPlanPreviewErrors[keyof PublicApiV1ManagedAccountsPlanPreviewErrors];
@@ -149985,6 +150454,10 @@ export type PublicApiV1ManagedAccountsProvisioningPreviewData = {
          * Plan of the managed account to provision: `emprendedor`, `empresario` or `integral` (`enterprise` returns 422 `managed_account_plan_not_self_serve`).
          */
         plan: 'emprendedor' | 'empresario' | 'integral' | 'enterprise';
+        /**
+         * Tax ID (NIF/CIF/NIE) of the holder, optional: `welcome_offer` is `null` when it already had the welcome discount, granted once per tax ID. Without it, the discount is assumed to apply.
+         */
+        tax_id?: string;
     };
     url: '/accounts/provisioning-preview';
 };

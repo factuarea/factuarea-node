@@ -26,10 +26,9 @@ function keepBareTargetRoles(schema: { properties?: Record<string, unknown> }): 
  * hand-written runtime in `src/core/` is the ONLY layer neither generator
  * touches.
  *
- * Input is the local pinned copy of the spec (`spec/openapi.json`), in the form
- * the published contract is served: JSON indented with two spaces and a final
- * newline. Its provenance (SHA256) and its operation and path counts are
- * recorded in docs/SPEC_SYNC.md, "Pinned spec".
+ * Input is the local pinned copy of the spec (`spec/openapi.json`). Its
+ * provenance (SHA256) and its operation and path counts are recorded in
+ * docs/SPEC_SYNC.md, "Pinned spec".
  */
 export default defineConfig({
   input: "./spec/openapi.json",
