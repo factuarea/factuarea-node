@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import type { Factuarea } from "../src/index.js";
+import type { AccountDocumentOverage, AdditionalNifPricing, AdditionalNifTierBreakdownRow, Factuarea } from "../src/index.js";
 import {
   AccountResource,
   CompaniesResource,
@@ -20,6 +20,8 @@ const WEBHOOK = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8b03";
 const DELIVERY = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8b04";
 const TRANSFER = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8b05";
 const REQUEST_ID = "req_01931b3e7c4a";
+/** Billing is read on the company axis, with the company as the first argument. */
+const COMPANY = "01931b3e-7c4a-7f2e-9a8b-3c5d6e7f8b06";
 
 type Verb = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -72,6 +74,14 @@ const OPERATIONS: OperationCase[] = [
   // Account request logs (2)
   { operationId: "public-api.v1.account.request_logs.list", method: "GET", path: `/accounts/${ACCOUNT}/request-logs`, call: (c) => c.account.requestLogs.list(ACCOUNT) },
   { operationId: "public-api.v1.account.request_logs.show", method: "GET", path: `/accounts/${ACCOUNT}/request-logs/${REQUEST_ID}`, call: (c) => c.account.requestLogs.show(ACCOUNT, REQUEST_ID) },
+  // Price of additional tax IDs, managed accounts and documents above the plan limit (7)
+  { operationId: "public-api.v1.account.document_overage", method: "GET", path: `/accounts/${ACCOUNT}/document-overage`, call: (c) => c.account.documentOverage(ACCOUNT) },
+  { operationId: "public-api.v1.account.billing", method: "GET", path: `/companies/${COMPANY}/billing`, call: (c) => c.account.billing(COMPANY) },
+  { operationId: "public-api.v1.additional-nif-seats.status", method: "GET", path: `/accounts/${ACCOUNT}/additional-nif-seats`, call: (c) => c.additionalNifSeats.status(ACCOUNT) },
+  { operationId: "public-api.v1.additional-nif-seats.update", method: "PATCH", path: `/accounts/${ACCOUNT}/additional-nif-seats`, call: (c) => c.additionalNifSeats.update(ACCOUNT, { contracted_seats: 3 }) },
+  { operationId: "public-api.v1.additional-nif-seats.preview", method: "GET", path: `/accounts/${ACCOUNT}/additional-nif-seats/preview`, call: (c) => c.additionalNifSeats.preview(ACCOUNT, { contracted_seats: 3 }) },
+  { operationId: "public-api.v1.companies.seat_charge_preview", method: "GET", path: `/accounts/${ACCOUNT}/companies/seat-charge-preview`, call: (c) => c.companies.seatChargePreview(ACCOUNT) },
+  { operationId: "public-api.v1.managed_accounts.provisioning_preview", method: "GET", path: "/accounts/provisioning-preview", call: (c) => c.managedAccounts.provisioningPreview({ plan: "emprendedor", tax_id: "B12345674" }) },
 ];
 
 describe("account model: client surface", () => {
@@ -102,8 +112,8 @@ describe("account model: client surface", () => {
 });
 
 describe("account model: one method per operation of the frozen document", () => {
-  it("covers the 28 operations of the inventory", () => {
-    expect(new Set(OPERATIONS.map((op) => op.operationId)).size).toBe(28);
+  it("covers the 35 operations of the inventory", () => {
+    expect(new Set(OPERATIONS.map((op) => op.operationId)).size).toBe(35);
   });
 
   it("declares each case with the method and operationId of spec/openapi.json", () => {
@@ -148,6 +158,66 @@ describe("account model: one method per operation of the frozen document", () =>
     expect(seen).toHaveLength(1);
     expect(seen[0]?.method).toBe(method);
     expect(seen[0]?.pathname).toBe(`${new URL(BASE_URL).pathname}${path}`);
+  });
+});
+
+describe("account model: prices and documents above the plan limit", () => {
+  it("reads the document overage, the price of the additional tax IDs and the one of a new managed account, all typed", async () => {
+    let previewQuery = "";
+    server.use(
+      http.get(`${BASE_URL}/accounts/${ACCOUNT}/document-overage`, () =>
+        HttpResponse.json({
+          data: {
+            object: "account_document_overage",
+            mode: "billable",
+            reason: null,
+            units: 40,
+            billed_units: 0,
+            accrued_amount: "2.80",
+            next_settlement_on: "2027-03-31",
+            companies: [
+              { tax_id: "B12345674", used: 6040, limit: 6000, units: 40, unit_amount: "0.07" },
+              { tax_id: "B87654323", used: 1250, limit: 6000, units: 0, unit_amount: "0.07" },
+            ],
+          },
+        }),
+      ),
+      http.get(`${BASE_URL}/accounts/${ACCOUNT}/additional-nif-seats`, () =>
+        HttpResponse.json({
+          data: {
+            pricing: {
+              model: "graduated",
+              marginal_unit_amount_cents: 1200,
+              tier_breakdown: [{ from: 1, to: 5, units: 5, unit_amount_cents: 1500, subtotal_cents: 7500 }],
+            },
+          },
+        }),
+      ),
+      http.get(`${BASE_URL}/accounts/provisioning-preview`, ({ request }) => {
+        previewQuery = new URL(request.url).search;
+        return HttpResponse.json({ data: { pricing_model: "graduated", unit_amount_cents: 1200, welcome_offer: null } });
+      }),
+    );
+    const factuarea = testClient();
+
+    // The same calls and fields as the README, so `npm run typecheck` compiles its example.
+    const { data } = await factuarea.account.documentOverage(ACCOUNT);
+    const overage: AccountDocumentOverage = data;
+    const total: string | null = overage.accrued_amount;
+    const above: Array<[string, string, number, string | null]> = [];
+    for (const company of overage.companies.filter((item) => item.units > 0)) {
+      above.push([company.tax_id, `${company.used}/${company.limit}`, company.units, company.unit_amount]);
+    }
+    const { data: seats } = await factuarea.additionalNifSeats.status(ACCOUNT);
+    const pricing: AdditionalNifPricing | null = seats.pricing;
+    const rows: AdditionalNifTierBreakdownRow[] = pricing?.tier_breakdown ?? [];
+    const { data: preview } = await factuarea.managedAccounts.provisioningPreview({ plan: "emprendedor", tax_id: "B12345674" });
+
+    expect([overage.mode, total, overage.next_settlement_on]).toEqual(["billable", "2.80", "2027-03-31"]);
+    expect(above).toEqual([["B12345674", "6040/6000", 40, "0.07"]]);
+    expect([pricing?.model, pricing?.marginal_unit_amount_cents, rows[0]?.subtotal_cents]).toEqual(["graduated", 1200, 7500]);
+    expect([preview.unit_amount_cents, preview.welcome_offer?.percent_off]).toEqual([1200, undefined]);
+    expect(previewQuery).toBe("?plan=emprendedor&tax_id=B12345674");
   });
 });
 

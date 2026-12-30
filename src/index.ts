@@ -63,6 +63,9 @@ export type { ResourceNamespaces } from "./resources/index.js";
 // request/response shape they need:  `import type { Invoice } from "@factuarea/sdk"`.
 export type {
   Account,
+  AccountDocumentOverage,
+  AdditionalNifPricing,
+  AdditionalNifTierBreakdownRow,
   BusinessContact,
   BusinessContactImportPreview,
   BusinessContactList,

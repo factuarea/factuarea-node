@@ -115,15 +115,14 @@ reads as a change. Currently pinned:
 
 | Export                                                                                                                                         | SHA256                                                             |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| the activities of a company and the deducted VAT of an expense, on top of the CRM (1347 operations over 1078 paths)                                 | `b436955ab2fb4163777aec66a0728fed3431fc0b9d85571b76dad15069feea55` |
+| the documents above the plan limit and the prices of additional tax IDs and managed accounts by tier (1348 operations over 1079 paths)           | `03f197f433b5a1ea857a18f6f7b2231e35ae6886845a56d01eafa55c02d8fa5a` |
 
 Its canonical digest (`canonicalize` in `scripts/spec-sync.mjs`) is
-`0337d083cab8c7e72f536a761385413fd08d8660156ccf01d6b14d11a8be4af7`.
+`45e32dd3808b471def5623c3b2bf6d7af5aedbf02146af645feab8bd4d194582`.
 
-This pin is not a whole export. It is the previous pin plus the changes a later
-export makes to expenses, and one sentence of the tax report preview, in the same
-format; anything else that export changes comes in its own sync. Until then,
-`check` against a newer document reports `changed=true`.
+This pin is the whole document that `https://api.factuarea.com/v1/openapi.json`
+served on 2026-12-30. The API serves it minified and the pin is indented with four
+spaces, so only the canonical digest matches the served bytes.
 
 The pin may be ahead of the document served at `SPEC_URL` while the portal has
 not republished it. `node scripts/spec-sync.mjs check <published.json>` answers
