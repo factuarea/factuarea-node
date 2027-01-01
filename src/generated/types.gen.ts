@@ -24593,10 +24593,16 @@ export type GenerateModelo130V1Request = {
     quarter?: number | null;
     format: 'txt_aeat' | 'pdf' | 'excel';
     /**
-     * Optional period inputs (in cents) for boxes [16] / [18] / override [05].
+     * Box [16]: main-home deduction (transitional regime for homes bought before 2013), in cents.
      */
     deduccion_vivienda_centimos?: number | null;
+    /**
+     * Box [18]: result of previous self-assessments of the same period, in cents. Only for a supplementary return.
+     */
     resultado_complementaria_centimos?: number | null;
+    /**
+     * Box [05]: sum of the positive boxes [07] minus the boxes [16] of the Modelo 130 of the previous quarters of the year, in cents. It is not the amount paid, which boxes [13] and [15] also lower. If you omit it, Factuarea calculates it.
+     */
     pagos_fraccionados_anteriores_override_centimos?: number | null;
     /**
      * Box [13]: net income of the PREVIOUS fiscal year, in cents (base of the reduction of art. 110.3.c RIRPF). It can be negative, because that year may have closed with a loss.
